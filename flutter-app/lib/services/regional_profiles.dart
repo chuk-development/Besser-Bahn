@@ -219,7 +219,7 @@ const List<RegionalProfile> kRegionalProfiles = [
   RegionalProfile(
     id: 'vbb',
     label: 'VBB',
-    endpoint: 'https://fahrinfo.vbb.de/bin/mgate.exe',
+    endpoint: 'https://vbb.hafas.cloud/gate',
     clientId: 'VBB',
     clientName: 'VBB WebApp',
     aid: 'hafas-vbb-webapp',

@@ -84,9 +84,10 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   (`curl_cffi` chrome, curl) mit `452 OPS_BLOCKED`; `dart:io` kommt durch.
   Darum ist der Healthcheck in Dart. Probe-Requests von Hand: auch mit Dart
   machen, sonst sieht man eine Sperre, die die App nicht hat.
-- **`dart:io` folgt bei POST keiner Weiterleitung.** BVG und NAH.SH sind
+- **`dart:io` folgt bei POST keiner Weiterleitung.** BVG, NAH.SH und VBB sind
   2026-11 auf `*.hafas.cloud` umgezogen (307); die App blieb am 307 hängen,
   Python folgte und meldete grün. Neue Gates: `bvg.hafas.cloud/apps/gate`,
+  `vbb.hafas.cloud/gate` (VBB seit 2026-11-30),
   `nahsh.hafas.cloud/gate`.
 - **BahnBonus-Nummer** kommt im normalen Login mit: `bbStatus.loyaltyNumber`.
   Dafür ist kein zweiter BahnBonus-Login nötig (der gilt nur für CO₂).

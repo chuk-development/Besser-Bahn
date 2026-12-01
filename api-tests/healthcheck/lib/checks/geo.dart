@@ -438,7 +438,7 @@ const _regionalProfiles =
       (
         'vbb',
         'VBB',
-        'https://fahrinfo.vbb.de/bin/mgate.exe',
+        'https://vbb.hafas.cloud/gate',
         'VBB',
         'VBB WebApp',
         'hafas-vbb-webapp',
