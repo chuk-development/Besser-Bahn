@@ -1301,12 +1301,24 @@ class DbAccountService {
       );
     }
     final data = json.decode(utf8.decode(res.bodyBytes));
-    if (data is! List) return const [];
+    if (data is! List) {
+      // Not the list DB Navigator expects — say so instead of silently
+      // showing "keine BahnCard" (#114).
+      AppLog.log(
+        'bahncards: unexpected body ${data.runtimeType}'
+        '${data is Map ? ' keys=${data.keys.toList()}' : ''}',
+        tag: 'db-account',
+      );
+      return const [];
+    }
     final cards = data
         .whereType<Map<String, dynamic>>()
         .map(DbBahnCard.fromJson)
         .toList();
-    AppLog.log('${cards.length} BahnCard(s) parsed', tag: 'db-account');
+    AppLog.log(
+      '${cards.length} BahnCard(s) parsed (${data.length} entries)',
+      tag: 'db-account',
+    );
     return cards;
   }
 

@@ -853,7 +853,12 @@ class BahncardsController extends AsyncNotifier<List<DbBahnCard>> {
     // re-save isn't needed, just hand the cached entry back.
     if (fresh == null) {
       final entry = await _BahnCardCache.load();
-      return _warmed(entry.cards);
+      if (entry.cards.isNotEmpty) return _warmed(entry.cards);
+      // 304 against an EMPTY cache: the ETag outlived the cards (cache wiped,
+      // failed save, version bump). Trusting it would show "keine BahnCard"
+      // forever, restarts included (#114). Fetch the body unconditionally.
+      if (forceFresh) return const [];
+      return _fetchAndPersist(trigger: trigger, forceFresh: true);
     }
     await _BahnCardCache.save(fresh);
     return _warmed(fresh);

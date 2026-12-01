@@ -56,6 +56,9 @@ class _Backend {
   /// Answer everything 401, as the backend does once the session is dead.
   bool sessionDead = false;
 
+  /// Body of `/mob/emobilebahncards`.
+  List<Map<String, dynamic>> bahncards = [];
+
   List<_Req> of(String path) => requests.where((r) => r.path == path).toList();
 
   int count(String path) => of(path).length;
@@ -115,7 +118,7 @@ class _Backend {
         'bbSubscription': false,
       });
     }
-    if (path == '/mob/emobilebahncards') return _json([]);
+    if (path == '/mob/emobilebahncards') return _json(bahncards);
     if (path == '/mob/reisenuebersicht') {
       return _json({'auftragsIndizes': [], 'reiseIndizes': []});
     }
@@ -152,14 +155,17 @@ void main() {
 
   /// A container in the state the Profil tab creates: signed in, cold start
   /// done, every source on the screen built and listened to.
-  Future<void> boot() async {
-    SharedPreferences.setMockInitialValues({});
+  Future<void> boot({
+    Map<String, Object> prefs = const {},
+    List<Map<String, dynamic>> bahncards = const [],
+  }) async {
+    SharedPreferences.setMockInitialValues(prefs);
     FlutterSecureStorage.setMockInitialValues({
       'db_access_token': _jwt(),
       'db_refresh_token': 'refresh',
       'db_kundenkonto_id': _konto,
     });
-    backend = _Backend();
+    backend = _Backend()..bahncards = bahncards;
     container = ProviderContainer(
       overrides: [
         dbAccountServiceProvider.overrideWithValue(
@@ -395,4 +401,31 @@ void main() {
       expect(auth.error, contains('Sitzung abgelaufen'));
     });
   });
+
+  test(
+    'a stale ETag with an empty BahnCard cache still loads the card (#114)',
+    () async {
+      await boot(
+        // An ETag from an earlier session, but no cached cards: the server
+        // answers the conditional GET 304, which must not mean "no card".
+        prefs: {
+          'db_etag:https://app.services-bahn.de/mob/emobilebahncards':
+              _Backend._etag,
+        },
+        bahncards: [
+          {
+            'bahnCardNummer': '7081411234567890',
+            'bahnCardTyp': 'BC25',
+            'produktBezeichnung': 'BahnCard 25',
+            'klasse': 'KLASSE_2',
+            'gueltigAb': '2026-11-01',
+            'gueltigBis': '2027-10-31',
+            'kontrollSichtGueltigBis': '2026-12-31',
+          },
+        ],
+      );
+      final cards = await container.read(bahncardsProvider.future);
+      expect(cards.map((c) => c.nummer), ['7081411234567890']);
+    },
+  );
 }
