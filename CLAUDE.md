@@ -153,6 +153,14 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   bahnhof.de/DB Navigator 26.12 haben keins), AR ohne ARCore/Beacons nicht
   machbar. Beste offene Quelle für genaueres Routing: OSM-Indoor
   (`level`, `indoor`, `highway=elevator`; Hamburg Hbf teilweise erfasst).
+- **Split-Ticketing und Rate-Limit (gemessen 2026-12-01):** Split fragt
+  `angebote/fahrplan` einmal pro Halt-Paar (n·(n−1)/2, 12 Halte = 66).
+  Probe `api-tests/healthcheck/tool/split_ratelimit_probe.dart [pauseMs]
+  [halte] [parallel]`: 66 Suchen mit 400 ms Pause, ohne Pause, 8 parallel
+  und 32 parallel (66 in 4 s) gingen alle ohne 429 durch, zusammen ~260
+  Anfragen in wenigen Minuten. Die alte Notiz „429 nach ~10 in 6 s" gilt für
+  diesen Endpunkt nicht mehr. Ein 429 ist trotzdem möglich, also den
+  Retry-Pfad behalten.
 - **Knappe Umstiege:** `minUmstiegsdauer` kann die Bahnhofs-Mindestzeit nur
   erhöhen, nie senken. „Schneller ankommen“ (`utils/tight_chain.dart`) baut
   die Kette darum selbst, Hop für Hop mit 3 min.
