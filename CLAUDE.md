@@ -112,6 +112,13 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   `--no-pub`. Neues Paket: Pin kurz anheben, `flutter pub add`, Pin
   zurück, `pubspec.lock` zurücksetzen und nur die neuen Einträge von Hand
   übernehmen (sonst steht `flutter: 3.50.0` im Lock und SDK-Pakete springen).
+- **Release bauen (seit 2.10.0):** Flutter 3.47.0 liegt als Worktree in
+  `~/development/flutter-3.47.0`, JDK 21 in `/usr/lib/jvm/java-21-openjdk-amd64`.
+  Aus einem sauberen `git worktree` am Release-Commit bauen (fremde
+  uncommittete Änderungen sonst in der APK), `key.properties` +
+  `upload-keystore.jks` hineinkopieren, dann Schritte aus `BUILDING.md`.
+  Zertifikat prüfen: `apksigner verify --print-certs` → `6b5c49…`.
+  GitHub-Release: Tag = Version, Assets `BesserBahn-<v>-<abi>.apk`.
 - **Karten-Performance messen:** `flutter-app/tool/map_bench` (README dort).
   Emulator mit `-gpu host`, sonst SwiftShader und wertlose Raster-Zeiten. Die
   bahnhof.de-Etagenkarte darf unter Zoom 14 nie Kacheln laden (`_IndoorLayer`
