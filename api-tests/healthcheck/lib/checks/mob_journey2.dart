@@ -493,11 +493,30 @@ Future<String> checkVendoTagesbestpreis() async {
     }
   }
 
-  if (best != 1) {
-    throw CheckError(
-      '$best intervals flagged istBestpreis (expected '
-      'exactly 1) — the app marks what DB marks',
-    );
+  // DB flags every slot that ties for the day's lowest price (seen 2026-11-30:
+  // three slots at the same Sparpreis). The app marks what DB marks, so one or
+  // more flags are fine, as long as each flagged slot has the lowest price.
+  if (best == 0) {
+    throw CheckError('no interval flagged istBestpreis — the app marks none');
+  }
+  num? lowest;
+  for (final iv in intervals) {
+    final p = iv['angebotsPreis'];
+    if (p is Map && p['betrag'] is num && iv['istTeilpreis'] != true) {
+      final b = p['betrag'] as num;
+      if (lowest == null || b < lowest) lowest = b;
+    }
+  }
+  for (final iv in intervals) {
+    if (iv['istBestpreis'] != true) continue;
+    final p = iv['angebotsPreis'];
+    final b = p is Map ? p['betrag'] : null;
+    if (b != lowest) {
+      throw CheckError(
+        'a slot flagged istBestpreis costs $b, the day\'s lowest is '
+        '$lowest — the flag no longer means "cheapest slot"',
+      );
+    }
   }
   if (priced == 0) throw CheckError('no interval carried angebotsPreis');
   if (!kontextSeen) throw CheckError('no connections in any interval');
@@ -512,7 +531,7 @@ Future<String> checkVendoTagesbestpreis() async {
     throw StateError('min() arg is an empty sequence');
   }
   final cheapest = prices.reduce((a, b) => a < b ? a : b);
-  return '${intervals.length} intervals, $priced priced, best flagged once, '
+  return '${intervals.length} intervals, $priced priced, best flagged $best×, '
       'cheapest $cheapest EUR';
 }
 
