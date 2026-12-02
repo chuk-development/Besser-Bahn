@@ -26,7 +26,9 @@ class KomfortCheckinBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(kciStatusProvider(ticketKey)).asData?.value;
+    // `.value` keeps the last state while the status reloads. `asData` is null
+    // then, the bar vanished for a moment and the page jumped (#119).
+    final status = ref.watch(kciStatusProvider(ticketKey)).value;
     if (status == null || status.faehig.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final now = DateTime.now();

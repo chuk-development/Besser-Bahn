@@ -379,6 +379,7 @@ class DbAuthNotifier extends Notifier<DbAuthState> {
     BahnCardWebViewCache.clear();
     await _ReisenCache.clear();
     await _DbTicketCache.clearAll();
+    _ticketRevalidated.clear();
     await _ProfileCache.clear();
     await _BahnBonusCache.clear();
     await _BahnBonusCo2Cache.clear();
@@ -1401,6 +1402,9 @@ Future<bool> isTicketCachedOffline(String ticketKey) async =>
 ///
 /// Implemented as a FutureProvider.family because Riverpod 3 doesn't ship
 /// `FamilyAsyncNotifier` — the cache-first logic is just the provider body.
+/// Tickets whose cache [ticketProvider] already revalidated in this session.
+final Set<String> _ticketRevalidated = {};
+
 final ticketProvider = FutureProvider.family<DbTicket, String>((
   ref,
   key,
@@ -1426,13 +1430,19 @@ final ticketProvider = FutureProvider.family<DbTicket, String>((
     // Best-effort background revalidation so future opens reflect any
     // server-side change. Fire-and-forget; failure stays silent (we still
     // have the cache).
+    //
+    // Once per ticket and app session, and a rebuild only when the ticket
+    // really changed: the rebuild reads this cache again and would start the
+    // next revalidation. When DB answered 200 every time, that loop never
+    // ended. The Komfort-Check-in bar reloaded with it and flickered (#119).
+    if (!_ticketRevalidated.add(key)) return DbTicket.fromJson(cached);
     Future.microtask(() async {
       try {
         final parts = key.split('/');
         final fresh = await ref
             .read(dbAccountServiceProvider)
             .ticketJson(parts[0], parts[1]);
-        if (fresh != null) {
+        if (fresh != null && json.encode(fresh) != json.encode(cached)) {
           await _DbTicketCache.save(key, fresh);
           ref.invalidateSelf();
         }
