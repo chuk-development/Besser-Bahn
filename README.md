@@ -102,7 +102,7 @@ Backend wie der DB Navigator:
 ## Installation
 
 ### Android
-Gehe zur [Releases-Seite](https://github.com/chukfinley/Besser-Bahn/releases)
+Gehe zur [Releases-Seite](https://github.com/chuk-development/Besser-Bahn/releases)
 und lade die neueste Version herunter.
 
 ### iOS
@@ -112,7 +112,7 @@ ich stelle die iOS-Version dann offiziell hier bereit.
 
 ## Fehler melden
 
-[Neues Issue anlegen](https://github.com/chukfinley/Besser-Bahn/issues/new/choose)
+[Neues Issue anlegen](https://github.com/chuk-development/Besser-Bahn/issues/new/choose)
 — es gibt zwei Formulare (Fehler / Idee), beide fragen **App-Version** und
 **Installationsquelle** ab. Beides ist Pflicht, und zwar aus einem praktischen
 Grund: die Version steht in der App unter **Einstellungen → ganz oben**, und die
@@ -152,7 +152,7 @@ gesamte Strecke abdeckt — inklusive BahnCard- und Deutschland-Ticket-Rabatten.
 ### App bauen
 
 ```bash
-git clone https://github.com/chukfinley/Besser-Bahn
+git clone https://github.com/chuk-development/Besser-Bahn
 cd Besser-Bahn/flutter-app
 flutter pub get
 flutter run

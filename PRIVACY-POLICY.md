@@ -6,7 +6,7 @@
 
 Better Bahn ("Besser Bahn") is a free and open-source application that helps users find cheaper split-ticket options for Deutsche Bahn (German Railway) connections. This privacy policy explains how the app handles your data.
 
-**Source Code:** [https://github.com/chukfinley/Besser-Bahn](https://github.com/chukfinley/Besser-Bahn)
+**Source Code:** [https://github.com/chuk-development/Besser-Bahn](https://github.com/chuk-development/Besser-Bahn)
 
 ## Data Collection
 
@@ -56,7 +56,7 @@ Better Bahn does not knowingly collect any personal information from anyone, inc
 
 Better Bahn is free and open-source software (FOSS). The complete source code is available on GitHub, allowing anyone to verify the app's behavior and privacy practices:
 
-[https://github.com/chukfinley/Besser-Bahn](https://github.com/chukfinley/Besser-Bahn)
+[https://github.com/chuk-development/Besser-Bahn](https://github.com/chuk-development/Besser-Bahn)
 
 ## Changes to This Privacy Policy
 
@@ -66,7 +66,7 @@ We may update this privacy policy from time to time. Any changes will be posted 
 
 If you have questions about this privacy policy or the app, please open an issue on GitHub:
 
-[https://github.com/chukfinley/Besser-Bahn/issues](https://github.com/chukfinley/Besser-Bahn/issues)
+[https://github.com/chuk-development/Besser-Bahn/issues](https://github.com/chuk-development/Besser-Bahn/issues)
 
 ## Summary
 

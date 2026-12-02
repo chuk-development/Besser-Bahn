@@ -11,5 +11,5 @@ contact_links:
       Gleis in der DB-Navigator-App genauso wenig, hilft nur die DB selbst —
       weicht die App dagegen VOM DB Navigator ab, ist das ein Bug: bitte melden.
   - name: 📖 Bauen, signieren, reproduzierbarer Build
-    url: https://github.com/chukfinley/Besser-Bahn/blob/main/BUILDING.md
+    url: https://github.com/chuk-development/Besser-Bahn/blob/main/BUILDING.md
     about: Flutter-/JDK-Versionen und der IzzyOnDroid-RB-Prozess stehen in BUILDING.md.

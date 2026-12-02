@@ -102,7 +102,7 @@ DB Navigator:
 ## Install
 
 ### Android
-Go to the [Releases page](https://github.com/chukfinley/Besser-Bahn/releases) and
+Go to the [Releases page](https://github.com/chuk-development/Besser-Bahn/releases) and
 download the newest version.
 
 ### iOS
@@ -112,7 +112,7 @@ officially.
 
 ## Report a bug
 
-[Open a new issue](https://github.com/chukfinley/Besser-Bahn/issues/new/choose) —
+[Open a new issue](https://github.com/chuk-development/Besser-Bahn/issues/new/choose) —
 there are two forms (Bug / Idea). Both ask for the **app version** and the
 **install source**. Both are required, for a practical reason: the version is in
 the app under **Settings → at the top**, and the source tells how old your build
@@ -151,7 +151,7 @@ route — including BahnCard and Deutschland-Ticket discounts.
 ### Build the app
 
 ```bash
-git clone https://github.com/chukfinley/Besser-Bahn
+git clone https://github.com/chuk-development/Besser-Bahn
 cd Besser-Bahn/flutter-app
 flutter pub get
 flutter run
