@@ -56,6 +56,9 @@ class _Backend {
   /// Answer everything 401, as the backend does once the session is dead.
   bool sessionDead = false;
 
+  /// Bumped on every ticket GET, so each answer differs from the last.
+  int ticketRev = 0;
+
   /// Body of `/mob/emobilebahncards`.
   List<Map<String, dynamic>> bahncards = [];
 
@@ -123,6 +126,10 @@ class _Backend {
       return _json({'auftragsIndizes': [], 'reiseIndizes': []});
     }
     if (path == '/mob/kundendatensatz/KD1/favoriten') return _json([]);
+    if (path == '/mob/auftrag/A1/kundenwunsch/KW1') {
+      // A fresh body on every call, like a ticket DB re-renders each time.
+      return _json({'rev': ticketRev++});
+    }
     return http.Response('unexpected ${req.method} $path', 404);
   });
 
@@ -428,4 +435,16 @@ void main() {
       expect(cards.map((c) => c.nummer), ['7081411234567890']);
     },
   );
+
+  test('an open ticket revalidates once, not in a loop (#119)', () async {
+    await boot(prefs: {'db_ticket_raw_v1:A1/KW1': json.encode({'rev': -1})});
+    backend.etag304 = false;
+    container.listen(ticketProvider('A1/KW1'), (_, _) {});
+    for (var i = 0; i < 10; i++) {
+      await _settle();
+    }
+    // Before the fix every answer rebuilt the provider, which read the cache
+    // and revalidated again: dozens of GETs while the ticket stayed open.
+    expect(backend.count('/mob/auftrag/A1/kundenwunsch/KW1'), 1);
+  });
 }
