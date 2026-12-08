@@ -13,6 +13,7 @@ import 'providers/journey_search_provider.dart';
 import 'providers/library_provider.dart';
 import 'providers/live_trip_provider.dart';
 import 'providers/reminder_provider.dart';
+import 'providers/settings_provider.dart';
 import 'providers/travel_stats_provider.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
@@ -163,12 +164,19 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     // Keep the lifetime travel-stats accumulator alive: it watches saved trips
     // and folds each completed one into the on-device km/punctuality totals.
     ref.watch(travelStatsProvider);
+    final themePref = ref.watch(settingsProvider.select((s) => s.themeMode));
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      darkTheme: themePref == AppThemeMode.amoled
+          ? AppTheme.amoled()
+          : AppTheme.dark(),
+      themeMode: switch (themePref) {
+        AppThemeMode.system => ThemeMode.system,
+        AppThemeMode.light => ThemeMode.light,
+        AppThemeMode.dark || AppThemeMode.amoled => ThemeMode.dark,
+      },
       routerConfig: ref.watch(appRouterProvider),
     );
   }

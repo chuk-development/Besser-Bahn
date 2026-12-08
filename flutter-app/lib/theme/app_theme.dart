@@ -20,6 +20,69 @@ class AppTheme {
     return _buildTheme(_calmContainers(colorScheme));
   }
 
+  /// Pure-black OLED dark theme with clearly stepped surface containers and
+  /// crisp borders/fills so cards, nested inputs and modals stay legible.
+  static ThemeData amoled() {
+    final base = ColorScheme.fromSeed(
+      seedColor: AppColors.dbRed,
+      brightness: Brightness.dark,
+    );
+    final amoledScheme = _calmContainers(
+      base.copyWith(
+        surface: Colors.black,
+        surfaceDim: Colors.black,
+        surfaceBright: const Color(0xFF2E2E2E),
+        surfaceContainerLowest: Colors.black,
+        surfaceContainerLow: const Color(0xFF0D0D0D),
+        surfaceContainer: const Color(0xFF121212),
+        surfaceContainerHigh: const Color(0xFF1A1A1A),
+        surfaceContainerHighest: const Color(0xFF2A2A2A),
+        outlineVariant: const Color(0xFF4A4443),
+      ),
+    );
+    final theme = _buildTheme(amoledScheme);
+    return theme.copyWith(
+      scaffoldBackgroundColor: Colors.black,
+      cardTheme: theme.cardTheme.copyWith(
+        color: amoledScheme.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: amoledScheme.outlineVariant.withAlpha(130)),
+        ),
+      ),
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        fillColor: amoledScheme.surfaceContainerHighest.withAlpha(190),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: amoledScheme.outlineVariant.withAlpha(110),
+          ),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: amoledScheme.surfaceContainerHigh,
+        modalBackgroundColor: amoledScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: amoledScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: amoledScheme.outlineVariant.withAlpha(120)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: amoledScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: amoledScheme.outlineVariant.withAlpha(120)),
+        ),
+      ),
+    );
+  }
+
   /// Dark mode reads louder than light from the same recipe: Material's tonal
   /// containers keep their full chroma against a dark surface, so every tinted
   /// card, chip and notice pulls at once and nothing looks more important than

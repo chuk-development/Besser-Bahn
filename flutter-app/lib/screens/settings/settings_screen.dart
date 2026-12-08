@@ -80,6 +80,36 @@ class SettingsScreen extends ConsumerWidget {
 
           const UpdateBanner(),
 
+          _sectionHeader(context, 'Erscheinungsbild'),
+
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            child: ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Design'),
+              subtitle: const Text('Farbschema der App'),
+              trailing: DropdownButton<AppThemeMode>(
+                value: settings.themeMode,
+                dropdownColor: theme.colorScheme.surfaceContainerHigh,
+                underline: const SizedBox.shrink(),
+                onChanged: (v) {
+                  if (v != null) notifier.setThemeMode(v);
+                },
+                items: AppThemeMode.values
+                    .map(
+                      (m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(
+                          m.label,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
+
           _sectionHeader(context, 'Benachrichtigungen'),
 
           Card(
