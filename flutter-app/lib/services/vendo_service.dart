@@ -386,7 +386,7 @@ class VendoService {
         .cast<BestPriceInterval>()
         .toList();
     AppLog.log('${intervals.length} price intervals', tag: 'vendo');
-    return BestPriceDay(date: day, intervals: intervals);
+    return BestPriceDay.markBest(date: day, intervals: intervals);
   }
 
   /// One `tagesbestPreisIntervalle` entry. Null when it has no bounds — those

@@ -494,15 +494,18 @@ Future<String> checkVendoTagesbestpreis() async {
   }
 
   // DB flags every slot that ties for the day's lowest price (seen 2026-11-30:
-  // three slots at the same Sparpreis). The app marks what DB marks, so one or
-  // more flags are fine, as long as each flagged slot has the lowest price.
+  // three slots at the same Sparpreis). Since 2026-12-08 the flag also counts
+  // part-trip prices (`istTeilpreis`): a 35.99 part price beat a 37.99 full
+  // one and got the flag. The app therefore marks the best slot itself among
+  // full-trip prices (`BestPriceDay.markBest`). What still must hold: a flag
+  // exists, and each flagged slot has the lowest price of ALL priced slots.
   if (best == 0) {
     throw CheckError('no interval flagged istBestpreis — the app marks none');
   }
   num? lowest;
   for (final iv in intervals) {
     final p = iv['angebotsPreis'];
-    if (p is Map && p['betrag'] is num && iv['istTeilpreis'] != true) {
+    if (p is Map && p['betrag'] is num) {
       final b = p['betrag'] as num;
       if (lowest == null || b < lowest) lowest = b;
     }
