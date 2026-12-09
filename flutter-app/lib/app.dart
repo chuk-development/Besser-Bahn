@@ -16,7 +16,9 @@ import 'providers/reminder_provider.dart';
 import 'providers/travel_stats_provider.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
+import 'services/share_import_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ticket_import_flow.dart';
 
 class BessereBahnApp extends ConsumerStatefulWidget {
   const BessereBahnApp({super.key});
@@ -28,6 +30,7 @@ class BessereBahnApp extends ConsumerStatefulWidget {
 class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
   StreamSubscription<MissedConnectionRescue>? _missedSubscription;
   StreamSubscription<String>? _tripOpenSubscription;
+  StreamSubscription<SharedImport>? _shareSubscription;
 
   @override
   void initState() {
@@ -38,6 +41,10 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     _tripOpenSubscription = NotificationService.tripOpens.listen((key) {
       unawaited(_openTrip(key, consumePersisted: true));
     });
+    // A ticket PDF / text shared to the app while it runs (#61).
+    _shareSubscription = ShareImportService.shares.listen(
+      (s) => unawaited(_openSharedImport(s)),
+    );
     // A tap on the Live Update while the app runs: open the trip at the train
     // the rider is on right now.
     LiveUpdate.onTripTapped = (key) =>
@@ -54,6 +61,9 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
       if (liveKey != null && mounted) {
         await _openTrip(liveKey, focusCurrentLeg: true);
       }
+      // A ticket PDF / text that started the app ("Öffnen mit").
+      final shared = await ShareImportService.takePending();
+      if (shared != null && mounted) await _openSharedImport(shared);
     });
   }
 
@@ -61,6 +71,7 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
   void dispose() {
     _missedSubscription?.cancel();
     _tripOpenSubscription?.cancel();
+    _shareSubscription?.cancel();
     super.dispose();
   }
 
@@ -95,6 +106,17 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
       focusCurrentLeg ? '/connection?focus=now' : '/connection',
       extra: saved.journey,
     );
+  }
+
+  /// Import a shared ticket PDF / text: on the Reisen tab, where the ticket
+  /// shows up afterwards, with the check dialog on top.
+  Future<void> _openSharedImport(SharedImport shared) async {
+    ref.read(appRouterProvider).go('/journeys');
+    // Let the tab build so the dialog and its snackbars have a Scaffold.
+    await WidgetsBinding.instance.endOfFrame;
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await handleSharedImport(ctx, shared);
   }
 
   /// The saved trip for [key], waiting out the library's async load.
