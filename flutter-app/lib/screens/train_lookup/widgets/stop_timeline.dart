@@ -9,6 +9,7 @@ import '../../../core/extensions.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/platform_badge.dart' show TrackIcon;
 import '../../connection_search/widgets/exit_side_arrow.dart';
+import '../../../l10n/l10n.dart';
 
 /// Stop list for a train. When [boardingId]/[alightingId] are given (i.e. the
 /// timeline is shown for one leg of a journey, not a standalone train lookup),
@@ -164,8 +165,13 @@ class _StopTimelineState extends State<StopTimeline> {
           expanded: _expandedBefore,
           count: beforeCount,
           label: _expandedBefore
-              ? 'Halte vorher ausblenden'
-              : '$beforeCount ${beforeCount == 1 ? 'Halt' : 'Halte'} vorher · ab ${stops.first.stop.name}',
+              ? tr('Halte vorher ausblenden')
+              : beforeCount == 1
+              ? tr('1 Halt vorher · ab {stop}', {'stop': stops.first.stop.name})
+              : tr('{n} Halte vorher · ab {stop}', {
+                  'n': beforeCount,
+                  'stop': stops.first.stop.name,
+                }),
           onTap: () => setState(() => _expandedBefore = !_expandedBefore),
         ),
       );
@@ -300,8 +306,13 @@ class _StopTimelineState extends State<StopTimeline> {
           expanded: _expandedAfter,
           count: afterCount,
           label: _expandedAfter
-              ? 'Halte danach ausblenden'
-              : '$afterCount ${afterCount == 1 ? 'Halt' : 'Halte'} danach · bis ${stops.last.stop.name}',
+              ? tr('Halte danach ausblenden')
+              : afterCount == 1
+              ? tr('1 Halt danach · bis {stop}', {'stop': stops.last.stop.name})
+              : tr('{n} Halte danach · bis {stop}', {
+                  'n': afterCount,
+                  'stop': stops.last.stop.name,
+                }),
           onTap: () => setState(() => _expandedAfter = !_expandedAfter),
         ),
       );
@@ -320,7 +331,7 @@ class _StopTimelineState extends State<StopTimeline> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Text(
-              'Halte',
+              tr('Halte'),
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -609,8 +620,7 @@ class _StopTimelineState extends State<StopTimeline> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '$count ${count == 1 ? 'Zwischenhalt' : 'Zwischenhalte'}'
-                              '${expanded ? ' ausblenden' : ' anzeigen'}',
+                              _middleStopsLabel(count, expanded),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: primary,
                                 fontWeight: FontWeight.w600,
@@ -708,8 +718,7 @@ class _StopTimelineState extends State<StopTimeline> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '$middleCount ${middleCount == 1 ? 'Zwischenhalt' : 'Zwischenhalte'}'
-                      '${expanded ? ' ausblenden' : ' anzeigen'}',
+                      _middleStopsLabel(middleCount, expanded),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: primary,
                         fontWeight: FontWeight.w600,
@@ -763,7 +772,9 @@ class _StopTimelineState extends State<StopTimeline> {
             Semantics(
               container: true,
               sortKey: const OrdinalSortKey(1),
-              label: duration == null ? null : 'Fahrzeit $duration',
+              label: duration == null
+                  ? null
+                  : tr('Fahrzeit {duration}', {'duration': duration}),
               excludeSemantics: true,
               child: SizedBox(
                 width: _spineWidth(context),
@@ -1090,7 +1101,7 @@ class _StopRow extends StatelessWidget {
                                 children: [
                                   _anAb(
                                     context,
-                                    'an',
+                                    tr('an'),
                                     stopover.plannedArrival,
                                     stopover.arrival,
                                     stopover.arrivalDelay,
@@ -1098,7 +1109,7 @@ class _StopRow extends StatelessWidget {
                                   ),
                                   _anAb(
                                     context,
-                                    'ab',
+                                    tr('ab'),
                                     stopover.plannedDeparture,
                                     stopover.departure,
                                     stopover.departureDelay,
@@ -1118,7 +1129,7 @@ class _StopRow extends StatelessWidget {
                             children: [
                               if (cancelled)
                                 Text(
-                                  'Ausfall',
+                                  tr('Ausfall'),
                                   style: TextStyle(
                                     color: theme.colorScheme.error,
                                     fontSize: 12,
@@ -1131,7 +1142,7 @@ class _StopRow extends StatelessWidget {
                               // readable as a route change rather than a delay (#17).
                               if (stopover.additional)
                                 Text(
-                                  'Zusatzhalt',
+                                  tr('Zusatzhalt'),
                                   style: TextStyle(
                                     color: Colors.amber.shade800,
                                     fontSize: 12,
@@ -1147,8 +1158,9 @@ class _StopRow extends StatelessWidget {
                                 Text(
                                   stopover.serviceNote ??
                                       (stopover.noBoarding
-                                          ? 'Hält nur zum Aussteigen'
-                                          : 'Hält nur zum Einsteigen'),
+                                          ? tr('Hält nur zum Aussteigen')
+                                          : tr('Hält nur zum Einsteigen')),
+
                                   style: TextStyle(
                                     color: Colors.amber.shade800,
                                     fontSize: 12,
@@ -1350,4 +1362,17 @@ class _StopRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "3 Zwischenhalte anzeigen" / "… ausblenden" — one key per case, so the
+/// English catalog can word each one whole.
+String _middleStopsLabel(int count, bool expanded) {
+  if (count == 1) {
+    return expanded
+        ? tr('1 Zwischenhalt ausblenden')
+        : tr('1 Zwischenhalt anzeigen');
+  }
+  return expanded
+      ? tr('{n} Zwischenhalte ausblenden', {'n': count})
+      : tr('{n} Zwischenhalte anzeigen', {'n': count});
 }

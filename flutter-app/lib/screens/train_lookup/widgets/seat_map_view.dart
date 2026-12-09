@@ -8,6 +8,7 @@ import '../../../models/seat_map.dart';
 import '../../../models/trip.dart';
 import '../../../services/seat_map_service.dart';
 import '../../../theme/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// The free-seat panel, rendered *inside* the Wagenreihung card. Collapsed by
 /// default — the tappable header expands it. The class of each seat is implied
@@ -67,7 +68,7 @@ class SeatPlanBody extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Freie Sitzplätze',
+                    tr('Freie Sitzplätze'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -91,12 +92,12 @@ class SeatPlanBody extends StatelessWidget {
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (e, _) =>
-                  _info(theme, 'Sitzplan konnte nicht geladen werden.'),
+                  _info(theme, tr('Sitzplan konnte nicht geladen werden.')),
               data: (map) {
                 if (map == null || map.isEmpty) {
                   return _info(
                     theme,
-                    'Für diesen Zug ist kein Sitzplan verfügbar.',
+                    tr('Für diesen Zug ist kein Sitzplan verfügbar.'),
                   );
                 }
                 return _content(theme, map);
@@ -114,8 +115,16 @@ class SeatPlanBody extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Text(
-            '${map.totalFree} von ${map.totalSeats} Plätzen frei'
-            '${coach != null ? '  ·  Wagen ${coach.number}: ${coach.freeCount} frei' : map.freeCoachHint}',
+            tr('{free} von {total} Plätzen frei', {
+                  'free': map.totalFree,
+                  'total': map.totalSeats,
+                }) +
+                (coach != null
+                    ? tr('  ·  Wagen {coach}: {n} frei', {
+                        'coach': coach.number,
+                        'n': coach.freeCount,
+                      })
+                    : map.freeCoachHint),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -129,7 +138,7 @@ class SeatPlanBody extends StatelessWidget {
             onSelect: onSelectWagon,
           ),
         if (coach == null)
-          _info(theme, 'Wagen oben antippen, um den Sitzplan zu sehen.')
+          _info(theme, tr('Wagen oben antippen, um den Sitzplan zu sehen.'))
         else if (coach.layout == null)
           Padding(
             padding: const EdgeInsets.all(16),
@@ -231,8 +240,8 @@ class SeatPlanBody extends StatelessWidget {
         spacing: 16,
         runSpacing: 8,
         children: [
-          chip(AppColors.onTime, 'frei'),
-          chip(AppColors.closedCoach, 'reserviert'),
+          chip(AppColors.onTime, tr('frei')),
+          chip(AppColors.closedCoach, tr('reserviert')),
         ],
       ),
     );
@@ -329,7 +338,7 @@ class _TrainStrip extends StatelessWidget {
                     Expanded(
                       child: Center(
                         child: Text(
-                          'Wg ${c.number}',
+                          tr('Wg {n}', {'n': c.number}),
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -339,7 +348,8 @@ class _TrainStrip extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        '${c.freeCount} frei',
+                        tr('{n} frei', {'n': c.freeCount}),
+
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: full
                               ? AppColors.closedCoach

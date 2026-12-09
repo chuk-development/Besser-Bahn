@@ -18,6 +18,7 @@ import '../../widgets/measured_height.dart';
 import '../../core/a11y_labels.dart';
 import '../../core/extensions.dart';
 import '../../core/auto_refresh.dart';
+import '../../l10n/l10n.dart';
 
 /// Menu value standing for "no product filter". See the filter menu below for
 /// why this cannot simply be null.
@@ -59,7 +60,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
       if (state.station != null)
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Auf der Karte zeigen',
+          tooltip: tr('Auf der Karte zeigen'),
           icon: const Icon(Icons.map_outlined),
           // Go to the Karte tab rather than opening a second map here. There
           // used to be one — a whole other station map with its own floor
@@ -73,7 +74,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
       if (state.station != null)
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Aktualisieren',
+          tooltip: tr('Aktualisieren'),
           icon: const Icon(Icons.refresh),
           onPressed: notifier.load,
         ),
@@ -86,7 +87,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
       appBar: widget.embedded
           ? null
           : AppBar(
-              title: Text(state.station?.name ?? 'Abfahrtstafel'),
+              title: Text(state.station?.name ?? tr('Abfahrtstafel')),
               actions: const [AppMenuButton()],
             ),
       // Content full-bleed, header floating on glass over it — the Karte
@@ -118,7 +119,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
                     BahnhofSearchBar(
                       trailing: actions,
                       child: StationSearchField(
-                        hint: 'Bahnhof suchen...',
+                        hint: tr('Bahnhof suchen...'),
                         prefixIcon: Icons.location_city,
                         initialStation: state.station,
                         onSelected: notifier.setStation,
@@ -168,14 +169,14 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
                                       style: SegmentedButton.styleFrom(
                                         visualDensity: VisualDensity.compact,
                                       ),
-                                      segments: const [
+                                      segments: [
                                         ButtonSegment(
                                           value: BoardMode.departures,
-                                          label: Text('Abfahrten'),
+                                          label: Text(tr('Abfahrten')),
                                         ),
                                         ButtonSegment(
                                           value: BoardMode.arrivals,
-                                          label: Text('Ankünfte'),
+                                          label: Text(tr('Ankünfte')),
                                         ),
                                       ],
                                       selected: {state.mode},
@@ -216,7 +217,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
                                   ),
                                   // The tint alone said "filtered" (#74).
                                   tooltip: state.filterProduct != null
-                                      ? 'Filter, aktiv'
+                                      ? tr('Filter, aktiv')
                                       : 'Filter',
                                   initialValue:
                                       state.filterProduct ?? _allProducts,
@@ -224,9 +225,9 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
                                     v == _allProducts ? null : v,
                                   ),
                                   itemBuilder: (_) => [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: _allProducts,
-                                      child: Text('Alle'),
+                                      child: Text(tr('Alle')),
                                     ),
                                     const PopupMenuItem(
                                       value: 'nationalExpress',
@@ -275,11 +276,11 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
     DepartureBoardState state,
   ) {
     if (state.station == null) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Text(
-            'Bahnhof eingeben, um Abfahrten zu sehen.',
+            tr('Bahnhof eingeben, um Abfahrten zu sehen.'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -296,7 +297,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
 
     final departures = state.filteredDepartures;
     if (departures.isEmpty) {
-      return const Center(child: Text('Keine Ergebnisse.'));
+      return Center(child: Text(tr('Keine Ergebnisse.')));
     }
 
     return RefreshIndicator(

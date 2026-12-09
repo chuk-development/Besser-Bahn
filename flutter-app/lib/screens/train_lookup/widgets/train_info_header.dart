@@ -6,6 +6,7 @@ import '../../../utils/train_operator.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/product_badge.dart';
 import 'train_map_view.dart';
+import '../../../l10n/l10n.dart';
 
 class TrainInfoHeader extends StatelessWidget {
   final Trip trip;
@@ -89,8 +90,10 @@ class TrainInfoHeader extends StatelessWidget {
               child: Semantics(
                 container: true,
                 header: true,
-                label:
-                    '${trip.line.titleWithNumber}, Richtung ${trip.direction}',
+                label: tr('{train}, Richtung {dest}', {
+                  'train': trip.line.titleWithNumber,
+                  'dest': trip.direction,
+                }),
                 excludeSemantics: true,
                 child: Text(
                   trip.line.lineNumberWithFahrt,
@@ -104,7 +107,7 @@ class TrainInfoHeader extends StatelessWidget {
             if (trip.stopovers.any((s) => s.stop.hasLocation))
               IconButton(
                 icon: const Icon(Icons.map_outlined),
-                tooltip: 'Streckenverlauf',
+                tooltip: tr('Streckenverlauf'),
                 onPressed: () => openTrainMap(
                   context,
                   trip,
@@ -162,7 +165,7 @@ class TrainInfoHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Betrieben von $label',
+                  tr('Betrieben von {operator}', {'operator': label}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
@@ -182,7 +185,7 @@ class TrainInfoHeader extends StatelessWidget {
           const SizedBox(height: 8),
           _infoChip(
             Icons.location_on,
-            'Nächst: ${trip.currentStop!.stop.name}',
+            tr('Nächst: {stop}', {'stop': trip.currentStop!.stop.name}),
           ),
         ],
 

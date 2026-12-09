@@ -15,6 +15,7 @@ import '../../providers/purchased_splits_provider.dart';
 import '../../providers/travel_stats_provider.dart';
 import '../../services/db_account_service.dart';
 import '../../utils/data_export.dart';
+import '../../l10n/l10n.dart';
 
 /// "Reise­statistik" — lifetime, on-device totals derived from completed saved
 /// trips plus the official current-year CO₂ balance from BahnBonus.
@@ -33,25 +34,31 @@ class TravelStatsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reisestatistik'),
+        title: Text(tr('Reisestatistik')),
         actions: [
           if (!stats.isEmpty || splits.isNotEmpty)
             PopupMenuButton<String>(
-              tooltip: 'Exportieren',
+              tooltip: tr('Exportieren'),
               icon: const Icon(Icons.ios_share),
               onSelected: (v) => _export(context, ref, v),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'csv', child: Text('Statistik als CSV')),
-                PopupMenuItem(value: 'gpx', child: Text('Strecken als GPX')),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'csv',
+                  child: Text(tr('Statistik als CSV')),
+                ),
+                PopupMenuItem(
+                  value: 'gpx',
+                  child: Text(tr('Strecken als GPX')),
+                ),
                 PopupMenuItem(
                   value: 'geojson',
-                  child: Text('Strecken als GeoJSON'),
+                  child: Text(tr('Strecken als GeoJSON')),
                 ),
               ],
             ),
           if (!stats.isEmpty)
             IconButton(
-              tooltip: 'Zurücksetzen',
+              tooltip: tr('Zurücksetzen'),
               icon: const Icon(Icons.restart_alt),
               onPressed: () => _confirmReset(context, ref),
             ),
@@ -85,7 +92,7 @@ class TravelStatsScreen extends ConsumerWidget {
                           child: _miniStat(
                             context,
                             icon: Icons.straighten,
-                            label: 'Längste Fahrt',
+                            label: tr('Längste Fahrt'),
                             value: '${_km(stats.longestTripKm)} km',
                           ),
                         ),
@@ -94,9 +101,11 @@ class TravelStatsScreen extends ConsumerWidget {
                           child: _miniStat(
                             context,
                             icon: Icons.running_with_errors,
-                            label: 'Schlimmste Verspätung',
+                            label: tr('Schlimmste Verspätung'),
                             value: stats.worstDelayMinutes > 0
-                                ? '+${stats.worstDelayMinutes} Min'
+                                ? tr('+{min} Min', {
+                                    'min': stats.worstDelayMinutes,
+                                  })
                                 : '—',
                           ),
                         ),
@@ -110,7 +119,7 @@ class TravelStatsScreen extends ConsumerWidget {
                             child: _miniStat(
                               context,
                               icon: Icons.check_circle_outline,
-                              label: 'Anschlüsse erreicht',
+                              label: tr('Anschlüsse erreicht'),
                               value: '${stats.connectionsMade}',
                             ),
                           ),
@@ -119,7 +128,7 @@ class TravelStatsScreen extends ConsumerWidget {
                             child: _miniStat(
                               context,
                               icon: Icons.cancel_outlined,
-                              label: 'Anschlüsse verpasst',
+                              label: tr('Anschlüsse verpasst'),
                               value: '${stats.connectionsMissed}',
                             ),
                           ),
@@ -131,7 +140,7 @@ class TravelStatsScreen extends ConsumerWidget {
                       _rankCard(
                         context,
                         icon: Icons.route,
-                        title: 'Häufigste Strecken',
+                        title: tr('Häufigste Strecken'),
                         entries: stats.topRoutes(),
                       ),
                     ],
@@ -140,7 +149,7 @@ class TravelStatsScreen extends ConsumerWidget {
                       _rankCard(
                         context,
                         icon: Icons.directions_transit,
-                        title: 'Meistgenutzte Linien',
+                        title: tr('Meistgenutzte Linien'),
                         entries: stats.topLines(),
                       ),
                     ],
@@ -154,10 +163,9 @@ class TravelStatsScreen extends ConsumerWidget {
                   if (!stats.isEmpty) ...[
                     const SizedBox(height: 16),
                     Text(
-                      'Die Reise- und Pünktlichkeitswerte werden aus deinen '
-                      'gespeicherten Reisen geschätzt; die Strecke ist eine '
-                      'Näherung (Luftlinie × 1,2). Die CO₂-Bilanz kommt '
-                      'offiziell aus BahnBonus.',
+                      tr(
+                        'Die Reise- und Pünktlichkeitswerte werden aus deinen gespeicherten Reisen geschätzt; die Strecke ist eine Näherung (Luftlinie × 1,2). Die CO₂-Bilanz kommt offiziell aus BahnBonus.',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -244,7 +252,7 @@ class TravelStatsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Mit Split-Tickets gespart',
+                  tr('Mit Split-Tickets gespart'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onTertiaryContainer,
                   ),
@@ -261,7 +269,9 @@ class TravelStatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'aus ${splits.length} ${splits.length == 1 ? 'gekauften Split-Ticket' : 'gekauften Split-Tickets'}',
+              splits.length == 1
+                  ? tr('aus 1 gekauften Split-Ticket')
+                  : tr('aus {n} gekauften Split-Tickets', {'n': splits.length}),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onTertiaryContainer,
               ),
@@ -294,7 +304,7 @@ class TravelStatsScreen extends ConsumerWidget {
               ),
             if (splits.length > 5)
               Text(
-                '… und ${splits.length - 5} weitere',
+                tr('… und {n} weitere', {'n': splits.length - 5}),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onTertiaryContainer,
                 ),
@@ -310,7 +320,7 @@ class TravelStatsScreen extends ConsumerWidget {
     final since = s.firstTripMs > 0
         ? DateFormat(
             'MMMM yyyy',
-            'de',
+            L10n.intlLocale,
           ).format(DateTime.fromMillisecondsSinceEpoch(s.firstTripMs))
         : null;
     return Card(
@@ -329,7 +339,7 @@ class TravelStatsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Insgesamt gereist',
+                  tr('Insgesamt gereist'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onPrimaryContainer,
                   ),
@@ -346,8 +356,12 @@ class TravelStatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'auf ${s.tripCount} ${s.tripCount == 1 ? 'Fahrt' : 'Fahrten'}'
-              '${since != null ? ' · seit $since' : ''}',
+              (s.tripCount == 1
+                      ? tr('auf 1 Fahrt')
+                      : tr('auf {n} Fahrten', {'n': s.tripCount})) +
+                  (since != null
+                      ? tr(' · seit {since}', {'since': since})
+                      : ''),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onPrimaryContainer.withValues(
                   alpha: 0.8,
@@ -384,7 +398,10 @@ class TravelStatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'pünktlich (${s.onTimeCount}/${s.tripCount})',
+              tr('pünktlich ({n}/{total})', {
+                'n': s.onTimeCount,
+                'total': s.tripCount,
+              }),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -415,16 +432,16 @@ class TravelStatsScreen extends ConsumerWidget {
             Icon(Icons.timelapse, color: theme.colorScheme.primary, size: 20),
             const SizedBox(height: 10),
             Text(
-              '+${avg.toStringAsFixed(avg < 10 ? 1 : 0)} Min',
+              tr('+{min} Min', {'min': avg.toStringAsFixed(avg < 10 ? 1 : 0)}),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 2),
-            Text('Ø Verspätung', style: theme.textTheme.bodySmall),
+            Text(tr('Ø Verspätung'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
             Text(
-              '${s.totalDelayMinutes} Min insgesamt',
+              tr('{min} Min insgesamt', {'min': s.totalDelayMinutes}),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -478,9 +495,11 @@ class TravelStatsScreen extends ConsumerWidget {
             Icons.eco_outlined,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          title: const Text('CO₂-Ersparnis'),
-          subtitle: const Text(
-            'DB-Konto verbinden, um deine offizielle BahnBonus-Bilanz zu sehen.',
+          title: Text(tr('CO₂-Ersparnis')),
+          subtitle: Text(
+            tr(
+              'DB-Konto verbinden, um deine offizielle BahnBonus-Bilanz zu sehen.',
+            ),
           ),
         ),
       );
@@ -491,14 +510,14 @@ class TravelStatsScreen extends ConsumerWidget {
         ref.read(bahnbonusCo2Provider.notifier).needsAuthorization ||
         (co2.hasError && co2.error is DbBahnBonusAuthorizationRequired);
     if (co2.isLoading) {
-      return const Card(
+      return Card(
         child: ListTile(
-          leading: SizedBox.square(
+          leading: const SizedBox.square(
             dimension: 24,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          title: Text('CO₂-Bilanz wird geladen'),
-          subtitle: Text('Offizielle Daten aus BahnBonus'),
+          title: Text(tr('CO₂-Bilanz wird geladen')),
+          subtitle: Text(tr('Offizielle Daten aus BahnBonus')),
         ),
       );
     }
@@ -506,13 +525,14 @@ class TravelStatsScreen extends ConsumerWidget {
       return Card(
         child: ListTile(
           leading: Icon(Icons.eco_outlined, color: theme.colorScheme.error),
-          title: const Text('BahnBonus verknüpfen'),
-          subtitle: const Text(
-            'Einmalig freigeben. Eine bestehende DB-Websitzung wird '
-            'verwendet; nur falls sie abgelaufen ist, zeigt DB die Anmeldung.',
+          title: Text(tr('BahnBonus verknüpfen')),
+          subtitle: Text(
+            tr(
+              'Einmalig freigeben. Eine bestehende DB-Websitzung wird verwendet; nur falls sie abgelaufen ist, zeigt DB die Anmeldung.',
+            ),
           ),
           trailing: IconButton(
-            tooltip: 'BahnBonus verknüpfen',
+            tooltip: tr('BahnBonus verknüpfen'),
             icon: const Icon(Icons.link),
             onPressed: () => ref.read(bahnbonusCo2Provider.notifier).connect(),
           ),
@@ -523,10 +543,10 @@ class TravelStatsScreen extends ConsumerWidget {
       return Card(
         child: ListTile(
           leading: Icon(Icons.eco_outlined, color: theme.colorScheme.error),
-          title: const Text('CO₂-Bilanz nicht verfügbar'),
-          subtitle: const Text('BahnBonus konnte gerade nicht geladen werden.'),
+          title: Text(tr('CO₂-Bilanz nicht verfügbar')),
+          subtitle: Text(tr('BahnBonus konnte gerade nicht geladen werden.')),
           trailing: IconButton(
-            tooltip: 'Erneut versuchen',
+            tooltip: tr('Erneut versuchen'),
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.read(bahnbonusCo2Provider.notifier).refresh(),
           ),
@@ -539,9 +559,9 @@ class TravelStatsScreen extends ConsumerWidget {
           Icons.eco_outlined,
           color: theme.colorScheme.onSurfaceVariant,
         ),
-        title: const Text('CO₂-Ersparnis'),
-        subtitle: const Text(
-          'Für dieses Jahr liegen bei BahnBonus noch keine Daten vor.',
+        title: Text(tr('CO₂-Ersparnis')),
+        subtitle: Text(
+          tr('Für dieses Jahr liegen bei BahnBonus noch keine Daten vor.'),
         ),
       ),
     );
@@ -563,7 +583,7 @@ class TravelStatsScreen extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Offizielle CO₂-Bilanz ${balance.year}',
+                    tr('Offizielle CO₂-Bilanz {year}', {'year': balance.year}),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -578,7 +598,9 @@ class TravelStatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '${_co2Weight(balance.reductionKg)} gespart',
+              tr('{weight} gespart', {
+                'weight': _co2Weight(balance.reductionKg),
+              }),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: green,
@@ -586,7 +608,7 @@ class TravelStatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'gegenüber derselben Strecke mit dem Pkw',
+              tr('gegenüber derselben Strecke mit dem Pkw'),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 14),
@@ -596,13 +618,17 @@ class TravelStatsScreen extends ConsumerWidget {
               children: [
                 _co2Detail(
                   context,
-                  'Bahn',
+                  tr('Bahn'),
                   _co2Weight(balance.trainEmissionKg),
                 ),
-                _co2Detail(context, 'Pkw', _co2Weight(balance.carEmissionKg)),
                 _co2Detail(
                   context,
-                  'Strecke',
+                  tr('Pkw'),
+                  _co2Weight(balance.carEmissionKg),
+                ),
+                _co2Detail(
+                  context,
+                  tr('Strecke'),
                   '${_km(balance.travelDistanceKm)} km',
                 ),
               ],
@@ -652,13 +678,14 @@ class TravelStatsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Noch keine lokale Reisestatistik',
+                    tr('Noch keine lokale Reisestatistik'),
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Kilometer und Pünktlichkeit erscheinen nach deiner ersten '
-                    'abgeschlossenen gespeicherten Reise.',
+                    tr(
+                      'Kilometer und Pünktlichkeit erscheinen nach deiner ersten abgeschlossenen gespeicherten Reise.',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -674,12 +701,12 @@ class TravelStatsScreen extends ConsumerWidget {
 
   String _co2Weight(double kg) {
     if (kg >= 10000) {
-      return '${NumberFormat('#,##0.0', 'de').format(kg / 1000)} t';
+      return '${NumberFormat('#,##0.0', L10n.intlLocale).format(kg / 1000)} t';
     }
     if (kg >= 100) {
-      return '${NumberFormat('#,##0', 'de').format(kg.round())} kg';
+      return '${NumberFormat('#,##0', L10n.intlLocale).format(kg.round())} kg';
     }
-    return '${NumberFormat('#,##0.0', 'de').format(kg)} kg';
+    return '${NumberFormat('#,##0.0', L10n.intlLocale).format(kg)} kg';
   }
 
   Widget _empty(BuildContext context) {
@@ -696,11 +723,15 @@ class TravelStatsScreen extends ConsumerWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
-            Text('Noch keine Statistik', style: theme.textTheme.titleMedium),
+            Text(
+              tr('Noch keine Statistik'),
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(
-              'Sobald eine deiner gespeicherten Reisen abgeschlossen ist, '
-              'zählen wir hier Kilometer und Pünktlichkeit zusammen — lokal.',
+              tr(
+                'Sobald eine deiner gespeicherten Reisen abgeschlossen ist, zählen wir hier Kilometer und Pünktlichkeit zusammen — lokal.',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -713,8 +744,10 @@ class TravelStatsScreen extends ConsumerWidget {
   }
 
   String _km(double km) {
-    if (km >= 100) return NumberFormat('#,##0', 'de').format(km.round());
-    return NumberFormat('#,##0.0', 'de').format(km);
+    if (km >= 100) {
+      return NumberFormat('#,##0', L10n.intlLocale).format(km.round());
+    }
+    return NumberFormat('#,##0.0', L10n.intlLocale).format(km);
   }
 
   /// Write the chosen export to a temp file and hand it to the system share
@@ -733,11 +766,13 @@ class TravelStatsScreen extends ConsumerWidget {
         final gpx = kind == 'gpx';
         content = gpx ? journeysToGpx(journeys) : journeysToGeoJson(journeys);
         name = 'besser-bahn-strecken.${gpx ? 'gpx' : 'geojson'}';
-        subject = 'Gefahrene Strecken (${gpx ? 'GPX' : 'GeoJSON'})';
+        subject = tr('Gefahrene Strecken ({format})', {
+          'format': gpx ? 'GPX' : 'GeoJSON',
+        });
       } else {
         content = statsToCsv(stats, splits);
         name = 'besser-bahn-statistik.csv';
-        subject = 'Reisestatistik (CSV)';
+        subject = tr('Reisestatistik (CSV)');
       }
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/$name');
@@ -747,7 +782,9 @@ class TravelStatsScreen extends ConsumerWidget {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Export fehlgeschlagen: $e')),
+        SnackBar(
+          content: Text(tr('Export fehlgeschlagen: {error}', {'error': e})),
+        ),
       );
     }
   }
@@ -756,19 +793,20 @@ class TravelStatsScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Statistik zurücksetzen?'),
-        content: const Text(
-          'Alle gezählten Kilometer und Verspätungen werden gelöscht. '
-          'Noch gespeicherte vergangene Reisen werden neu gezählt.',
+        title: Text(tr('Statistik zurücksetzen?')),
+        content: Text(
+          tr(
+            'Alle gezählten Kilometer und Verspätungen werden gelöscht. Noch gespeicherte vergangene Reisen werden neu gezählt.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Zurücksetzen'),
+            child: Text(tr('Zurücksetzen')),
           ),
         ],
       ),

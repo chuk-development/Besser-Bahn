@@ -28,6 +28,7 @@ import '../../widgets/offline_package_bar.dart';
 import '../../widgets/recurring_trip_sheet.dart';
 import '../../widgets/trip_progress_card.dart';
 import '../connection_search/widgets/journey_card.dart';
+import '../../l10n/l10n.dart';
 
 /// The rkUuids of "Gemerkte Reisen" the user has since bought a ticket for.
 ///
@@ -189,16 +190,16 @@ class JourneysScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reisen'),
+        title: Text(tr('Reisen')),
         actions: [
           IconButton(
-            tooltip: 'Ticket hinzufügen',
+            tooltip: tr('Ticket hinzufügen'),
             icon: const Icon(Icons.add_card),
             onPressed: () => showAddTicketDialog(context),
           ),
           if (loggedIn || hasLocal || hasManual)
             IconButton(
-              tooltip: 'Reisen als CSV exportieren',
+              tooltip: tr('Reisen als CSV exportieren'),
               icon: const Icon(Icons.ios_share),
               onPressed: () => _exportTrips(context, ref),
             ),
@@ -259,7 +260,7 @@ class JourneysScreen extends ConsumerWidget {
                       error: (e, _) => Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
-                          'Tickets konnten nicht geladen werden.',
+                          tr('Tickets konnten nicht geladen werden.'),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
@@ -272,7 +273,7 @@ class JourneysScreen extends ConsumerWidget {
                   if (savedUpcoming.isNotEmpty) ...[
                     _sectionHeader(
                       context,
-                      'Gemerkte Reisen',
+                      tr('Gemerkte Reisen'),
                       savedUpcoming.length,
                     ),
                     for (final s in savedUpcoming) _SavedReiseTile(index: s),
@@ -284,7 +285,7 @@ class JourneysScreen extends ConsumerWidget {
                   if (upcoming.isNotEmpty) ...[
                     _sectionHeader(
                       context,
-                      'Anstehende Reisen',
+                      tr('Anstehende Reisen'),
                       upcoming.length,
                     ),
                     for (final j in upcoming) _entry(context, ref, j),
@@ -296,7 +297,7 @@ class JourneysScreen extends ConsumerWidget {
                       savedPast.isNotEmpty) ...[
                     _sectionHeader(
                       context,
-                      'Vergangene Reisen',
+                      tr('Vergangene Reisen'),
                       past.length + pastTickets.length + savedPast.length,
                     ),
                     ..._pastRows(context, ref, past, pastTickets),
@@ -315,7 +316,7 @@ class JourneysScreen extends ConsumerWidget {
   Future<void> _exportTrips(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Reisen werden zusammengestellt …')),
+      SnackBar(content: Text(tr('Reisen werden zusammengestellt …'))),
     );
     try {
       final loggedIn = ref.read(dbAuthProvider).isLoggedIn;
@@ -346,12 +347,14 @@ class JourneysScreen extends ConsumerWidget {
       await file.writeAsString(tripsToCsv(rows));
       messenger.hideCurrentSnackBar();
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], subject: 'Reisen (CSV)'),
+        ShareParams(files: [XFile(file.path)], subject: tr('Reisen (CSV)')),
       );
     } catch (e) {
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
-        SnackBar(content: Text('Export fehlgeschlagen: $e')),
+        SnackBar(
+          content: Text(tr('Export fehlgeschlagen: {error}', {'error': e})),
+        ),
       );
     }
   }
@@ -401,7 +404,7 @@ class JourneysScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Bauarbeiten auf deinen Strecken',
+                      tr('Bauarbeiten auf deinen Strecken'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: theme.colorScheme.onTertiaryContainer,
                         fontWeight: FontWeight.bold,
@@ -441,8 +444,8 @@ class JourneysScreen extends ConsumerWidget {
   Widget _statsTeaser(BuildContext context, TravelStats stats) {
     final theme = Theme.of(context);
     final km = stats.totalKm >= 100
-        ? NumberFormat('#,##0', 'de').format(stats.totalKm.round())
-        : NumberFormat('#,##0.0', 'de').format(stats.totalKm);
+        ? NumberFormat('#,##0', L10n.intlLocale).format(stats.totalKm.round())
+        : NumberFormat('#,##0.0', L10n.intlLocale).format(stats.totalKm);
     final pct = (stats.onTimeRate * 100).round();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -465,15 +468,21 @@ class JourneysScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$km km · ${stats.tripCount} '
-                        '${stats.tripCount == 1 ? 'Fahrt' : 'Fahrten'}',
+                        stats.tripCount == 1
+                            ? tr('{km} km · 1 Fahrt', {'km': km})
+                            : tr('{km} km · {n} Fahrten', {
+                                'km': km,
+                                'n': stats.tripCount,
+                              }),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
-                        '$pct % pünktlich · deine Reisestatistik',
+                        tr('{pct} % pünktlich · deine Reisestatistik', {
+                          'pct': pct,
+                        }),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer
                               .withValues(alpha: 0.8),
@@ -568,17 +577,16 @@ class JourneysScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Noch keine Reisen gespeichert',
+              tr('Noch keine Reisen gespeichert'),
               style: theme.textTheme.titleMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Suche eine Verbindung und tippe in der Detailansicht\n'
-              'auf das Lesezeichen, um sie hier zu speichern.\n'
-              'Mit DB-Konto-Login (Profil) erscheinen hier deine\n'
-              'echten gekauften Tickets.',
+              tr(
+                'Suche eine Verbindung und tippe in der Detailansicht\nauf das Lesezeichen, um sie hier zu speichern.\nMit DB-Konto-Login (Profil) erscheinen hier deine\nechten gekauften Tickets.',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -588,7 +596,7 @@ class JourneysScreen extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => showAddTicketDialog(context),
               icon: const Icon(Icons.add_card),
-              label: const Text('Ticket hinzufügen'),
+              label: Text(tr('Ticket hinzufügen')),
             ),
           ],
         ),
@@ -654,9 +662,9 @@ void _dismissJourney(BuildContext context, WidgetRef ref, SavedJourney saved) {
         // Two seconds is not enough to notice a trip vanished, let alone undo
         // it.
         duration: const Duration(seconds: 7),
-        content: const Text('Reise entfernt'),
+        content: Text(tr('Reise entfernt')),
         action: SnackBarAction(
-          label: 'Rückgängig',
+          label: tr('Rückgängig'),
           onPressed: () {
             undone = true;
             library.restoreJourney(existing ?? saved);
@@ -718,9 +726,9 @@ class _TripDateLabel extends StatelessWidget {
     final d = DateTime(b.year, b.month, b.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = d.difference(today).inDays;
-    if (diff == 0) return 'Heute · ${b.hhmm}';
-    if (diff == 1) return 'Morgen · ${b.hhmm}';
-    if (diff == -1) return 'Gestern · ${b.hhmm}';
+    if (diff == 0) return tr('Heute · {time}', {'time': b.hhmm});
+    if (diff == 1) return tr('Morgen · {time}', {'time': b.hhmm});
+    if (diff == -1) return tr('Gestern · {time}', {'time': b.hhmm});
     return b.dayMonthYear;
   }
 }
@@ -791,12 +799,12 @@ class _SavedReiseTile extends ConsumerWidget {
             index.startDatum != null
                 ? DateFormat(
                     'EEE, dd.MM.yyyy · HH:mm',
-                    'de',
+                    L10n.intlLocale,
                   ).format(index.startDatum!.berlin)
-                : 'Gemerkte Reise',
+                : tr('Gemerkte Reise'),
           ),
           subtitle: Text(
-            journey is AsyncLoading ? 'lädt…' : 'Konnte nicht laden',
+            journey is AsyncLoading ? tr('lädt…') : tr('Konnte nicht laden'),
           ),
         ),
       );
@@ -856,7 +864,7 @@ class _OfficialTicketTile extends ConsumerWidget {
           title: Text(
             t != null && (t.vonName != null || t.nachName != null)
                 ? '${t.vonName ?? '—'} → ${t.nachName ?? '—'}'
-                : 'Auftrag ${index.auftragsnummer}',
+                : tr('Auftrag {nr}', {'nr': index.auftragsnummer}),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -866,7 +874,9 @@ class _OfficialTicketTile extends ConsumerWidget {
                 DateFormat(
                   'dd.MM.yyyy',
                 ).format((t?.gueltigAb ?? index.aenderungsDatum)!.berlin),
-              if (t != null && t.hasClass) t.firstClass ? '1. Kl.' : '2. Kl.',
+              if (t != null && t.hasClass)
+                t.firstClass ? tr('1. Kl.') : tr('2. Kl.'),
+
               if (t?.angebotsname != null) t!.angebotsname!,
             ].where((s) => s.isNotEmpty).join(' · '),
             maxLines: 1,

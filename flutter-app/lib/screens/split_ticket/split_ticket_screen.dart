@@ -18,6 +18,7 @@ import '../../widgets/ui/message_card.dart';
 import '../../theme/app_colors.dart';
 import '../connection_search/widgets/reisende_sheet.dart';
 import '../../widgets/app_nav_bar.dart';
+import '../../l10n/l10n.dart';
 
 /// Split-ticket analysis viewer + entry point.
 ///
@@ -62,7 +63,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
   Future<void> _resolveAndAnalyze() async {
     final link = _linkController.text.trim();
     if (link.isEmpty) {
-      setState(() => _resolveError = 'Bitte einen DB-Link einfügen.');
+      setState(() => _resolveError = tr('Bitte einen DB-Link einfügen.'));
       return;
     }
     setState(() {
@@ -87,9 +88,12 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
         setState(() {
           _resolving = false;
           _resolveError = resolved == null
-              ? 'Konnte keine Verbindung aus dem Link lesen. Prüfe den DB-Link '
-                    '(z. B. bahn.de/buchung/start?vbid=…).'
-              : 'Diese Verbindung hat zu wenige Halte für ein Split-Ticket.';
+              ? tr(
+                  'Konnte keine Verbindung aus dem Link lesen. Prüfe den DB-Link (z. B. bahn.de/buchung/start?vbid=…).',
+                )
+              : tr(
+                  'Diese Verbindung hat zu wenige Halte für ein Split-Ticket.',
+                );
         });
         return;
       }
@@ -110,7 +114,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
       if (!mounted) return;
       setState(() {
         _resolving = false;
-        _resolveError = 'Fehler beim Auflösen: $e';
+        _resolveError = tr('Fehler beim Auflösen: {error}', {'error': e});
       });
     }
   }
@@ -120,7 +124,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
     final state = ref.watch(splitTicketProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Split-Ticketing')),
+      appBar: AppBar(title: Text(tr('Split-Ticketing'))),
       body: ListView(
         padding: EdgeInsets.only(bottom: 32 + AppNavBar.insetOf(context)),
         children: [
@@ -140,11 +144,11 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
 
           // Disclaimer — a standing caveat, not a failure: it reads in the
           // shared message shape at caution volume (#38).
-          const MessageCard(
+          MessageCard(
             tone: MessageTone.caution,
-            body:
-                'Split-Tickets haben kein Anschluss-Recht. '
-                'Das Risiko bei Verspätungen liegt beim Fahrgast.',
+            body: tr(
+              'Split-Tickets haben kein Anschluss-Recht. Das Risiko bei Verspätungen liegt beim Fahrgast.',
+            ),
           ),
 
           // Cancel control while running.
@@ -157,7 +161,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                   onPressed: () =>
                       ref.read(splitTicketProvider.notifier).cancel(),
                   icon: const Icon(Icons.cancel),
-                  label: const Text('Abbrechen'),
+                  label: Text(tr('Abbrechen')),
                 ),
               ),
             ),
@@ -212,13 +216,17 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
               children: [
                 Icon(Icons.link, size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
-                Text('DB-Link analysieren', style: theme.textTheme.titleSmall),
+                Text(
+                  tr('DB-Link analysieren'),
+                  style: theme.textTheme.titleSmall,
+                ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              'Füge einen geteilten DB-Link ein (bahn.de/buchung/start?vbid=…), '
-              'um günstigere Split-Tickets für diese Verbindung zu finden.',
+              tr(
+                'Füge einen geteilten DB-Link ein (bahn.de/buchung/start?vbid=…), um günstigere Split-Tickets für diese Verbindung zu finden.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -231,12 +239,12 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
               keyboardType: TextInputType.url,
               decoration: InputDecoration(
                 isDense: true,
-                labelText: 'DB-Link einfügen',
+                labelText: tr('DB-Link einfügen'),
                 hintText: 'https://www.bahn.de/buchung/start?vbid=…',
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.content_paste),
-                  tooltip: 'Aus Zwischenablage einfügen',
+                  tooltip: tr('Aus Zwischenablage einfügen'),
                   onPressed: () async {
                     final data = await Clipboard.getData(Clipboard.kTextPlain);
                     final text = data?.text?.trim();
@@ -270,7 +278,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                         ),
                       )
                     : const Icon(Icons.call_split),
-                label: Text(_resolving ? 'Lese Link…' : 'Analysieren'),
+                label: Text(_resolving ? tr('Lese Link…') : tr('Analysieren')),
               ),
             ),
           ],
@@ -294,15 +302,15 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Noch keine Analyse',
+            tr('Noch keine Analyse'),
             style: theme.textTheme.titleMedium,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            'Suche eine Verbindung und tippe in der Detailansicht auf '
-            '„Split-Ticket suchen“. Die Analyse läuft dann im Hintergrund und '
-            'meldet sich, sobald sie fertig ist.',
+            tr(
+              'Suche eine Verbindung und tippe in der Detailansicht auf „Split-Ticket suchen“. Die Analyse läuft dann im Hintergrund und meldet sich, sobald sie fertig ist.',
+            ),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -312,7 +320,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
           FilledButton.tonalIcon(
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.search),
-            label: const Text('Zur Verbindungssuche'),
+            label: Text(tr('Zur Verbindungssuche')),
           ),
         ],
       ),
@@ -343,7 +351,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Split-Ticket für',
+                    tr('Split-Ticket für'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer.withAlpha(
                         180,
@@ -387,8 +395,11 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Prüfe ${progress.processedCombinations} / '
-                    '${progress.totalCombinations} Kombinationen ($pct%)',
+                    tr('Prüfe {done} / {total} Kombinationen ({pct}%)', {
+                      'done': progress.processedCombinations,
+                      'total': progress.totalCombinations,
+                      'pct': pct,
+                    }),
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -441,7 +452,10 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
-                Text('Preise gelten für', style: theme.textTheme.titleSmall),
+                Text(
+                  tr('Preise gelten für'),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const Spacer(),
                 TextButton.icon(
                   style: TextButton.styleFrom(
@@ -450,7 +464,10 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: const Icon(Icons.edit, size: 14),
-                  label: const Text('Ändern', style: TextStyle(fontSize: 12)),
+                  label: Text(
+                    tr('Ändern'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                   onPressed: () async {
                     final newParty = await showReisendeSheet(
                       context,
@@ -497,7 +514,9 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                     color: hasBC ? AppColors.onTime : null,
                   ),
                   label: Text(
-                    hasBC ? primaryTraveler.bahnCard.label : 'ohne BahnCard',
+                    hasBC
+                        ? primaryTraveler.bahnCard.label
+                        : tr('ohne BahnCard'),
                   ),
                   backgroundColor: hasBC
                       ? AppColors.onTime.withAlpha(20)
@@ -537,8 +556,8 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                   ),
                   label: Text(
                     isDTicket
-                        ? 'mit Deutschland-Ticket'
-                        : 'ohne Deutschland-Ticket',
+                        ? tr('mit Deutschland-Ticket')
+                        : tr('ohne Deutschland-Ticket'),
                   ),
                   backgroundColor: isDTicket
                       ? AppColors.onTime.withAlpha(20)
@@ -564,7 +583,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
         child: OutlinedButton.icon(
           onPressed: () => context.push('/connection', extra: journey),
           icon: const Icon(Icons.alt_route),
-          label: const Text('Züge dieser Verbindung anzeigen'),
+          label: Text(tr('Züge dieser Verbindung anzeigen')),
         ),
       ),
     );
@@ -584,7 +603,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Direktpreis:'),
+                Text(tr('Direktpreis:')),
                 Text(
                   '${result.directPrice.toStringAsFixed(2)} €',
                   style: const TextStyle(fontSize: 16),
@@ -595,9 +614,9 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Split-Preis:',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                Text(
+                  tr('Split-Preis:'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Text(
                   '${result.splitPrice.toStringAsFixed(2)} €',
@@ -621,7 +640,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Ersparnis',
+                      tr('Ersparnis'),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: AppColors.onTime,
@@ -646,8 +665,10 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
             ],
             const SizedBox(height: 8),
             Text(
-              '${result.combinationsChecked} Kombinationen in '
-              '${result.elapsed.inSeconds}s geprüft',
+              tr('{n} Kombinationen in {s}s geprüft', {
+                'n': result.combinationsChecked,
+                's': result.elapsed.inSeconds,
+              }),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -678,7 +699,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
           Icon(Icons.check_circle, size: 18, color: AppColors.onTime),
           const SizedBox(width: 6),
           Text(
-            'Als gekauft gezählt',
+            tr('Als gekauft gezählt'),
             style: TextStyle(
               color: AppColors.onTime,
               fontWeight: FontWeight.w600,
@@ -692,7 +713,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
       width: double.infinity,
       child: OutlinedButton.icon(
         icon: const Icon(Icons.savings_outlined),
-        label: const Text('Ich habe dieses Split-Ticket gekauft'),
+        label: Text(tr('Ich habe dieses Split-Ticket gekauft')),
         onPressed: () async {
           await ref
               .read(purchasedSplitsProvider.notifier)
@@ -709,8 +730,10 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Gespart: ${result.savings.toStringAsFixed(2)} € — '
-                  'zählt jetzt in der Reisestatistik.',
+                  tr(
+                    'Gespart: {amount} € — zählt jetzt in der Reisestatistik.',
+                    {'amount': result.savings.toStringAsFixed(2)},
+                  ),
                 ),
               ),
             );
@@ -779,7 +802,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Mit Deutschland-Ticket abgedeckt',
+                          tr('Mit Deutschland-Ticket abgedeckt'),
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.onTime,
@@ -804,7 +827,7 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              'Preis ggf. zuggebunden — beim Buchen prüfen',
+                              tr('Preis ggf. zuggebunden — beim Buchen prüfen'),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Theme.of(context).colorScheme.outline,
@@ -847,7 +870,10 @@ class _SplitTicketScreenState extends ConsumerState<SplitTicketScreen> {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 30),
                     ),
-                    child: const Text('Buchen', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      tr('Buchen'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
               ],
             ),
