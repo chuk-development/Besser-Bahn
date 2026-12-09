@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../vendor/chuk_ui/chuk_nav_bar.dart';
 import '../../widgets/offline_auto_sweep.dart';
+import '../../widgets/recurring_trip_runner.dart';
 import '../../widgets/app_nav_bar.dart';
 import '../../widgets/offline_banner.dart';
 
@@ -135,6 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           // Keeps upcoming trips' offline packages fresh on app open (#45).
           const OfflineAutoSweep(),
+          // Daily lookup of recurring trips (#123).
+          const RecurringTripRunner(),
           const OfflineBanner(),
           Expanded(
             child: NotificationListener<ScrollNotification>(

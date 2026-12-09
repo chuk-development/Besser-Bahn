@@ -15,6 +15,7 @@ import '../../models/travel_stats.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/construction_radar_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/recurring_trips_provider.dart';
 import '../../providers/live_trip_provider.dart';
 import '../../providers/offline_package_provider.dart';
 import '../../providers/service_providers.dart';
@@ -24,6 +25,7 @@ import '../../widgets/add_ticket_dialog.dart';
 import '../../widgets/app_menu_button.dart';
 import '../../widgets/app_nav_bar.dart';
 import '../../widgets/offline_package_bar.dart';
+import '../../widgets/recurring_trip_sheet.dart';
 import '../../widgets/trip_progress_card.dart';
 import '../connection_search/widgets/journey_card.dart';
 
@@ -180,7 +182,10 @@ class JourneysScreen extends ConsumerWidget {
           a.startDatum ?? DateTime(0),
         ),
       );
-    final hasLocal = upcoming.isNotEmpty || past.isNotEmpty;
+    final hasLocal =
+        upcoming.isNotEmpty ||
+        past.isNotEmpty ||
+        ref.watch(recurringTripsProvider).trips.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -272,6 +277,10 @@ class JourneysScreen extends ConsumerWidget {
                     ),
                     for (final s in savedUpcoming) _SavedReiseTile(index: s),
                   ],
+                  RecurringTripsSection(
+                    header: (title, count) =>
+                        _sectionHeader(context, title, count),
+                  ),
                   if (upcoming.isNotEmpty) ...[
                     _sectionHeader(
                       context,
