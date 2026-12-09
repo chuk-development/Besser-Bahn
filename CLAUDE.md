@@ -178,6 +178,14 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Seiten, gleiche Slugs; `www.bahnhof.de/<slug>/karte` liefert noch
   byte-gleich. Fällt bahnhof.de irgendwann weg: Host in der App auf `db.info`
   umstellen.
+- **Homescreen-Widget (#65):** lokales Plugin `packages/trip_widget`
+  (AppWidgetProvider + RemoteViews). Dart (`TripWidgetSnapshot`,
+  `tripWidgetSyncProvider`) schreibt bei jeder Library-Änderung und jedem
+  Live-Poll einen Snapshot mit Phasen und absoluten Zeiten; das Widget zählt
+  die Minuten selbst (Nicht-Wakeup-Alarm, minütlich nur unter 2 h). Tipp
+  nutzt das Extra `LIVE_TRIP_KEY` von `live_update` → öffnet die Reise wie
+  der Live-Update-Chip. Der headless GPS-Isolate hat keine Live-Daten und
+  schreibt nichts.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 

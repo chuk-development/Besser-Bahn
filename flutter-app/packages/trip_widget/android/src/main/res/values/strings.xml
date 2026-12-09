@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All text of the trip widget (#65), German for now. -->
+<resources>
+    <string name="trip_widget_label">Nächste Reise</string>
+    <string name="trip_widget_description">Nächste oder laufende Reise mit Verspätung, Gleis und Umstieg</string>
+    <string name="trip_widget_empty">Keine anstehende Reise</string>
+    <string name="trip_widget_empty_hint">Gemerkte Reisen erscheinen hier</string>
+    <string name="trip_widget_label_in">%1$s in</string>
+    <string name="trip_widget_now">jetzt</string>
+    <string name="trip_widget_minutes">%d Min</string>
+    <string name="trip_widget_hours">%d Std</string>
+    <string name="trip_widget_hours_minutes">%1$d Std %2$d Min</string>
+    <string name="trip_widget_delay">+%d</string>
+    <string name="trip_widget_on_time">pünktlich</string>
+    <string name="trip_widget_cancelled">fällt aus</string>
+    <string name="trip_widget_platform">Gl. %s</string>
+    <string name="trip_widget_updated">Stand %s</string>
+</resources>

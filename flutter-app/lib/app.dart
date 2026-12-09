@@ -14,6 +14,7 @@ import 'providers/library_provider.dart';
 import 'providers/live_trip_provider.dart';
 import 'providers/reminder_provider.dart';
 import 'providers/travel_stats_provider.dart';
+import 'providers/trip_widget_provider.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
@@ -163,6 +164,8 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     // Keep the lifetime travel-stats accumulator alive: it watches saved trips
     // and folds each completed one into the on-device km/punctuality totals.
     ref.watch(travelStatsProvider);
+    // Keep the home-screen widget's snapshot current (#65).
+    ref.watch(tripWidgetSyncProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,

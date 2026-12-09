@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trip widget (#65). Light below Android 12; values-night for dark; -v31
+     takes the system's own (Material You) neutrals so the widget sits in with
+     the other widgets on the home screen. The accent stays DB red. -->
+<resources>
+    <color name="trip_widget_bg">#FFF7F8FA</color>
+    <color name="trip_widget_text">#FF1B1C1F</color>
+    <color name="trip_widget_text_secondary">#FF5F6368</color>
+    <color name="trip_widget_chip_bg">#FFE6E8EB</color>
+    <color name="trip_widget_accent">#FFEC0016</color>
+    <color name="trip_widget_bad">#FFD93025</color>
+    <color name="trip_widget_good">#FF1E8E3E</color>
+    <color name="trip_widget_on_chip">#FFFFFFFF</color>
+</resources>
