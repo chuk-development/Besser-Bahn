@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_log.dart';
 import '../core/ticket_import/ticket_pdf.dart';
+import '../l10n/l10n.dart';
 import '../services/share_import_service.dart';
 import 'add_ticket_dialog.dart';
 import 'share_link_import_dialog.dart';
@@ -18,8 +19,8 @@ Future<void> handleSharedImport(BuildContext context, SharedImport s) async {
   if (s.error != null) {
     tell(
       s.error == 'too_large'
-          ? 'Die Datei ist zu groß für ein Ticket.'
-          : 'Die Datei konnte nicht geöffnet werden.',
+          ? tr('Die Datei ist zu groß für ein Ticket.')
+          : tr('Die Datei konnte nicht geöffnet werden.'),
     );
     return;
   }
@@ -34,7 +35,7 @@ Future<void> handleSharedImport(BuildContext context, SharedImport s) async {
       return;
     } catch (e) {
       AppLog.log('shared pdf failed: ${e.runtimeType}', tag: 'ticket-import');
-      tell('Die PDF konnte nicht gelesen werden.');
+      tell(tr('Die PDF konnte nicht gelesen werden.'));
       return;
     }
     source = 'der PDF';
@@ -57,8 +58,8 @@ Future<void> handleSharedImport(BuildContext context, SharedImport s) async {
   } else {
     tell(
       s.pdf != null
-          ? 'In der PDF steht keine Auftragsnummer. Ist es ein DB-Ticket?'
-          : 'Im Text steht keine Auftragsnummer und kein DB-Link.',
+          ? tr('In der PDF steht keine Auftragsnummer. Ist es ein DB-Ticket?')
+          : tr('Im Text steht keine Auftragsnummer und kein DB-Link.'),
     );
   }
 }

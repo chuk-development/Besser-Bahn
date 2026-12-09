@@ -44,22 +44,24 @@
 /// This function is pure: hand it the two sequences AT THE TRANSFER STOP.
 library;
 
+import '../l10n/l10n.dart';
 import '../models/coach_sequence.dart';
 
 /// Why these sections are the ones being pointed at.
 enum TransferAdviceReason {
   /// Part of the arriving train stands directly alongside the departing train —
   /// get off here and the next train is right there.
-  alongside('Dein Anschluss hält direkt gegenüber'),
+  alongside,
 
   /// The trains don't overlap at all; this is the end of the arriving train
   /// closest to the departing one — the shortest walk we can honestly promise.
-  nearest('Von hier ist der Weg am kürzesten');
+  nearest;
 
-  const TransferAdviceReason(this.label);
-
-  /// Short German reason, ready for the UI.
-  final String label;
+  /// Short reason in the app language, ready for the UI.
+  String get label => switch (this) {
+    alongside => tr('Dein Anschluss hält direkt gegenüber'),
+    nearest => tr('Von hier ist der Weg am kürzesten'),
+  };
 }
 
 /// The recommendation: be in [sectors] of the arriving train.

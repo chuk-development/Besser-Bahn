@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/offline_package.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/offline_package_provider.dart';
@@ -62,8 +63,12 @@ class OfflinePackageBar extends ConsumerWidget {
     if (state == OfflinePackageState.downloading) {
       final p = status.progress;
       final label = p == null
-          ? 'Lädt…'
-          : 'Lädt ${p.kind.label}… ${p.done}/${p.total}';
+          ? tr('Lädt…')
+          : tr('Lädt {part}… {done}/{total}', {
+              'part': p.kind.label,
+              'done': p.done,
+              'total': p.total,
+            });
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -88,7 +93,7 @@ class OfflinePackageBar extends ConsumerWidget {
     final bits = <String>[state.label];
     final age = status.ageLabel;
     if (age != null && state != OfflinePackageState.missing) {
-      bits.add('Stand $age');
+      bits.add(tr('Stand {age}', {'age': age}));
     }
     if (status.bytes > 0) bits.add(status.sizeLabel);
 
@@ -111,12 +116,12 @@ class OfflinePackageBar extends ConsumerWidget {
     if (state == OfflinePackageState.missing) {
       return TextButton(
         onPressed: () => _download(context, ref),
-        child: const Text('Speichern'),
+        child: Text(tr('Speichern')),
       );
     }
     return IconButton(
       icon: const Icon(Icons.more_horiz, size: 20),
-      tooltip: 'Offline-Paket',
+      tooltip: tr('Offline-Paket'),
       onPressed: () => _openDetails(context, ref),
     );
   }
@@ -129,8 +134,8 @@ class OfflinePackageBar extends ConsumerWidget {
           .download(journeyKey, journey);
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Offline-Paket konnte nicht geladen werden.'),
+        SnackBar(
+          content: Text(tr('Offline-Paket konnte nicht geladen werden.')),
         ),
       );
     }
@@ -206,9 +211,14 @@ class OfflineDataNotice extends ConsumerWidget {
           Expanded(
             child: Text(
               status.state == OfflinePackageState.partial
-                  ? 'Offline — gespeicherte Daten von $age, unvollständig. '
-                        'Keine Echtzeit.'
-                  : 'Offline — gespeicherte Daten von $age. Keine Echtzeit.',
+                  ? tr(
+                      'Offline — gespeicherte Daten von {age}, unvollständig. Keine Echtzeit.',
+                      {'age': age},
+                    )
+                  : tr(
+                      'Offline — gespeicherte Daten von {age}. Keine Echtzeit.',
+                      {'age': age},
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSecondaryContainer,
               ),
@@ -240,13 +250,15 @@ class _OfflinePackageSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Offline-Reisepaket', style: theme.textTheme.titleMedium),
+            Text(tr('Offline-Reisepaket'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
               status.state == OfflinePackageState.missing
-                  ? 'Noch nichts gespeichert. Im Zug ist genau dann kein Netz, '
-                        'wenn du die Daten brauchst.'
-                  : '${status.state.label} · Stand ${status.ageLabel} · '
+                  ? tr(
+                      'Noch nichts gespeichert. Im Zug ist genau dann kein Netz, wenn du die Daten brauchst.',
+                    )
+                  : '${status.state.label} · '
+                        '${tr('Stand {age}', {'age': status.ageLabel})} · '
                         '${status.sizeLabel}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -262,7 +274,7 @@ class _OfflinePackageSheet extends ConsumerWidget {
                 if (manifest != null)
                   TextButton.icon(
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Löschen'),
+                    label: Text(tr('Löschen')),
                     onPressed: () async {
                       final nav = Navigator.of(context);
                       await ref
@@ -277,7 +289,9 @@ class _OfflinePackageSheet extends ConsumerWidget {
                     manifest == null ? Icons.download : Icons.refresh,
                     size: 18,
                   ),
-                  label: Text(manifest == null ? 'Speichern' : 'Aktualisieren'),
+                  label: Text(
+                    manifest == null ? tr('Speichern') : tr('Aktualisieren'),
+                  ),
                   onPressed: status.state == OfflinePackageState.downloading
                       ? null
                       : () {

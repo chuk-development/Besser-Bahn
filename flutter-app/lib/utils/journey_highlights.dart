@@ -1,16 +1,23 @@
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 /// The role a connection plays in a result list — the honest answer to "which
 /// one should I take?", which is rarely just "the fastest" (#11, point 9).
 enum JourneyHighlight {
-  fastest('Schnellste', '⚡'),
-  cheapest('Günstigste', '💶'),
-  safest('Sicherste', '🛡️'),
-  balanced('Bester Kompromiss', '⭐');
+  fastest('⚡'),
+  cheapest('💶'),
+  safest('🛡️'),
+  balanced('⭐');
 
-  const JourneyHighlight(this.label, this.emoji);
-  final String label;
+  const JourneyHighlight(this.emoji);
   final String emoji;
+
+  String get label => switch (this) {
+    fastest => tr('Schnellste'),
+    cheapest => tr('Günstigste'),
+    safest => tr('Sicherste'),
+    balanced => tr('Bester Kompromiss'),
+  };
 }
 
 /// Pick the standout connections from [journeys].

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/passenger_rights.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 /// Banner shown when a (usually completed) journey arrived 60+ min late and the
@@ -42,7 +43,7 @@ class FahrgastrechteCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Anspruch auf Entschädigung',
+                      tr('Anspruch auf Entschädigung'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.onTertiaryContainer,
                         fontWeight: FontWeight.bold,
@@ -53,9 +54,19 @@ class FahrgastrechteCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${rights.delayMinutes} Min Verspätung am Ziel → '
-                '${rights.percent} % des Fahrpreises zurück'
-                '${refund != null ? ' (≈ ${refund.toStringAsFixed(2)} €)' : ''}.',
+                refund != null
+                    ? tr(
+                        '{min} Min Verspätung am Ziel → {percent} % des Fahrpreises zurück (≈ {amount} €).',
+                        {
+                          'min': rights.delayMinutes,
+                          'percent': rights.percent,
+                          'amount': refund.toStringAsFixed(2),
+                        },
+                      )
+                    : tr(
+                        '{min} Min Verspätung am Ziel → {percent} % des Fahrpreises zurück.',
+                        {'min': rights.delayMinutes, 'percent': rights.percent},
+                      ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onTertiaryContainer,
                 ),
@@ -65,7 +76,7 @@ class FahrgastrechteCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
                   icon: const Icon(Icons.gavel, size: 18),
-                  label: const Text('Fahrgastrechte-Assistent'),
+                  label: Text(tr('Fahrgastrechte-Assistent')),
                   onPressed: () =>
                       showFahrgastrechteAssistant(context, journey),
                 ),
@@ -169,7 +180,7 @@ class _FahrgastrechteAssistantSheetState
                 Icon(Icons.gavel, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Fahrgastrechte-Assistent',
+                  tr('Fahrgastrechte-Assistent'),
                   style: theme.textTheme.titleLarge,
                 ),
               ],
@@ -190,8 +201,8 @@ class _FahrgastrechteAssistantSheetState
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Verspätung am Ziel (Minuten)',
+              decoration: InputDecoration(
+                labelText: tr('Verspätung am Ziel (Minuten)'),
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
@@ -201,8 +212,8 @@ class _FahrgastrechteAssistantSheetState
             // Ticket type.
             DropdownButtonFormField<FareKind>(
               initialValue: _kind,
-              decoration: const InputDecoration(
-                labelText: 'Ticketart',
+              decoration: InputDecoration(
+                labelText: tr('Ticketart'),
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
@@ -221,9 +232,11 @@ class _FahrgastrechteAssistantSheetState
                   decimal: true,
                 ),
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Fahrpreis (€)',
-                  helperText: 'Bei Hin- und Rückfahrt zählt die halbe Summe.',
+                decoration: InputDecoration(
+                  labelText: tr('Fahrpreis (€)'),
+                  helperText: tr(
+                    'Bei Hin- und Rückfahrt zählt die halbe Summe.',
+                  ),
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -231,7 +244,7 @@ class _FahrgastrechteAssistantSheetState
             if (_classRelevant)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('1. Klasse'),
+                title: Text(tr('1. Klasse')),
                 value: _firstClass,
                 onChanged: (v) => setState(() => _firstClass = v),
               ),
@@ -241,7 +254,7 @@ class _FahrgastrechteAssistantSheetState
             const SizedBox(height: 16),
 
             // Special cases.
-            Text('Bitte prüfen', style: theme.textTheme.titleSmall),
+            Text(tr('Bitte prüfen'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             for (final c in PassengerRights.caveats)
               Padding(
@@ -268,7 +281,7 @@ class _FahrgastrechteAssistantSheetState
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('Daten kopieren'),
+                    label: Text(tr('Daten kopieren')),
                     onPressed: rights.isEligible
                         ? () {
                             Clipboard.setData(
@@ -277,9 +290,9 @@ class _FahrgastrechteAssistantSheetState
                               ),
                             );
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                duration: Duration(seconds: 2),
-                                content: Text('Antragsdaten kopiert'),
+                              SnackBar(
+                                duration: const Duration(seconds: 2),
+                                content: Text(tr('Antragsdaten kopiert')),
                               ),
                             );
                           }
@@ -290,7 +303,7 @@ class _FahrgastrechteAssistantSheetState
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Zum Antrag'),
+                    label: Text(tr('Zum Antrag')),
                     onPressed: () => launchUrl(
                       Uri.parse(PassengerRights.formUrl),
                       mode: LaunchMode.externalApplication,
@@ -312,27 +325,37 @@ class _FahrgastrechteAssistantSheetState
   ) {
     final (String text, IconData icon) = switch (rights.isEligible) {
       false => (
-        'Unter 60 Minuten — in der Regel kein Entschädigungsanspruch.',
+        tr('Unter 60 Minuten — in der Regel kein Entschädigungsanspruch.'),
         Icons.info_outline,
       ),
       true when estimate.isPauschale => (
-        'Pauschale laut Gesetz: ≈ ${estimate.amount!.toStringAsFixed(2)} € '
-            '(kann sich ändern; der genaue Betrag wird im Antrag berechnet).',
+        tr(
+          'Pauschale laut Gesetz: ≈ {amount} € (kann sich ändern; der genaue Betrag wird im Antrag berechnet).',
+          {'amount': estimate.amount!.toStringAsFixed(2)},
+        ),
         Icons.euro,
       ),
       true when estimate.belowMinimum => (
-        '${rights.percent} % wären ≈ ${estimate.amount!.toStringAsFixed(2)} € '
-            '— unter 4 € zahlt die DB nicht aus.',
+        tr(
+          '{percent} % wären ≈ {amount} € — unter 4 € zahlt die DB nicht aus.',
+          {
+            'percent': rights.percent,
+            'amount': estimate.amount!.toStringAsFixed(2),
+          },
+        ),
         Icons.info_outline,
       ),
       true when estimate.isPayable => (
-        '${rights.percent} % Entschädigung: '
-            '≈ ${estimate.amount!.toStringAsFixed(2)} €.',
+        tr('{percent} % Entschädigung: ≈ {amount} €.', {
+          'percent': rights.percent,
+          'amount': estimate.amount!.toStringAsFixed(2),
+        }),
         Icons.euro,
       ),
       true => (
-        '${rights.percent} % des Fahrpreises. Fahrpreis eingeben für den '
-            'Betrag.',
+        tr('{percent} % des Fahrpreises. Fahrpreis eingeben für den Betrag.', {
+          'percent': rights.percent,
+        }),
         Icons.euro,
       ),
     };

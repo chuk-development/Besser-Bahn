@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../core/app_log.dart';
 import '../core/tile_cache.dart';
+import '../l10n/l10n.dart';
 import '../models/station_map.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
@@ -111,7 +112,7 @@ class AppMap extends StatelessWidget {
             const TextSourceAttribution('© OpenStreetMap'),
             const TextSourceAttribution('© OpenMapTiles'),
             if (dbAttribution)
-              const TextSourceAttribution('Bahnhofsplan © DB InfraGO'),
+              TextSourceAttribution(tr('Bahnhofsplan © DB InfraGO')),
           ],
         ),
       ],
@@ -259,7 +260,7 @@ class MapLocateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FloatingActionButton.small(
       heroTag: heroTag,
-      tooltip: 'Mein Standort',
+      tooltip: tr('Mein Standort'),
       onPressed: busy ? null : onPressed,
       child: busy
           ? const SizedBox(

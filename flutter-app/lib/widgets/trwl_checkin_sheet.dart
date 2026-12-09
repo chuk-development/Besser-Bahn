@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/traewelling_models.dart';
 import '../models/trip.dart';
@@ -43,9 +44,9 @@ Future<void> startTrwlCheckin(
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('Mit Träwelling verbinden, um einzuchecken.'),
+        content: Text(tr('Mit Träwelling verbinden, um einzuchecken.')),
         action: SnackBarAction(
-          label: 'Anmelden',
+          label: tr('Anmelden'),
           onPressed: () => context.push('/trawelling'),
         ),
       ),
@@ -112,9 +113,9 @@ Future<void> autoCheckinSavedJourney(
   final messenger = ScaffoldMessenger.of(context);
   final service = ref.read(traewellingServiceProvider);
   messenger.showSnackBar(
-    const SnackBar(
-      duration: Duration(seconds: 2),
-      content: Text('Checke auf Träwelling ein…'),
+    SnackBar(
+      duration: const Duration(seconds: 2),
+      content: Text(tr('Checke auf Träwelling ein…')),
     ),
   );
 
@@ -148,9 +149,15 @@ Future<void> autoCheckinSavedJourney(
     SnackBar(
       content: Text(
         ok > 0
-            ? 'Auf Träwelling eingecheckt ($ok/${legs.length} Fahrten).'
-            : 'Träwelling-Einchecken fehlgeschlagen'
-                  '${lastErr != null ? ': $lastErr' : ''}.',
+            ? tr('Auf Träwelling eingecheckt ({ok}/{total} Fahrten).', {
+                'ok': ok,
+                'total': legs.length,
+              })
+            : lastErr != null
+            ? tr('Träwelling-Einchecken fehlgeschlagen: {error}.', {
+                'error': lastErr,
+              })
+            : tr('Träwelling-Einchecken fehlgeschlagen.'),
       ),
     ),
   );
@@ -186,26 +193,27 @@ Future<bool> runTrwlCheckin(
     );
     ref.invalidate(trwlDashboardProvider);
     await ref.read(traewellingAuthProvider.notifier).refreshUser();
-    messenger.showSnackBar(const SnackBar(content: Text('Eingecheckt! 🎉')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Eingecheckt! 🎉'))));
     return true;
   } on CheckinCollisionException {
     if (!context.mounted) return false;
     final retry = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Überschneidung'),
-        content: const Text(
-          'Du bist bereits für eine überlappende Fahrt eingecheckt. '
-          'Trotzdem einchecken?',
+        title: Text(tr('Überschneidung')),
+        content: Text(
+          tr(
+            'Du bist bereits für eine überlappende Fahrt eingecheckt. Trotzdem einchecken?',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Trotzdem'),
+            child: Text(tr('Trotzdem')),
           ),
         ],
       ),
@@ -229,7 +237,9 @@ Future<bool> runTrwlCheckin(
     return false;
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Check-in fehlgeschlagen: $e')),
+      SnackBar(
+        content: Text(tr('Check-in fehlgeschlagen: {error}', {'error': e})),
+      ),
     );
     return false;
   }
@@ -349,7 +359,7 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
               const TraewellingLogo(size: 28),
               const SizedBox(width: 10),
               Text(
-                'In Träwelling einchecken',
+                tr('In Träwelling einchecken'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -358,7 +368,8 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
           ),
           const SizedBox(height: 16),
           Text(
-            '${trip.line.displayName} · ab ${_boarding.stop.name}'
+            '${trip.line.displayName} · '
+            '${tr('ab {station}', {'station': _boarding.stop.name})}'
             '${boardDep != null ? ' ${_timeFmt.format(boardDep.toLocal())}' : ''}',
             style: theme.textTheme.bodyMedium,
           ),
@@ -366,9 +377,9 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
           DropdownButtonFormField<Stopover>(
             initialValue: _destination,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Ausstieg',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Ausstieg'),
+              border: const OutlineInputBorder(),
             ),
             items: _destOptions
                 .map(
@@ -387,9 +398,9 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
           const SizedBox(height: 12),
           DropdownButtonFormField<TrwlVisibility>(
             initialValue: _visibility,
-            decoration: const InputDecoration(
-              labelText: 'Sichtbarkeit',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Sichtbarkeit'),
+              border: const OutlineInputBorder(),
             ),
             items: TrwlVisibility.values
                 .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
@@ -400,9 +411,9 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
           TextField(
             controller: _bodyCtrl,
             maxLength: 280,
-            decoration: const InputDecoration(
-              labelText: 'Statustext (optional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Statustext (optional)'),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
@@ -424,7 +435,7 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
                       ),
                     )
                   : const Icon(Icons.check),
-              label: Text(_submitting ? 'Checke ein…' : 'Einchecken'),
+              label: Text(_submitting ? tr('Checke ein…') : tr('Einchecken')),
             ),
           ),
         ],

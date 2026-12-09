@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_log.dart';
 import '../core/ticket_import/ticket_pdf.dart';
+import '../l10n/l10n.dart';
 import '../providers/account_provider.dart';
 import '../services/db_account_service.dart';
 import 'share_link_import_dialog.dart';
@@ -38,7 +39,9 @@ Future<void> showAddTicketDialog(
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        count == 1 ? 'Ticket hinzugefügt' : '$count Tickets hinzugefügt',
+        count == 1
+            ? tr('Ticket hinzugefügt')
+            : tr('{n} Tickets hinzugefügt', {'n': count}),
       ),
     ),
   );
@@ -82,17 +85,30 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
   void _apply(TicketImportData d, String source) {
     if (d.auftragsnummer != null) _nr.text = d.auftragsnummer!;
     if (d.nachname != null) _name.text = d.nachname!;
-    final missing = [
-      if (d.auftragsnummer == null) 'die Auftragsnummer',
-      if (d.nachname == null) 'den Nachnamen',
-    ];
+    // [source] is a German phrase ("der PDF"); tr() maps it like any key.
+    final src = {'source': tr(source)};
     final who = d.fullName != null && d.fullName != d.nachname
-        ? ' Reisende Person laut Ticket: ${d.fullName}.'
+        ? ' ${tr('Reisende Person laut Ticket: {name}.', {'name': d.fullName})}'
         : '';
-    _note = missing.isEmpty
-        ? 'Aus $source erkannt. Bitte prüfe beide Felder.$who'
-        : 'In $source habe ich ${missing.join(' und ')} nicht gefunden. '
-              'Bitte ergänze ${missing.length == 1 ? 'das Feld' : 'die Felder'}.$who';
+    final note = switch ((d.auftragsnummer == null, d.nachname == null)) {
+      (false, false) => tr(
+        'Aus {source} erkannt. Bitte prüfe beide Felder.',
+        src,
+      ),
+      (true, false) => tr(
+        'In {source} habe ich die Auftragsnummer nicht gefunden. Bitte ergänze das Feld.',
+        src,
+      ),
+      (false, true) => tr(
+        'In {source} habe ich den Nachnamen nicht gefunden. Bitte ergänze das Feld.',
+        src,
+      ),
+      (true, true) => tr(
+        'In {source} habe ich die Auftragsnummer und den Nachnamen nicht gefunden. Bitte ergänze die Felder.',
+        src,
+      ),
+    };
+    _note = '$note$who';
     _error = null;
   }
 
@@ -128,7 +144,7 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
         tag: 'ticket-import',
       );
       if (mounted) {
-        setState(() => _error = 'Die PDF konnte nicht gelesen werden.');
+        setState(() => _error = tr('Die PDF konnte nicht gelesen werden.'));
       }
     } finally {
       if (mounted) setState(() => _reading = false);
@@ -141,7 +157,7 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
     final text = clip?.text ?? '';
     if (!mounted) return;
     if (text.trim().isEmpty) {
-      setState(() => _error = 'Die Zwischenablage ist leer.');
+      setState(() => _error = tr('Die Zwischenablage ist leer.'));
       return;
     }
     final data = parseTicketText(text);
@@ -151,8 +167,9 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
     }
     if (data.isEmpty) {
       setState(
-        () => _error =
-            'Im kopierten Text steht keine Auftragsnummer und kein DB-Link.',
+        () => _error = tr(
+          'Im kopierten Text steht keine Auftragsnummer und kein DB-Link.',
+        ),
       );
       return;
     }
@@ -185,7 +202,11 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Ticket konnte nicht geladen werden: $e');
+        setState(
+          () => _error = tr('Ticket konnte nicht geladen werden: {error}', {
+            'error': e,
+          }),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -196,16 +217,16 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: const Text('Ticket hinzufügen'),
+      title: Text(tr('Ticket hinzufügen')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Für Tickets ohne DB-Konto oder von jemand anderem. Die '
-              'Auftragsnummer steht auf dem Ticket und in der '
-              'Buchungsbestätigung.',
+              tr(
+                'Für Tickets ohne DB-Konto oder von jemand anderem. Die Auftragsnummer steht auf dem Ticket und in der Buchungsbestätigung.',
+              ),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -222,12 +243,12 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('PDF wählen'),
+                  label: Text(tr('PDF wählen')),
                 ),
                 OutlinedButton.icon(
                   onPressed: _busy || _reading ? null : _pasteText,
                   icon: const Icon(Icons.content_paste),
-                  label: const Text('Text einfügen'),
+                  label: Text(tr('Text einfügen')),
                 ),
               ],
             ),
@@ -250,9 +271,9 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9A-Za-z ]')),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Auftragsnummer',
-                hintText: '12 Ziffern, steht oben auf dem Ticket',
+              decoration: InputDecoration(
+                labelText: tr('Auftragsnummer'),
+                hintText: tr('12 Ziffern, steht oben auf dem Ticket'),
                 border: OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
@@ -264,8 +285,8 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.familyName],
-              decoration: const InputDecoration(
-                labelText: 'Nachname des Reisenden',
+              decoration: InputDecoration(
+                labelText: tr('Nachname des Reisenden'),
                 border: OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
@@ -273,9 +294,9 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Das Ticket wird nur auf diesem Gerät gespeichert, nicht in '
-              'deinem DB-Konto. Eine PDF wird nur hier gelesen, nicht '
-              'hochgeladen und nicht gespeichert.',
+              tr(
+                'Das Ticket wird nur auf diesem Gerät gespeichert, nicht in deinem DB-Konto. Eine PDF wird nur hier gelesen, nicht hochgeladen und nicht gespeichert.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -295,7 +316,7 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
+          child: Text(tr('Abbrechen')),
         ),
         FilledButton(
           onPressed: _valid && !_busy ? _submit : null,
@@ -305,7 +326,7 @@ class _AddTicketDialogState extends ConsumerState<_AddTicketDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Hinzufügen'),
+              : Text(tr('Hinzufügen')),
         ),
       ],
     );
@@ -322,19 +343,21 @@ Future<bool> confirmRemoveManualTicket(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Ticket entfernen?'),
+      title: Text(tr('Ticket entfernen?')),
       content: Text(
-        'Auftrag $auftragsnummer wird von diesem Gerät entfernt. Das Ticket '
-        'selbst bleibt gültig, du kannst es jederzeit wieder hinzufügen.',
+        tr(
+          'Auftrag {order} wird von diesem Gerät entfernt. Das Ticket selbst bleibt gültig, du kannst es jederzeit wieder hinzufügen.',
+          {'order': auftragsnummer},
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Abbrechen'),
+          child: Text(tr('Abbrechen')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Entfernen'),
+          child: Text(tr('Entfernen')),
         ),
       ],
     ),

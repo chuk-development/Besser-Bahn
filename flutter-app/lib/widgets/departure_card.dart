@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../providers/service_providers.dart';
 import '../services/location_service.dart';
@@ -49,7 +50,7 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
   Future<void> _computeWalk() async {
     final origin = widget.journey.origin;
     if (origin == null || !origin.hasLocation) {
-      setState(() => _error = 'Für diese Station fehlen Koordinaten.');
+      setState(() => _error = tr('Für diese Station fehlen Koordinaten.'));
       return;
     }
     setState(() {
@@ -80,7 +81,7 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = 'Standort nicht verfügbar.';
+          _error = tr('Standort nicht verfügbar.');
           _loading = false;
         });
       }
@@ -96,7 +97,7 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
     if (dep == null || !dep.isAfter(now)) return const SizedBox.shrink();
 
     final mins = dep.difference(now).inMinutes;
-    final origin = widget.journey.origin?.name ?? 'Start';
+    final origin = widget.journey.origin?.name ?? tr('Start');
     final plat = widget.journey.legs
         .where((l) => !l.isWalking)
         .map((l) => l.departurePlatform ?? l.plannedDeparturePlatform)
@@ -127,19 +128,36 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                     children: [
                       Text(
                         mins <= 0
-                            ? 'Fährt jetzt ab'
-                            : 'Abfahrt in ${_dur(mins)}',
+                            ? tr('Fährt jetzt ab')
+                            : tr('Abfahrt in {duration}', {
+                                'duration': _dur(mins),
+                              }),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: theme.colorScheme.onSecondaryContainer,
                         ),
                       ),
                       Text(
-                        'ab $origin · ${dep.hhmm}'
-                        '${plat != null ? ' · Gleis $plat' : ''}',
-                        semanticsLabel:
-                            'ab $origin um ${dep.hhmm}'
-                            '${plat != null ? ', Gleis $plat' : ''}',
+                        plat != null
+                            ? tr('ab {station} · {time} · Gleis {platform}', {
+                                'station': origin,
+                                'time': dep.hhmm,
+                                'platform': plat,
+                              })
+                            : tr('ab {station} · {time}', {
+                                'station': origin,
+                                'time': dep.hhmm,
+                              }),
+                        semanticsLabel: plat != null
+                            ? tr('ab {station} um {time}, Gleis {platform}', {
+                                'station': origin,
+                                'time': dep.hhmm,
+                                'platform': plat,
+                              })
+                            : tr('ab {station} um {time}', {
+                                'station': origin,
+                                'time': dep.hhmm,
+                              }),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSecondaryContainer
                               .withValues(alpha: 0.8),
@@ -168,7 +186,10 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                   child: walk == null
                       ? Text(
                           _error ??
-                              'Wann musst du los? Fußweg zu $origin berechnen.',
+                              tr(
+                                'Wann musst du los? Fußweg zu {station} berechnen.',
+                                {'station': origin},
+                              ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: _error != null
                                 ? theme.colorScheme.error
@@ -177,8 +198,14 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                         )
                       : Text(
                           lateAlready
-                              ? 'Beeil dich — eigentlich schon los! (~$walk Min Fußweg)'
-                              : 'Losgehen um ${leaveBy!.hhmm} · ~$walk Min Fußweg',
+                              ? tr(
+                                  'Beeil dich — eigentlich schon los! (~{min} Min Fußweg)',
+                                  {'min': walk},
+                                )
+                              : tr('Losgehen um {time} · ~{min} Min Fußweg', {
+                                  'time': leaveBy!.hhmm,
+                                  'min': walk,
+                                }),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: lateAlready
@@ -198,7 +225,7 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                         icon: Icon(
                           walk == null ? Icons.my_location : Icons.refresh,
                         ),
-                        tooltip: 'Standort verwenden',
+                        tooltip: tr('Standort verwenden'),
                         onPressed: _computeWalk,
                       ),
               ],
@@ -210,8 +237,10 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
   }
 
   String _dur(int minutes) {
-    if (minutes < 60) return '$minutes Min';
+    if (minutes < 60) return tr('{min} Min', {'min': minutes});
     final h = minutes ~/ 60, m = minutes % 60;
-    return m == 0 ? '$h h' : '$h h $m Min';
+    return m == 0
+        ? tr('{h} h', {'h': h})
+        : tr('{h} h {min} Min', {'h': h, 'min': m});
   }
 }

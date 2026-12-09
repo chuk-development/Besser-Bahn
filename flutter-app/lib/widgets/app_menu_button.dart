@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n/l10n.dart';
 import '../services/update_check_service.dart';
 
 /// Overflow menu for the secondary destinations that no longer live in the
@@ -28,7 +29,7 @@ class AppMenuButton extends StatelessWidget {
               smallSize: 8,
               child: const Icon(Icons.more_vert),
             ),
-      tooltip: 'Mehr',
+      tooltip: tr('Mehr'),
       onSelected: (route) => context.push(route),
       itemBuilder: (context) => [
         if (update != null)
@@ -39,31 +40,35 @@ class AppMenuButton extends StatelessWidget {
                 Icons.system_update,
                 color: Theme.of(context).colorScheme.primary,
               ),
-              title: Text('Version ${update.latestVersion} verfügbar'),
+              title: Text(
+                tr('Version {version} verfügbar', {
+                  'version': update.latestVersion,
+                }),
+              ),
               contentPadding: EdgeInsets.zero,
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: '/split',
           child: ListTile(
-            leading: Icon(Icons.call_split),
-            title: Text('Split-Ticket'),
+            leading: const Icon(Icons.call_split),
+            title: Text(tr('Split-Ticket')),
             contentPadding: EdgeInsets.zero,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: '/settings',
           child: ListTile(
-            leading: Icon(Icons.settings),
-            title: Text('Einstellungen'),
+            leading: const Icon(Icons.settings),
+            title: Text(tr('Einstellungen')),
             contentPadding: EdgeInsets.zero,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: '/debug-log',
           child: ListTile(
-            leading: Icon(Icons.bug_report_outlined),
-            title: Text('Debug-Log'),
+            leading: const Icon(Icons.bug_report_outlined),
+            title: Text(tr('Debug-Log')),
             contentPadding: EdgeInsets.zero,
           ),
         ),

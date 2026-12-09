@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 
 class LogConsole extends StatelessWidget {
   final List<String> messages;
@@ -13,7 +14,10 @@ class LogConsole extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Log:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              tr('Log:'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Expanded(
               child: ListView.builder(

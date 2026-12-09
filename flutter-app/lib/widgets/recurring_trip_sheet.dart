@@ -3,46 +3,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/extensions.dart';
 import '../core/recurring_trips.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/recurring_trip.dart';
 import '../providers/recurring_trips_provider.dart';
 import '../services/notification_service.dart';
 
-/// German strings of the recurring-trip feature (#123), in one place for the
-/// later i18n pass.
+/// Strings of the recurring-trip feature (#123), in one place. English comes
+/// from [tr] (#125).
 class RecurringTexts {
   RecurringTexts._();
-  static const repeat = 'Wiederholen …';
-  static const repeatSub = 'Täglich, werktags oder an festen Tagen';
-  static const sheetTitle = 'Reise wiederholen';
-  static const days = 'Wann';
-  static const weekdays = 'Werktags';
-  static const daily = 'Täglich';
-  static const custom = 'Eigene Tage';
-  static const lead = 'Benachrichtigen vor Abfahrt';
-  static const mode = 'Benachrichtigung';
-  static const modeDisruption = 'Nur bei Störung';
-  static const modeDisruptionSub =
-      'Verspätung, Ausfall, Gleiswechsel oder nicht im Fahrplan';
-  static const modeAlways = 'Immer, mit Gleis';
-  static const modeAlwaysSub = 'Jeden Tag, mit Gleis und Live-Verspätung';
-  static const save = 'Speichern';
-  static const remove = 'Nicht mehr wiederholen';
-  static const saved = 'Wiederholung gespeichert';
-  static const removed = 'Wiederholung entfernt';
-  static const noDays = 'Wähle mindestens einen Tag.';
-  static const section = 'Wiederholende Reisen';
-  static const paused = 'pausiert';
-  static const how =
-      'Die App sucht die Fahrt jeden Tag kurz vor Abfahrt einmal und merkt sie '
-      'sich. Das geht, wenn die App in den Stunden davor einmal offen war. '
-      'Sonst kommt die Erinnerung aus dem Fahrplan.';
+  static String get repeat => tr('Wiederholen …');
+  static String get repeatSub => tr('Täglich, werktags oder an festen Tagen');
+  static String get sheetTitle => tr('Reise wiederholen');
+  static String get days => tr('Wann');
+  static String get weekdays => tr('Werktags');
+  static String get daily => tr('Täglich');
+  static String get custom => tr('Eigene Tage');
+  static String get lead => tr('Benachrichtigen vor Abfahrt');
+  static String get mode => tr('Benachrichtigung');
+  static String get modeDisruption => tr('Nur bei Störung');
+  static String get modeDisruptionSub =>
+      tr('Verspätung, Ausfall, Gleiswechsel oder nicht im Fahrplan');
+  static String get modeAlways => tr('Immer, mit Gleis');
+  static String get modeAlwaysSub =>
+      tr('Jeden Tag, mit Gleis und Live-Verspätung');
+  static String get save => tr('Speichern');
+  static String get remove => tr('Nicht mehr wiederholen');
+  static String get saved => tr('Wiederholung gespeichert');
+  static String get removed => tr('Wiederholung entfernt');
+  static String get noDays => tr('Wähle mindestens einen Tag.');
+  static String get section => tr('Wiederholende Reisen');
+  static String get paused => tr('pausiert');
+  static String get how => tr(
+    'Die App sucht die Fahrt jeden Tag kurz vor Abfahrt einmal und merkt sie sich. Das geht, wenn die App in den Stunden davor einmal offen war. Sonst kommt die Erinnerung aus dem Fahrplan.',
+  );
 
-  static String minutes(int m) => '$m Min';
+  static String minutes(int m) => tr('{n} Min', {'n': m});
   static String summary(RecurringTrip t) =>
       '${RecurringTrips.patternLabel(t.weekdays)} · '
-      '${t.leadMinutes} Min vorher · '
-      '${t.mode == RecurringNotifyMode.always ? 'immer' : 'nur bei Störung'}';
+      '${tr('{n} Min vorher', {'n': t.leadMinutes})} · '
+      '${t.mode == RecurringNotifyMode.always ? tr('immer') : tr('nur bei Störung')}';
 }
 
 const _leadChoices = [5, 10, 15, 20, 30, 45, 60];
@@ -94,9 +95,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
     if (_days.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text(RecurringTexts.noDays)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(RecurringTexts.noDays)));
       return;
     }
     Navigator.of(context).pop();
@@ -108,7 +107,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
           leadMinutes: _lead,
           mode: _mode,
         );
-    messenger.showSnackBar(const SnackBar(content: Text(RecurringTexts.saved)));
+    messenger.showSnackBar(SnackBar(content: Text(RecurringTexts.saved)));
     NotificationService.requestPermissions();
   }
 
@@ -116,9 +115,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     await ref.read(recurringTripsProvider.notifier).remove(widget.existing!.id);
-    messenger.showSnackBar(
-      const SnackBar(content: Text(RecurringTexts.removed)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(RecurringTexts.removed)));
   }
 
   @override
@@ -144,7 +141,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
             Text(RecurringTexts.days, style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             SegmentedButton<RecurringPattern>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: RecurringPattern.weekdays,
                   label: Text(RecurringTexts.weekdays),
@@ -200,7 +197,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
             RadioGroup<RecurringNotifyMode>(
               groupValue: _mode,
               onChanged: (m) => setState(() => _mode = m ?? _mode),
-              child: const Column(
+              child: Column(
                 children: [
                   RadioListTile(
                     contentPadding: EdgeInsets.zero,
@@ -229,7 +226,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: _save,
-                child: const Text(RecurringTexts.save),
+                child: Text(RecurringTexts.save),
               ),
             ),
             if (widget.existing != null) ...[
@@ -238,7 +235,7 @@ class _RecurringTripSheetState extends ConsumerState<_RecurringTripSheet> {
                 width: double.infinity,
                 child: TextButton(
                   onPressed: _remove,
-                  child: const Text(RecurringTexts.remove),
+                  child: Text(RecurringTexts.remove),
                 ),
               ),
             ],

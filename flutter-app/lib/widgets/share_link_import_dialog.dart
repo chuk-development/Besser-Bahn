@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/library_models.dart';
 import '../providers/library_provider.dart';
@@ -32,10 +33,10 @@ Future<void> showShareLinkImport(BuildContext context, String input) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          already ? 'Reise war schon gespeichert' : 'Reise gespeichert',
+          already ? tr('Reise war schon gespeichert') : tr('Reise gespeichert'),
         ),
         action: SnackBarAction(
-          label: 'Öffnen',
+          label: tr('Öffnen'),
           onPressed: () =>
               container.read(appRouterProvider).push('/connection', extra: j),
         ),
@@ -77,44 +78,45 @@ class _ShareLinkImportDialogState
         final journey = snap.data;
         Widget body;
         if (loading) {
-          body = const Row(
+          body = Row(
             children: [
-              SizedBox(
+              const SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
-              SizedBox(width: 16),
-              Expanded(child: Text('Verbindung wird geladen …')),
+              const SizedBox(width: 16),
+              Expanded(child: Text(tr('Verbindung wird geladen …'))),
             ],
           );
         } else if (journey == null) {
           body = Text(
-            'Aus dem Link ließ sich keine Verbindung laden. Vielleicht ist '
-            'er abgelaufen oder die Fahrt liegt in der Vergangenheit.',
+            tr(
+              'Aus dem Link ließ sich keine Verbindung laden. Vielleicht ist er abgelaufen oder die Fahrt liegt in der Vergangenheit.',
+            ),
             style: theme.textTheme.bodyMedium,
           );
         } else {
           body = _summary(context, journey);
         }
         return AlertDialog(
-          title: const Text('Reise importieren'),
+          title: Text(tr('Reise importieren')),
           content: SingleChildScrollView(child: body),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
-                journey == null && !loading ? 'Schließen' : 'Abbrechen',
+                journey == null && !loading ? tr('Schließen') : tr('Abbrechen'),
               ),
             ),
             if (journey != null) ...[
               TextButton(
                 onPressed: () => Navigator.of(context).pop(_ShareAction.open),
-                child: const Text('Ansehen'),
+                child: Text(tr('Ansehen')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(_ShareAction.save),
-                child: const Text('Speichern'),
+                child: Text(tr('Speichern')),
               ),
             ],
           ],
@@ -128,7 +130,10 @@ class _ShareLinkImportDialogState
     final dep = j.plannedDeparture ?? j.departure;
     final arr = j.plannedArrival ?? j.arrival;
     final hm = DateFormat('HH:mm');
-    final day = DateFormat('EE, d.M.yyyy', 'de');
+    final day = DateFormat(
+      L10n.isEnglish ? 'EE d MMM yyyy' : 'EE, d.M.yyyy',
+      L10n.intlLocale,
+    );
     final trains = [
       for (final l in j.legs)
         if (!l.isWalking && l.line != null) l.line!.displayName,
@@ -153,8 +158,9 @@ class _ShareLinkImportDialogState
         ],
         const SizedBox(height: 12),
         Text(
-          'Die Reise wird ohne Ticket nur auf diesem Gerät gespeichert. '
-          'Hast du ein Ticket, importiere lieber die Ticket-PDF.',
+          tr(
+            'Die Reise wird ohne Ticket nur auf diesem Gerät gespeichert. Hast du ein Ticket, importiere lieber die Ticket-PDF.',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

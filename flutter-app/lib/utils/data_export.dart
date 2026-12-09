@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/berlin_time.dart';
 import '../core/trip_metrics.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/purchased_split.dart';
 import '../models/travel_stats.dart';
@@ -23,24 +24,24 @@ String _row(List<Object?> cells) => cells.map(_csv).join(',');
 
 /// Reisestatistik as CSV (#72): a summary block, then the route and line
 /// rankings, then the confirmed split-ticket savings. Semicolon-free so it
-/// opens cleanly in a comma-locale spreadsheet; German labels for the user.
+/// opens cleanly in a comma-locale spreadsheet; labels in the app language.
 String statsToCsv(TravelStats stats, List<PurchasedSplit> splits) {
   final b = StringBuffer();
-  b.writeln(_row(['Kennzahl', 'Wert']));
-  b.writeln(_row(['Reisen', stats.tripCount]));
-  b.writeln(_row(['Kilometer', stats.totalKm.toStringAsFixed(1)]));
-  b.writeln(_row(['Pünktlich (%)', (stats.onTimeRate * 100).round()]));
-  b.writeln(_row(['Verspätung gesamt (Min)', stats.totalDelayMinutes]));
-  b.writeln(_row(['Schlimmste Verspätung (Min)', stats.worstDelayMinutes]));
+  b.writeln(_row([tr('Kennzahl'), tr('Wert')]));
+  b.writeln(_row([tr('Reisen'), stats.tripCount]));
+  b.writeln(_row([tr('Kilometer'), stats.totalKm.toStringAsFixed(1)]));
+  b.writeln(_row([tr('Pünktlich (%)'), (stats.onTimeRate * 100).round()]));
+  b.writeln(_row([tr('Verspätung gesamt (Min)'), stats.totalDelayMinutes]));
+  b.writeln(_row([tr('Schlimmste Verspätung (Min)'), stats.worstDelayMinutes]));
   b.writeln(
-    _row(['Längste Fahrt (km)', stats.longestTripKm.toStringAsFixed(1)]),
+    _row([tr('Längste Fahrt (km)'), stats.longestTripKm.toStringAsFixed(1)]),
   );
-  b.writeln(_row(['Anschlüsse erreicht', stats.connectionsMade]));
-  b.writeln(_row(['Anschlüsse verpasst', stats.connectionsMissed]));
+  b.writeln(_row([tr('Anschlüsse erreicht'), stats.connectionsMade]));
+  b.writeln(_row([tr('Anschlüsse verpasst'), stats.connectionsMissed]));
 
   if (stats.routeCounts.isNotEmpty) {
     b.writeln();
-    b.writeln(_row(['Strecke', 'Fahrten']));
+    b.writeln(_row([tr('Strecke'), tr('Fahrten')]));
     for (final e in stats.topRoutes(1000)) {
       b.writeln(_row([e.key, e.value]));
     }
@@ -48,7 +49,7 @@ String statsToCsv(TravelStats stats, List<PurchasedSplit> splits) {
 
   if (stats.lineCounts.isNotEmpty) {
     b.writeln();
-    b.writeln(_row(['Linie', 'Fahrten']));
+    b.writeln(_row([tr('Linie'), tr('Fahrten')]));
     for (final e in stats.topLines(1000)) {
       b.writeln(_row([e.key, e.value]));
     }
@@ -56,7 +57,14 @@ String statsToCsv(TravelStats stats, List<PurchasedSplit> splits) {
 
   if (splits.isNotEmpty) {
     b.writeln();
-    b.writeln(_row(['Split-Ticket', 'Direktpreis', 'Split-Preis', 'Gespart']));
+    b.writeln(
+      _row([
+        tr('Split-Ticket'),
+        tr('Direktpreis'),
+        tr('Split-Preis'),
+        tr('Gespart'),
+      ]),
+    );
     for (final s in splits) {
       b.writeln(
         _row([
@@ -68,7 +76,7 @@ String statsToCsv(TravelStats stats, List<PurchasedSplit> splits) {
       );
     }
     final total = splits.fold<double>(0, (a, s) => a + s.savings);
-    b.writeln(_row(['Gesamt gespart', '', '', total.toStringAsFixed(2)]));
+    b.writeln(_row([tr('Gesamt gespart'), '', '', total.toStringAsFixed(2)]));
   }
 
   return b.toString();
@@ -167,19 +175,23 @@ String journeysToGeoJson(List<Journey> journeys) {
 /// tickets from trips that were only planned.
 enum TripExportKind {
   /// A ticket bought on the DB account.
-  ticket('Ticket'),
+  ticket,
 
   /// A seat reservation booked without a ticket (`autonomeReservierung`).
-  reservation('Reservierung'),
+  reservation,
 
   /// A trip marked on the DB account ("Gemerkte Reise"), not bought.
-  dbSaved('Gemerkte Reise'),
+  dbSaved,
 
   /// A trip saved only in this app.
-  local('Gespeicherte Reise');
+  local;
 
-  const TripExportKind(this.label);
-  final String label;
+  String get label => switch (this) {
+    ticket => tr('Ticket'),
+    reservation => tr('Reservierung'),
+    dbSaved => tr('Gemerkte Reise'),
+    local => tr('Gespeicherte Reise'),
+  };
 }
 
 /// One trip of the Reisen tab, flattened for [tripsToCsv]. Every field except
@@ -265,23 +277,23 @@ String tripsToCsv(List<TripExportRow> rows) {
   final b = StringBuffer();
   b.writeln(
     _row([
-      'Typ',
-      'Abfahrt',
-      'Ankunft',
-      'Von',
-      'Nach',
-      'Dauer (Min)',
-      'Umstiege',
-      'Züge',
-      'Kilometer',
-      'Preis (EUR)',
-      'Preisquelle',
-      'Angebot',
-      'Klasse',
+      tr('Typ'),
+      tr('Abfahrt'),
+      tr('Ankunft'),
+      tr('Von'),
+      tr('Nach'),
+      tr('Dauer (Min)'),
+      tr('Umstiege'),
+      tr('Züge'),
+      tr('Kilometer'),
+      tr('Preis (EUR)'),
+      tr('Preisquelle'),
+      tr('Angebot'),
+      tr('Klasse'),
       'BahnCard',
-      'Reisende',
-      'Gebucht am',
-      'Auftragsnummer',
+      tr('Reisende'),
+      tr('Gebucht am'),
+      tr('Auftragsnummer'),
     ]),
   );
   for (final r in sorted) {
