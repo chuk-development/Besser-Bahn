@@ -202,6 +202,16 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   „Anderen Umsteigebahnhof suchen“ = normale Suche + Client-Filter
   `changesAt()` (`core/lift_outage_transfer.dart`), blättert bis 2× „Später“.
   „Mehr Umstiegszeit“ = Profil-Minimum + 10 min als `minUmstiegsdauer`.
+- **Ticket-Import ohne Konto (#61):** PDF / Text / geteilter Text enden alle
+  in „Ticket hinzufügen“ (`manuellLaden`) mit vorbefüllten Feldern zum
+  Prüfen; ein „Reise teilen“-Link (`GET /mob/angebote/verbindung/{vbid}` →
+  `recon`) wird als lokale Reise ohne Ticket gespeichert. PDF-Text liest
+  `core/ticket_import/pdf_text.dart` (reines Dart, kein PDFium: pdfrx lädt
+  Binaries beim Build, schlecht für IzzyOnDroid). Android-Share-Intent über
+  Kanal `dev.chuk.betterbahn/share_import` in `MainActivity`. Falle: eine
+  Regex `\d+\s+\d+\s+obj` braucht auf Binär-PDFs Sekunden; InDesign schreibt
+  für einfache Fonts eine 2-Byte-Codespace-CMap (gilt trotzdem 1 Byte). Aztec
+  fehlt: der einzige fertige Scanner (`mobile_scanner`) braucht ML Kit (GMS).
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 
