@@ -11,6 +11,7 @@ import '../screens/train_lookup/train_lookup_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/ticket_detail_screen.dart';
 import '../screens/connection_search/connection_search_screen.dart';
+import '../screens/connection_search/best_price_calendar_screen.dart';
 import '../screens/connection_search/best_price_screen.dart';
 import '../screens/connection_search/stopover_plan_screen.dart';
 import '../screens/station_map/station_map_screen.dart';
@@ -239,7 +240,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
           final args = state.extra as BestPriceArgs;
-          return BestPriceScreen(from: args.from, to: args.to, date: args.date);
+          return BestPriceScreen(
+            from: args.from,
+            to: args.to,
+            date: args.date,
+            fromCalendar: args.fromCalendar,
+          );
+        },
+      ),
+      // Bestpreis-Kalender: cheapest price per day over weeks (#122).
+      GoRoute(
+        path: '/best-price-calendar',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) {
+          final args = state.extra as BestPriceArgs;
+          return BestPriceCalendarScreen(
+            from: args.from,
+            to: args.to,
+            date: args.date,
+          );
         },
       ),
       // A single train's run, pushed (with back button) from a connection leg
