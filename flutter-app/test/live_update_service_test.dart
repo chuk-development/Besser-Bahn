@@ -93,15 +93,32 @@ void main() {
   });
 
   test(
-    'on time: title is just the destination, chip counts down to the stop',
+    'on time: title is just the destination, the system counts down (#129)',
     () async {
       await LiveUpdateService.show(_journey(), now: _at(9, 10));
       final args = lastPost();
       expect(args['title'], 'RE 7 → Kiel Hbf');
-      // No intermediate stops in this journey → the chip counts to the rider's
-      // own stop (Kiel 09:34, 24 min out).
-      expect(args['chipText'], "24'");
+      // No minutes written into the chip: a number posted at 09:10 is still on
+      // screen at 09:25 once Android froze the app. The system counts down to
+      // the rider's own stop (Kiel 09:34) instead.
+      expect(args['chipText'], isNull);
+      expect(args['etaEpochMillis'], _at(9, 34).millisecondsSinceEpoch);
       expect(args['titleSemantic'], 2, reason: 'SEMANTIC_STYLE_SAFE');
+    },
+  );
+
+  test(
+    'on the platform: clock time in the text, the system counts to departure '
+    '(#129)',
+    () async {
+      // Posted at 08:40, the departure at 09:01. The rider looked at it again
+      // at 08:59 and still read "in 21 Min" — the app was frozen.
+      await LiveUpdateService.show(_journey(), now: _at(8, 40));
+      final args = lastPost();
+      expect(args['text'], 'Abfahrt 09:01 ab Selent');
+      expect(args['etaEpochMillis'], _at(9, 1).millisecondsSinceEpoch);
+      expect(args['nowbarSecondary'], 'Abfahrt 09:01');
+      expect(args['chipText'], isNull);
     },
   );
 
@@ -203,11 +220,11 @@ void main() {
       // train — not Hamburg (14:00), the far end of the whole journey.
       expect(args['etaEpochMillis'], _at(13, 17).millisecondsSinceEpoch);
 
-      // The text (under the bar) is the live pulse: the next stop with a
-      // countdown — "how far is the next stop", which the rider watches.
+      // The text (under the bar) is the next stop with its clock time — never
+      // "in 21 Min", which froze with the app and then lied (#129).
       final text = args['text'] as String;
       expect(text, contains('Lübeck'));
-      expect(text, contains('in 21 Min'));
+      expect(text, isNot(contains(' in ')));
 
       // The subtext carries the rider's own milestones: the transfer (with Gleis)
       // and where the whole journey ends.
@@ -227,7 +244,8 @@ void main() {
       // Samsung Now Bar gets its own short lines (#76): the exit as primary, the
       // next stop as secondary — no dense multi-fact string to overload the pill.
       expect(args['nowbarPrimary'], '→ Lüneburg 13:17');
-      expect(args['nowbarSecondary'], 'Lübeck Hbf in 21 Min');
+      expect(args['nowbarSecondary'], startsWith('Lübeck Hbf '));
+      expect(args['nowbarSecondary'], isNot(contains(' in ')));
     },
   );
 

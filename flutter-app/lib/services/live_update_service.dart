@@ -156,7 +156,10 @@ class LiveUpdateService {
         // The big countdown runs to the rider's OWN stop — where they get off
         // THIS train (their transfer, or the final exit) — not the far end of
         // the whole journey. "Wann ist mein Halt" is the question it answers.
-        eta: _myStopArrival(trip) ?? trip.arrival,
+        // On the platform it counts to the departure instead — "in 21 Min"
+        // written into the text went stale the moment Android froze the app,
+        // a system countdown never does (#129).
+        eta: _countdownTarget(trip, at),
         transferColor: LiveTripColors.transfer,
         titleSemantic: semantic,
         metrics: _metrics(trip, semantic, at),
@@ -222,6 +225,15 @@ class LiveUpdateService {
     return metrics;
   }
 
+  /// What the system countdown runs to: the departure while the rider still
+  /// waits for it, else their own stop.
+  static DateTime? _countdownTarget(LiveTripSummary trip, DateTime now) {
+    final leg = trip.currentLeg;
+    final dep = leg?.departure ?? leg?.plannedDeparture;
+    if (dep != null && now.isBefore(dep)) return dep;
+    return _myStopArrival(trip) ?? trip.arrival;
+  }
+
   /// When the rider gets off the train they're on now — their transfer, or the
   /// final exit on the last leg. This, not the whole trip's end, is "mein Halt".
   static DateTime? _myStopArrival(LiveTripSummary trip) =>
@@ -242,11 +254,11 @@ class LiveUpdateService {
     // Standing on the platform: the departure and its Gleis are what matter.
     final departure = leg.departure ?? leg.plannedDeparture;
     if (departure != null && now.isBefore(departure)) {
-      final mins = departure.difference(now).inMinutes;
+      // Clock times only: the text is frozen between polls (and for good once
+      // Android stops the app), so "in 21 Min" turned into a lie. The system
+      // countdown ([_countdownTarget]) carries the relative time (#129).
       final gleis = _platformSuffix(leg.departurePlatform);
-      return mins <= 0
-          ? 'Jetzt abfahrbereit · ${leg.origin.name}$gleis'
-          : 'Abfahrt ${departure.hhmm} · in ${_mins(mins)}$gleis';
+      return 'Abfahrt ${departure.hhmm} ab ${leg.origin.name}$gleis';
     }
 
     // Running: the next stop (intermediate or the exit — whichever comes first)
@@ -255,9 +267,7 @@ class LiveUpdateService {
     final where = next?.stop.name ?? leg.destination.name;
     final at = next?.arrival ?? next?.departure ?? _myStopArrival(trip);
     if (at == null) return 'Nächster Halt: $where';
-    final mins = at.difference(now).inMinutes;
-    if (mins <= 1) return 'Gleich: $where';
-    return 'Nächster Halt: $where · in ${_mins(mins)} (${at.hhmm})';
+    return 'Nächster Halt: $where · ${at.hhmm}';
   }
 
   /// The small header line: the rider's own milestones — where they leave THIS
@@ -292,8 +302,6 @@ class LiveUpdateService {
     return parts.join(' · ');
   }
 
-  static String _mins(int m) => '$m Min';
-
   static String _platformSuffix(String? gleis) =>
       (gleis != null && gleis.isNotEmpty) ? ' · Gleis $gleis' : '';
 
@@ -308,10 +316,10 @@ class LiveUpdateService {
       final n = _stopsToExit(trip, now);
       return (n != null && n > 0) ? '$n Hlt' : null;
     }
-    final at = _myStopArrival(trip);
-    if (at == null) return null;
-    final mins = at.difference(now).inMinutes;
-    return (mins >= 0 && mins < 1000) ? "$mins'" : null;
+    // Minutes to the exit: left to the system, which counts down to the same
+    // stop by itself (see [_countdownTarget]); a number written here froze
+    // with the app (#129).
+    return null;
   }
 
   /// Stops still ahead on the current leg, up to and including the exit — the
@@ -351,17 +359,13 @@ class LiveUpdateService {
     final leg = trip.currentLeg;
     final dep = leg?.departure ?? leg?.plannedDeparture;
     if (dep != null && now.isBefore(dep)) {
-      final m = dep.difference(now).inMinutes;
-      return m <= 0 ? 'Jetzt abfahrbereit' : 'Abfahrt in ${_mins(m)}';
+      return 'Abfahrt ${dep.hhmm}';
     }
     final next = _nextStop(trip, now);
     if (next != null) {
       final at = next.arrival ?? next.departure;
       if (at == null) return next.stop.name;
-      final m = at.difference(now).inMinutes;
-      return m <= 1
-          ? 'Gleich ${next.stop.name}'
-          : '${next.stop.name} in ${_mins(m)}';
+      return '${next.stop.name} ${at.hhmm}';
     }
     return '';
   }

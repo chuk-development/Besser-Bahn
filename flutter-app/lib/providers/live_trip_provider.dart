@@ -681,6 +681,8 @@ Journey withLiveTimes(Journey journey, Map<String, Trip> trips) {
         departureDelay: from?.departureDelay,
         arrival: to?.arrival,
         arrivalDelay: to?.arrivalDelay,
+        departurePlatform: _nonEmpty(from?.departurePlatform),
+        arrivalPlatform: _nonEmpty(to?.arrivalPlatform),
         cancelled: (from?.cancelled ?? false) || (to?.cancelled ?? false)
             ? true
             : null,
@@ -696,3 +698,5 @@ Journey withLiveTimes(Journey journey, Map<String, Trip> trips) {
     serviceDaysNote: journey.serviceDaysNote,
   );
 }
+
+String? _nonEmpty(String? s) => (s == null || s.isEmpty) ? null : s;
