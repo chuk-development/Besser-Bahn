@@ -127,7 +127,7 @@ const Map<String, String> enWidgets = {
   'Noch nichts gespeichert. Im Zug ist genau dann kein Netz, wenn du die Daten brauchst.':
       'Nothing saved yet. On the train, there is no signal exactly when you need the data.',
   'Löschen': 'Delete',
-  'Aktualisieren': 'Update',
+  'Aktualisieren': 'Refresh',
   // utils
   '{buffer} zu spät': '{buffer} late',
   '{buffer} Puffer': '{buffer} to spare',
@@ -180,7 +180,7 @@ const Map<String, String> enWidgets = {
   'Gebucht am': 'Booked on',
   'Ticket': 'Ticket',
   'Reservierung': 'Reservation',
-  'Gemerkte Reise': 'Saved journey (DB account)',
+  'Gemerkte Reise': 'Saved trip',
   'Gespeicherte Reise': 'Saved trip',
   // mine
   'Anschluss': 'Connection',
@@ -276,7 +276,7 @@ const Map<String, String> enWidgets = {
   'Check-in fehlgeschlagen: {error}': 'Check-in failed: {error}',
   'In Träwelling einchecken': 'Check in on Träwelling',
   'ab {station}': 'from {station}',
-  'Ausstieg': 'Get off at',
+  'Feld|Ausstieg': 'Get off at',
   'Sichtbarkeit': 'Visibility',
   'Statustext (optional)': 'Status text (optional)',
   'Checke ein…': 'Checking in…',

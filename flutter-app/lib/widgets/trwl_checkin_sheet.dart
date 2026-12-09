@@ -378,7 +378,7 @@ class _CheckinSheetState extends ConsumerState<_CheckinSheet> {
             initialValue: _destination,
             isExpanded: true,
             decoration: InputDecoration(
-              labelText: tr('Ausstieg'),
+              labelText: trIn('Feld', 'Ausstieg'),
               border: const OutlineInputBorder(),
             ),
             items: _destOptions

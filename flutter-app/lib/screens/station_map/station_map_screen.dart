@@ -23,6 +23,7 @@ import '../../widgets/glass_panel.dart';
 import '../../widgets/bahnhof_search_bar.dart';
 import '../../widgets/glass_switcher.dart';
 import '../../widgets/station_search_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Highlight colour for a journey role: Einstieg green, Ausstieg red, Umstieg
 /// amber. Null = not a highlight. One source for markers + section bands.
@@ -133,8 +134,9 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Keine Haltestelle im Umkreis von 2 km um '
-            '„${picked.name}" gefunden.',
+            tr('Keine Haltestelle im Umkreis von 2 km um „{place}" gefunden.', {
+              'place': picked.name,
+            }),
           ),
         ),
       );
@@ -144,8 +146,10 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Nächste Haltestelle zu „${picked.name}": '
-          '${near.first.name}',
+          tr('Nächste Haltestelle zu „{place}": {stop}', {
+            'place': picked.name,
+            'stop': near.first.name,
+          }),
         ),
       ),
     );
@@ -212,8 +216,8 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Standort konnte nicht ermittelt werden.'),
+          SnackBar(
+            content: Text(tr('Standort konnte nicht ermittelt werden.')),
           ),
         );
       }
@@ -325,7 +329,7 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
                     // the same height and have the same frame.
                     BahnhofSearchBar(
                       child: StationSearchField(
-                        hint: 'Bahnhof, Adresse oder Ort…',
+                        hint: tr('Bahnhof, Adresse oder Ort…'),
                         prefixIcon: Icons.location_city,
                         initialStation: state.station,
                         onSelected: (s) => _openLocation(s, notifier),
@@ -374,7 +378,7 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
     // Dedicated per-journey map: keeps its AppBar and the simple stacked layout.
     return Scaffold(
       appBar: AppBar(
-        title: Text(state.station?.name ?? 'Bahnhofskarte'),
+        title: Text(state.station?.name ?? tr('Bahnhofskarte')),
         actions: [if (!widget.dedicated) const AppMenuButton()],
       ),
       body: Column(
@@ -383,7 +387,7 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: StationSearchField(
-                hint: 'Bahnhof, Adresse oder Ort…',
+                hint: tr('Bahnhof, Adresse oder Ort…'),
                 prefixIcon: Icons.location_city,
                 initialStation: state.station,
                 onSelected: (s) => _openLocation(s, notifier),
@@ -401,7 +405,13 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
   /// "Gleis 7 G-I" / "Gleis 14" label for a banner chip.
   String _gleisLabel(String? g, ({String start, String end})? s) {
     if (g == null) return '';
-    return s == null ? 'Gleis $g' : 'Gleis $g ${s.start}-${s.end}';
+    return s == null
+        ? tr('Gleis {platform}', {'platform': g})
+        : tr('Gleis {platform} {from}-{to}', {
+            'platform': g,
+            'from': s.start,
+            'to': s.end,
+          });
   }
 
   /// Colour-matched transfer legend: red Ausstieg → green Einstieg, so the
@@ -457,7 +467,7 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
         children: [
           chip(
             Icons.logout,
-            'Ausstieg',
+            tr('Ausstieg'),
             _gleisLabel(state.secondaryGleis, state.secondarySection),
             roleColor(GleisRole.alight)!,
           ),
@@ -467,11 +477,11 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
           ),
           chip(
             Icons.login,
-            'Einstieg',
+            tr('Einstieg'),
             _gleisLabel(state.highlightGleis, state.highlightSection) +
                 switch (state.highlightExitSide) {
-                  ExitSide.right => '  ·  rechts',
-                  ExitSide.left => '  ·  links',
+                  ExitSide.right => tr('  ·  rechts'),
+                  ExitSide.left => tr('  ·  links'),
                   ExitSide.unknown => '',
                 },
             roleColor(GleisRole.board)!,
@@ -499,24 +509,24 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
         return _FallbackLocationMap(
           station: st,
           note: state.highlightGleis != null
-              ? 'Gleis ${state.highlightGleis}'
+              ? tr('Gleis {platform}', {'platform': state.highlightGleis})
               : null,
         );
       }
       return _Message(
         icon: Icons.map_outlined,
-        title: 'Keine Karte',
+        title: tr('Keine Karte'),
         subtitle: state.error!,
       );
     }
     final map = state.map;
     if (map == null) {
-      return const _Message(
+      return _Message(
         icon: Icons.location_city,
-        title: 'Bahnhof wählen',
-        subtitle:
-            'Suche einen Bahnhof, um seine Karte mit Gleisen, '
-            'Aufzügen und Ausgängen zu sehen.',
+        title: tr('Bahnhof wählen'),
+        subtitle: tr(
+          'Suche einen Bahnhof, um seine Karte mit Gleisen, Aufzügen und Ausgängen zu sehen.',
+        ),
       );
     }
 
@@ -641,7 +651,7 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
               // from the top edge as well, which is where the floating switcher
               // is now.
               GlassIconButton(
-                tooltip: 'Auf Karte zentrieren',
+                tooltip: tr('Auf Karte zentrieren'),
                 // A framing/centre glyph — distinct from the "Mein Standort" GPS
                 // crosshair so the two buttons no longer look identical.
                 icon: const Icon(Icons.center_focus_strong),
@@ -836,8 +846,8 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
       );
     }
 
-    add(s.secondaryHighlightPoi, s.secondaryRole, 'Ausstieg');
-    add(s.highlightPoi, s.highlightRole, 'Einstieg');
+    add(s.secondaryHighlightPoi, s.secondaryRole, tr('Ausstieg'));
+    add(s.highlightPoi, s.highlightRole, tr('Einstieg'));
     return out;
   }
 
@@ -893,7 +903,9 @@ class _PoiCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        poi.isPlatform ? 'Gleis ${poi.name}' : poi.name,
+                        poi.isPlatform
+                            ? tr('Gleis {platform}', {'platform': poi.name})
+                            : poi.name,
                         style: Theme.of(context).textTheme.titleSmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -919,7 +931,7 @@ class _PoiCard extends StatelessWidget {
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Schließen',
+                  tooltip: tr('Schließen'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: onClose,
@@ -1064,12 +1076,12 @@ class _LevelSwitcher extends StatelessWidget {
           ..sort();
     if (tracks.isNotEmpty) {
       final range = tracks.first == tracks.last
-          ? 'Gleis ${tracks.first}'
-          : 'Gleise ${tracks.first}–${tracks.last}';
+          ? tr('Gleis {platform}', {'platform': tracks.first})
+          : tr('Gleise {from}–{to}', {'from': tracks.first, 'to': tracks.last});
       return (icon: Icons.train, tooltip: range);
     }
     // No Gleise: pick the most common other category for a hint.
-    if (pois.isEmpty) return (icon: Icons.layers_clear, tooltip: 'leer');
+    if (pois.isEmpty) return (icon: Icons.layers_clear, tooltip: tr('leer'));
     final counts = <String, int>{};
     for (final p in pois) {
       counts[p.type] = (counts[p.type] ?? 0) + 1;
@@ -1141,7 +1153,7 @@ class _LevelButton extends StatelessWidget {
               Icon(summary.icon, size: 13, color: color),
               const SizedBox(height: 1),
               Text(
-                label,
+                label == 'EG' ? trIn('kurz', 'EG') : label,
                 style: TextStyle(
                   color: color,
                   fontWeight: active ? FontWeight.bold : FontWeight.normal,
@@ -1158,8 +1170,8 @@ class _LevelButton extends StatelessWidget {
 
 /// Human floor name for tooltips, e.g. "-2" -> "Ebene -2", "EG" -> "Erdgeschoss".
 String _levelLong(String shortLabel) {
-  if (shortLabel == 'EG') return 'Erdgeschoss';
-  return 'Ebene $shortLabel';
+  if (shortLabel == 'EG') return tr('Erdgeschoss');
+  return tr('Ebene {level}', {'level': shortLabel});
 }
 
 /// Compact pill that toggles the DB indoor floor-plan overlay on/off — styled
@@ -1174,9 +1186,11 @@ class _IndoorToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GlassPillButton(
     icon: on ? Icons.map : Icons.map_outlined,
-    label: 'Bahnsteigplan',
+    label: tr('Bahnsteigplan'),
     active: on,
-    tooltip: on ? 'DB-Bahnsteigplan ausblenden' : 'DB-Bahnsteigplan einblenden',
+    tooltip: on
+        ? tr('DB-Bahnsteigplan ausblenden')
+        : tr('DB-Bahnsteigplan einblenden'),
     onTap: onTap,
   );
 }
@@ -1217,7 +1231,7 @@ class _LegendState extends State<_Legend> {
       // floating over the map.
       return GlassPillButton(
         icon: Icons.layers,
-        label: 'Legende',
+        label: tr('Legende'),
         onTap: () => setState(() => _expanded = true),
       );
     }
@@ -1237,9 +1251,9 @@ class _LegendState extends State<_Legend> {
                 padding: const EdgeInsets.fromLTRB(8, 6, 6, 2),
                 child: Row(
                   children: [
-                    const Text(
-                      'Legende',
-                      style: TextStyle(
+                    Text(
+                      tr('Legende'),
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1346,7 +1360,8 @@ class _DistanceChip extends StatelessWidget {
     final walk = route?.summary;
     if (walk != null) return walk;
     if (metres >= 1000) {
-      return '≈ ${(metres / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+      final km = (metres / 1000).toStringAsFixed(1);
+      return '≈ ${L10n.isEnglish ? km : km.replaceAll('.', ',')} km';
     }
     return '≈ ${metres.round()} m';
   }
@@ -1354,7 +1369,8 @@ class _DistanceChip extends StatelessWidget {
   /// "bis zum Ziel" only for the air line — a routed walk is a walk, and
   /// saying "Fußweg" about a straight line over the tracks would be a claim we
   /// can't make.
-  String get _suffix => route?.summary != null ? ' Fußweg' : ' bis zum Ziel';
+  String get _suffix =>
+      route?.summary != null ? tr(' Fußweg') : tr(' bis zum Ziel');
 
   @override
   Widget build(BuildContext context) {
@@ -1431,8 +1447,28 @@ String _levelLabel(String level) {
 class _CategoryMeta {
   final IconData icon;
   final Color color;
-  final String label;
-  const _CategoryMeta(this.icon, this.color, this.label);
+  final String _de;
+  const _CategoryMeta(this.icon, this.color, this._de);
+
+  /// The label in the app language (the table below holds the German key).
+  String get label => switch (_de) {
+    'Gleis' => tr('Gleis'),
+    'Abschnitt' => tr('Abschnitt'),
+    'Aufzug' => tr('Aufzug'),
+    'Rolltreppe' => tr('Rolltreppe'),
+    'Treppe' => tr('Treppe'),
+    'Rampe' => tr('Rampe'),
+    'WC' => tr('WC'),
+    'Barrierefreies WC' => tr('Barrierefreies WC'),
+    'Ein-/Ausgang' => tr('Ein-/Ausgang'),
+    'Schließfach' => tr('Schließfach'),
+    'U-Bahn' => tr('U-Bahn'),
+    'Parkplatz' => tr('Parkplatz'),
+    'Parkhaus' => tr('Parkhaus'),
+    'Fahrradparken' => tr('Fahrradparken'),
+    'SEV' => tr('SEV'),
+    _ => _de,
+  };
 
   static _CategoryMeta of(String type) =>
       _byType[type] ??
@@ -1527,8 +1563,8 @@ class _BoardingBanner extends StatelessWidget {
     final sectionText = sec == null
         ? ''
         : sec.start == sec.end
-        ? ', Abschnitt ${sec.start}'
-        : ', Abschnitt ${sec.start}–${sec.end}';
+        ? tr(', Abschnitt {sector}', {'sector': sec.start})
+        : tr(', Abschnitt {from}–{to}', {'from': sec.start, 'to': sec.end});
 
     // Wording, icon and colour follow what the Gleis is FOR — so the arrival
     // station reads "Ausstieg", not "Einstieg". The colour MUST match the
@@ -1536,9 +1572,9 @@ class _BoardingBanner extends StatelessWidget {
     // Previously the banner had these swapped (board red / alight green) so the
     // banner contradicted the highlighted track below it.
     final (String lead, IconData icon) = switch (role) {
-      GleisRole.alight => ('Dein Ausstieg: ', Icons.logout),
-      GleisRole.transfer => ('Umstieg: ', Icons.swap_calls),
-      GleisRole.board => ('Dein Einstieg: ', Icons.login),
+      GleisRole.alight => (tr('Dein Ausstieg: '), Icons.logout),
+      GleisRole.transfer => (tr('Umstieg: '), Icons.swap_calls),
+      GleisRole.board => (tr('Dein Einstieg: '), Icons.login),
       GleisRole.none => ('', Icons.place),
     };
     final color = roleColor(role) ?? AppColors.dbRed;
@@ -1580,15 +1616,17 @@ class _BoardingBanner extends StatelessWidget {
                 children: [
                   if (lead.isNotEmpty) TextSpan(text: lead),
                   TextSpan(
-                    text: 'Gleis $gleis$sectionText',
+                    text:
+                        tr('Gleis {platform}', {'platform': gleis}) +
+                        sectionText,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  const TextSpan(text: ' (auf der Karte markiert)'),
+                  TextSpan(text: tr(' (auf der Karte markiert)')),
                   if (exitSide != ExitSide.unknown)
                     TextSpan(
                       text: exitSide == ExitSide.right
-                          ? '  ·  rechts einsteigen →'
-                          : '  ·  ← links einsteigen',
+                          ? tr('  ·  rechts einsteigen →')
+                          : tr('  ·  ← links einsteigen'),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: color,
@@ -1617,10 +1655,20 @@ class _FacilityWarning extends StatelessWidget {
   const _FacilityWarning({required this.facilities});
 
   String _line(StationFacility f) {
-    final where = f.gleise.isNotEmpty
-        ? ' zu Gleis ${(f.gleise.toList()..sort()).join('/')}'
-        : (f.description.isNotEmpty ? ' (${f.description})' : '');
-    return '${f.germanKind}$where außer Betrieb';
+    final lift = f.isElevator;
+    if (f.gleise.isNotEmpty) {
+      final args = {'platforms': (f.gleise.toList()..sort()).join('/')};
+      return lift
+          ? tr('Aufzug zu Gleis {platforms} außer Betrieb', args)
+          : tr('Rolltreppe zu Gleis {platforms} außer Betrieb', args);
+    }
+    if (f.description.isNotEmpty) {
+      final args = {'place': f.description};
+      return lift
+          ? tr('Aufzug ({place}) außer Betrieb', args)
+          : tr('Rolltreppe ({place}) außer Betrieb', args);
+    }
+    return lift ? tr('Aufzug außer Betrieb') : tr('Rolltreppe außer Betrieb');
   }
 
   @override
@@ -1646,7 +1694,7 @@ class _FacilityWarning extends StatelessWidget {
                 ),
               if (facilities.length > 3)
                 Text(
-                  '… und ${facilities.length - 3} weitere',
+                  tr('… und {n} weitere', {'n': facilities.length - 3}),
                   style: theme.textTheme.bodySmall?.copyWith(color: color),
                 ),
             ],
@@ -1718,8 +1766,8 @@ class _FallbackLocationMapState extends ConsumerState<_FallbackLocationMap> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Standort konnte nicht ermittelt werden.'),
+          SnackBar(
+            content: Text(tr('Standort konnte nicht ermittelt werden.')),
           ),
         );
       }
@@ -1833,8 +1881,12 @@ class _FallbackLocationMapState extends ConsumerState<_FallbackLocationMap> {
                 Expanded(
                   child: Text(
                     widget.note != null
-                        ? 'Kein Bahnhofsplan · Lage der Haltestelle (${widget.note})'
-                        : 'Kein Bahnhofsplan · Lage der Haltestelle',
+                        ? tr(
+                            'Kein Bahnhofsplan · Lage der Haltestelle ({note})',
+                            {'note': widget.note},
+                          )
+                        : tr('Kein Bahnhofsplan · Lage der Haltestelle'),
+
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,

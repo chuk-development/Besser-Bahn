@@ -11,6 +11,8 @@ Map<String, String> _trLiterals() {
   final call = RegExp(
     r'''\btr\(\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")\s*[,)]''',
   );
+  // trIn('kurz', 'an') → key "kurz|an" (simple literals only).
+  final callIn = RegExp(r"\btrIn\(\s*'([^'\\\n]*)',\s*'([^'\\\n]*)'\s*[,)]");
   for (final f in Directory('lib').listSync(recursive: true)) {
     if (f is! File || !f.path.endsWith('.dart')) continue;
     if (f.path.contains(
@@ -18,7 +20,11 @@ Map<String, String> _trLiterals() {
     )) {
       continue;
     }
-    for (final m in call.allMatches(f.readAsStringSync())) {
+    final src = f.readAsStringSync();
+    for (final m in callIn.allMatches(src)) {
+      found['${m.group(1)}|${m.group(2)}'] = f.path;
+    }
+    for (final m in call.allMatches(src)) {
       final raw = m.group(1) ?? m.group(2)!;
       final key = raw
           .replaceAll(r"\'", "'")

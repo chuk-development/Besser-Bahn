@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/coach_sequence.dart';
 import '../../../theme/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// The Wagenreihung drawn TO SCALE on the actual platform: the section letters
 /// (A, B, C …), the cars and the Gleis all share one horizontal coordinate
@@ -198,7 +199,7 @@ class PlatformTrackView extends StatelessWidget {
                       color: theme.colorScheme.primary,
                     ),
                   Text(
-                    ' Fahrtrichtung ',
+                    ' ${tr('Fahrtrichtung')} ',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -339,7 +340,10 @@ Widget unavailableCoachMark({
   final mark = Container(
     width: size,
     height: size,
-    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      shape: BoxShape.circle,
+    ),
     alignment: Alignment.center,
     child: Icon(Icons.close_rounded, size: size * 0.72, color: _unavailableRed),
   );
@@ -593,18 +597,22 @@ class _EndCarPainter extends CustomPainter {
 /// Shared tooltip text for a car on the track.
 String _tooltip(Coach coach, int? freeCount) {
   final parts = <String>[];
-  if (coach.wagonNumber > 0) parts.add('Wagen ${coach.wagonNumber}');
-  if (coach.isFirstClass) parts.add('1. Klasse');
-  if (coach.isSecondClass) parts.add('2. Klasse');
-  if (coach.isMixed) parts.add('1./2. Klasse');
-  if (coach.isRestaurant) parts.add('Bordrestaurant');
-  if (coach.isLocomotive) parts.add('Triebkopf');
+  if (coach.wagonNumber > 0) {
+    parts.add(tr('Wagen {coach}', {'coach': coach.wagonNumber}));
+  }
+  if (coach.isFirstClass) parts.add(tr('1. Klasse'));
+  if (coach.isSecondClass) parts.add(tr('2. Klasse'));
+  if (coach.isMixed) parts.add(tr('1./2. Klasse'));
+  if (coach.isRestaurant) parts.add(tr('Bordrestaurant'));
+  if (coach.isLocomotive) parts.add(tr('Triebkopf'));
   if (coach.platformPosition != null &&
       coach.platformPosition!.sector.trim().isNotEmpty) {
-    parts.add('Abschnitt ${coach.platformPosition!.sector}');
+    parts.add(
+      tr('Abschnitt {sector}', {'sector': coach.platformPosition!.sector}),
+    );
   }
-  if (freeCount != null) parts.add('$freeCount frei');
-  if (!coach.isOpen) parts.add('Nicht verfügbar');
+  if (freeCount != null) parts.add(tr('{n} frei', {'n': freeCount}));
+  if (!coach.isOpen) parts.add(tr('Nicht verfügbar'));
   return parts.join(' · ');
 }
 
@@ -734,18 +742,22 @@ class _TrackCar extends StatelessWidget {
 
   String _tooltip() {
     final parts = <String>[];
-    if (coach.wagonNumber > 0) parts.add('Wagen ${coach.wagonNumber}');
-    if (coach.isFirstClass) parts.add('1. Klasse');
-    if (coach.isSecondClass) parts.add('2. Klasse');
-    if (coach.isMixed) parts.add('1./2. Klasse');
-    if (coach.isRestaurant) parts.add('Bordrestaurant');
-    if (coach.isLocomotive) parts.add('Triebkopf');
+    if (coach.wagonNumber > 0) {
+      parts.add(tr('Wagen {coach}', {'coach': coach.wagonNumber}));
+    }
+    if (coach.isFirstClass) parts.add(tr('1. Klasse'));
+    if (coach.isSecondClass) parts.add(tr('2. Klasse'));
+    if (coach.isMixed) parts.add(tr('1./2. Klasse'));
+    if (coach.isRestaurant) parts.add(tr('Bordrestaurant'));
+    if (coach.isLocomotive) parts.add(tr('Triebkopf'));
     if (coach.platformPosition != null &&
         coach.platformPosition!.sector.trim().isNotEmpty) {
-      parts.add('Abschnitt ${coach.platformPosition!.sector}');
+      parts.add(
+        tr('Abschnitt {sector}', {'sector': coach.platformPosition!.sector}),
+      );
     }
-    if (freeCount != null) parts.add('$freeCount frei');
-    if (!coach.isOpen) parts.add('Nicht verfügbar');
+    if (freeCount != null) parts.add(tr('{n} frei', {'n': freeCount}));
+    if (!coach.isOpen) parts.add(tr('Nicht verfügbar'));
     return parts.join(' · ');
   }
 }
@@ -796,7 +808,8 @@ class _FreeSeatBadge extends StatelessWidget {
           ),
           const SizedBox(width: 2),
           Text(
-            full ? 'voll' : '$free',
+            full ? tr('voll') : '$free',
+
             style: TextStyle(
               fontSize: big ? 11 : 9,
               fontWeight: FontWeight.w700,

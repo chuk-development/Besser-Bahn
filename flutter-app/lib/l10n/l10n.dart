@@ -70,8 +70,20 @@ class L10n {
 /// [de] in the current language, with `{name}` placeholders filled from
 /// [args]. Placeholders are filled after the lookup, so the catalog key keeps
 /// them: `'In {min} Min: {line}'` → `'In {min} min: {line}'`.
-String tr(String de, [Map<String, Object?> args = const {}]) {
-  var s = L10n.isEnglish ? (en[de] ?? de) : de;
+String tr(String de, [Map<String, Object?> args = const {}]) =>
+    _fill(L10n.isEnglish ? (en[de] ?? de) : de, args);
+
+/// [tr] for a German word that needs a different English text in one place:
+/// `trIn('kurz', 'an')` → "arr" in a tight timetable column, while `tr('an')`
+/// stays "arrives" for the screen reader. The catalog key is `kurz|an`; German
+/// shows [de] unchanged.
+String trIn(
+  String context,
+  String de, [
+  Map<String, Object?> args = const {},
+]) => _fill(L10n.isEnglish ? (en['$context|$de'] ?? en[de] ?? de) : de, args);
+
+String _fill(String s, Map<String, Object?> args) {
   if (args.isEmpty) return s;
   args.forEach((k, v) => s = s.replaceAll('{$k}', '${v ?? ''}'));
   return s;

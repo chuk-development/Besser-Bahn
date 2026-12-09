@@ -1,5 +1,6 @@
 import 'en/account.dart';
 import 'en/core.dart';
+import 'en/screens_misc.dart';
 import 'en/widgets.dart';
 
 /// English catalog, German text → English text (#125).
@@ -14,4 +15,9 @@ import 'en/widgets.dart';
 final Map<String, String> en = {for (final part in enParts) ...part};
 
 /// Every part file, for the catalog and for the consistency test.
-final List<Map<String, String>> enParts = [enCore, enWidgets, enAccount];
+final List<Map<String, String>> enParts = [
+  enCore,
+  enWidgets,
+  enAccount,
+  enScreensMisc,
+];

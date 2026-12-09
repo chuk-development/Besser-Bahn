@@ -9,6 +9,7 @@ import '../../widgets/glass_switcher.dart';
 import '../departure_board/departure_board_screen.dart';
 import '../station_map/station_map_screen.dart';
 import '../train_lookup/train_lookup_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Combines the former Zug / Abfahrten / Karte tabs into a single screen with
 /// an internal, swipeable switcher — fewer bottom-bar destinations, one place
@@ -136,21 +137,21 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen>
                   // The AppBar's overflow menu, which had nowhere else to go
                   // once the AppBar did.
                   trailing: const AppMenuButton(),
-                  items: const [
+                  items: [
                     GlassSwitcherItem(
                       icon: Icons.train_outlined,
                       activeIcon: Icons.train,
-                      label: 'Zug',
+                      label: tr('Zug'),
                     ),
                     GlassSwitcherItem(
                       icon: Icons.departure_board_outlined,
                       activeIcon: Icons.departure_board,
-                      label: 'Abfahrten',
+                      label: tr('Abfahrten'),
                     ),
                     GlassSwitcherItem(
                       icon: Icons.map_outlined,
                       activeIcon: Icons.map,
-                      label: 'Karte',
+                      label: tr('Karte'),
                     ),
                   ],
                 ),

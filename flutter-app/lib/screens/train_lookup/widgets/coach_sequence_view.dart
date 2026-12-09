@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../models/coach_sequence.dart';
+import '../../../l10n/l10n.dart';
 
 // ---------------------------------------------------------------------------
 // Wing-train (Flügelzug) split banner. The Wagenreihung itself now lives on the
@@ -50,7 +51,7 @@ Widget splitTrainBanner(
             const Icon(Icons.warning_amber_rounded, size: 22, color: fg),
             const SizedBox(width: 7),
             Text(
-              'ACHTUNG · Zug teilt sich',
+              tr('ACHTUNG · Zug teilt sich'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w900,
                 color: fg,
@@ -67,9 +68,14 @@ Widget splitTrainBanner(
             primary: true,
             icon: Icons.check_circle,
             text: mine.sectors.isNotEmpty
-                ? 'Für $target: in Abschnitt ${mine.sectors.join('–')} einsteigen'
-                : 'Für $target: Zugteil Richtung '
-                      '${mine.transport.destination ?? target}',
+                ? tr('Für {target}: in Abschnitt {sectors} einsteigen', {
+                    'target': target,
+                    'sectors': mine.sectors.join('–'),
+                  })
+                : tr('Für {target}: Zugteil Richtung {dest}', {
+                    'target': target,
+                    'dest': mine.transport.destination ?? target,
+                  }),
           ),
         ],
         const SizedBox(height: 6),
@@ -81,14 +87,19 @@ Widget splitTrainBanner(
               primary: false,
               icon: Icons.block,
               text: g.sectors.isNotEmpty
-                  ? 'Nicht: Richtung ${g.transport.destination ?? "?"} · '
-                        'Abschnitt ${g.sectors.join('–')}'
-                  : 'Nicht: Richtung ${g.transport.destination ?? "?"}',
+                  ? tr('Nicht: Richtung {dest} · Abschnitt {sectors}', {
+                      'dest': g.transport.destination ?? '?',
+                      'sectors': g.sectors.join('–'),
+                    })
+                  : tr('Nicht: Richtung {dest}', {
+                      'dest': g.transport.destination ?? '?',
+                    }),
             ),
         if (mine == null) ...[
           const SizedBox(height: 4),
           Text(
-            'Vor Einstieg Fahrtzielanzeige am Zug beachten.',
+            tr('Vor Einstieg Fahrtzielanzeige am Zug beachten.'),
+
             style: theme.textTheme.bodySmall?.copyWith(
               color: fg.withAlpha(230),
             ),

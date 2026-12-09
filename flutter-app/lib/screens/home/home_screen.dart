@@ -7,6 +7,7 @@ import '../../widgets/offline_auto_sweep.dart';
 import '../../widgets/recurring_trip_runner.dart';
 import '../../widgets/app_nav_bar.dart';
 import '../../widgets/offline_banner.dart';
+import '../../l10n/l10n.dart';
 
 /// The tab shell: the floating nav bar, the offline strip, and the strip of
 /// tabs itself.
@@ -156,28 +157,28 @@ class _HomeScreenState extends State<HomeScreen> {
         // truth for which tab is which — the bar just hands over an index, and
         // the pager pans the strip the whole distance to it.
         onChanged: widget.navigationShell.goBranch,
-        items: const [
+        items: [
           ChukNavItem(
             // The magnifier has no filled twin in Material; the active tab just
             // recolours it. A filled-SVG variant was tried and dropped — it
             // read worse than the plain lens.
             icon: Icons.search,
-            label: 'Suche',
+            label: tr('Suche'),
           ),
           ChukNavItem(
             icon: Icons.bookmark_border,
             activeIcon: Icons.bookmark,
-            label: 'Reisen',
+            label: tr('Reisen'),
           ),
           ChukNavItem(
             icon: Icons.train_outlined,
             activeIcon: Icons.train,
-            label: 'Bahnhof',
+            label: tr('Bahnhof'),
           ),
           ChukNavItem(
             icon: Icons.account_circle_outlined,
             activeIcon: Icons.account_circle,
-            label: 'Profil',
+            label: tr('Profil'),
           ),
         ],
       ),
