@@ -7,6 +7,7 @@ import '../../../core/berlin_time.dart';
 import '../../../models/db_ticket.dart';
 import '../../../providers/account_provider.dart';
 import '../../../services/db_account_service.dart';
+import '../../../l10n/l10n.dart';
 
 /// Komfort-Check-in on the ticket view: a slim bar between the validity block
 /// and the barcode. It shows the state ("Eingecheckt · Wagen 5, Platz 76",
@@ -45,13 +46,13 @@ class KomfortCheckinBar extends ConsumerWidget {
     final bool highlight;
     if (open.isNotEmpty) {
       icon = Icons.how_to_reg_outlined;
-      title = 'Komfort-Check-in';
-      subtitle = 'Jetzt einchecken, dann entfällt die Kontrolle';
+      title = tr('Komfort-Check-in');
+      subtitle = tr('Jetzt einchecken, dann entfällt die Kontrolle');
       highlight = true;
     } else if (checked.isNotEmpty) {
       final a = checked.last;
       icon = Icons.verified_outlined;
-      title = a.kontrolliert ? 'Kontrolliert' : 'Eingecheckt';
+      title = a.kontrolliert ? tr('Kontrolliert') : tr('Eingecheckt');
       subtitle = (a.plaetze.isNotEmpty ? a.plaetze : a.reserviertePlaetze)
           .map((p) => p.label)
           .join(' · ');
@@ -59,10 +60,12 @@ class KomfortCheckinBar extends ConsumerWidget {
     } else {
       final next = later.first.moeglichAb;
       icon = Icons.schedule;
-      title = 'Komfort-Check-in';
+      title = tr('Komfort-Check-in');
       subtitle = next == null
-          ? 'Noch nicht möglich'
-          : 'Möglich ab ${DateFormat('HH:mm').format(toBerlin(next))} Uhr';
+          ? tr('Noch nicht möglich')
+          : tr('Möglich ab {time} Uhr', {
+              'time': DateFormat('HH:mm').format(toBerlin(next)),
+            });
       highlight = false;
     }
 
@@ -137,11 +140,12 @@ class _KciSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Komfort-Check-in', style: theme.textTheme.titleLarge),
+            Text(tr('Komfort-Check-in'), style: theme.textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
-              'Wer eingecheckt ist, wird im Zug nicht mehr kontrolliert. '
-              'Check-in geht ab der Abfahrt bis kurz vor dem Ausstieg.',
+              tr(
+                'Wer eingecheckt ist, wird im Zug nicht mehr kontrolliert. Check-in geht ab der Abfahrt bis kurz vor dem Ausstieg.',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -202,7 +206,7 @@ class _SectionTile extends StatelessWidget {
         children: [
           Icon(Icons.check_circle, color: theme.colorScheme.primary, size: 20),
           const SizedBox(width: 6),
-          Text(a.kontrolliert ? 'Kontrolliert' : 'Eingecheckt'),
+          Text(a.kontrolliert ? tr('Kontrolliert') : tr('Eingecheckt')),
         ],
       );
     } else if (a.canCheckIn(now)) {
@@ -216,13 +220,15 @@ class _SectionTile extends StatelessWidget {
             title: leg.title,
           ),
         ),
-        child: const Text('Einchecken'),
+        child: Text(tr('Einchecken')),
       );
     } else {
       trailing = Text(
         a.moeglichAb == null
-            ? 'noch nicht'
-            : 'ab ${DateFormat('HH:mm').format(toBerlin(a.moeglichAb!))}',
+            ? tr('noch nicht')
+            : tr('ab {time}', {
+                'time': DateFormat('HH:mm').format(toBerlin(a.moeglichAb!)),
+              }),
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -274,14 +280,15 @@ class _SectionTile extends StatelessWidget {
   final vb = v is Map<String, dynamic> ? v : raw;
   final list = vb?['verbindungsAbschnitte'];
   if (list is! List || n < 0 || n >= list.length) {
-    return (title: 'Abschnitt ${n + 1}', route: null);
+    return (title: tr('Abschnitt {n}', {'n': n + 1}), route: null);
   }
   final a = list[n];
   if (a is! Map<String, dynamic>) {
-    return (title: 'Abschnitt ${n + 1}', route: null);
+    return (title: tr('Abschnitt {n}', {'n': n + 1}), route: null);
   }
-  final name = (a['mitteltext'] ?? a['langtext'] ?? 'Abschnitt ${n + 1}')
-      .toString();
+  final name =
+      (a['mitteltext'] ?? a['langtext'] ?? tr('Abschnitt {n}', {'n': n + 1}))
+          .toString();
   final from = (a['abgangsOrt'] as Map<String, dynamic>?)?['name'];
   final to = (a['ankunftsOrt'] as Map<String, dynamic>?)?['name'];
   final dep = parseDbTimestamp((a['abgangsDatum'] ?? '').toString());
@@ -374,11 +381,15 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Eingecheckt')));
+      ).showSnackBar(SnackBar(content: Text(tr('Eingecheckt'))));
     } on DbKciException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Check-in fehlgeschlagen: $e');
+      if (mounted) {
+        setState(
+          () => _error = tr('Check-in fehlgeschlagen: {error}', {'error': e}),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -389,7 +400,7 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
     final theme = Theme.of(context);
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return AlertDialog(
-      title: Text('Einchecken · ${widget.title}'),
+      title: Text(tr('Einchecken · {title}', {'title': widget.title})),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -397,8 +408,10 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
           children: [
             Text(
               widget.abschnitt.reserviertePlaetze.isNotEmpty
-                  ? 'Dein reservierter Platz ist eingetragen.'
-                  : 'Auf welchem Platz sitzt du? Die Nummern stehen am Sitz.',
+                  ? tr('Dein reservierter Platz ist eingetragen.')
+                  : tr(
+                      'Auf welchem Platz sitzt du? Die Nummern stehen am Sitz.',
+                    ),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 16),
@@ -410,9 +423,9 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
                     enabled: !_busy,
                     keyboardType: TextInputType.number,
                     inputFormatters: digits,
-                    decoration: const InputDecoration(
-                      labelText: 'Wagen',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: tr('Wagen'),
+                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -424,9 +437,9 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
                     enabled: !_busy,
                     keyboardType: TextInputType.number,
                     inputFormatters: digits,
-                    decoration: const InputDecoration(
-                      labelText: 'Platz',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: tr('Platz'),
+                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -440,8 +453,9 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
                 enabled: !_busy,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText:
-                      'BahnCard-Nummer (${widget.ticket.ermaessigungen.join(', ')})',
+                  labelText: tr('BahnCard-Nummer ({cards})', {
+                    'cards': widget.ticket.ermaessigungen.join(', '),
+                  }),
                   border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() {}),
@@ -457,7 +471,7 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
+          child: Text(tr('Abbrechen')),
         ),
         FilledButton(
           onPressed: _valid && !_busy ? _submit : null,
@@ -467,7 +481,7 @@ class _CheckinDialogState extends ConsumerState<_CheckinDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Einchecken'),
+              : Text(tr('Einchecken')),
         ),
       ],
     );

@@ -13,6 +13,7 @@ import '../../widgets/add_ticket_dialog.dart';
 import 'bahnbonus_screen.dart';
 import 'widgets/bahncard_view.dart';
 import '../../core/berlin_time.dart';
+import '../../l10n/l10n.dart';
 
 /// "Profil" tab — the signed-in DB account: identity, BahnBonus, BahnCards and
 /// booked tickets. Logged out, it shows a single DB-login call to action.
@@ -59,7 +60,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profil'),
+        title: Text(tr('Profil')),
         actions: [
           // The Profil tab has no overflow menu, so the settings were only
           // reachable from another tab. Gear sits left of the logout.
@@ -67,7 +68,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             valueListenable: UpdateCheckService.available,
             child: const Icon(Icons.settings),
             builder: (context, update, icon) => IconButton(
-              tooltip: 'Einstellungen',
+              tooltip: tr('Einstellungen'),
               icon: update == null
                   ? icon!
                   : Badge(
@@ -80,7 +81,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           ),
           if (auth.isLoggedIn)
             IconButton(
-              tooltip: 'Abmelden',
+              tooltip: tr('Abmelden'),
               icon: const Icon(Icons.logout),
               onPressed: () => _confirmLogout(context),
             ),
@@ -98,19 +99,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Abmelden?'),
-        content: const Text(
-          'Dein DB-Konto wird aus der App entfernt. Profil, BahnCards und '
-          'Tickets sind dann nicht mehr sichtbar.',
+        title: Text(tr('Abmelden?')),
+        content: Text(
+          tr(
+            'Dein DB-Konto wird aus der App entfernt. Profil, BahnCards und Tickets sind dann nicht mehr sichtbar.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Abmelden'),
+            child: Text(tr('Abmelden')),
           ),
         ],
       ),
@@ -157,23 +159,23 @@ class _LoggedOutState extends ConsumerState<_LoggedOut> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Mit DB-Konto anmelden',
+              tr('Mit DB-Konto anmelden'),
               style: theme.textTheme.headlineSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             Text(
-              'Melde dich mit deinem Deutsche-Bahn-Konto an, um Profil, '
-              'BahnBonus, deine BahnCard und gebuchte Tickets direkt hier zu '
-              'sehen.',
+              tr(
+                'Melde dich mit deinem Deutsche-Bahn-Konto an, um Profil, BahnBonus, deine BahnCard und gebuchte Tickets direkt hier zu sehen.',
+              ),
               style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Angemeldet wird auf der Original-Seite der Bahn '
-              '(accounts.bahn.de), die dafür in der App geöffnet wird. '
-              'Gespeichert wird nur der Zugangs-Token, nie dein Passwort.',
+              tr(
+                'Angemeldet wird auf der Original-Seite der Bahn (accounts.bahn.de), die dafür in der App geöffnet wird. Gespeichert wird nur der Zugangs-Token, nie dein Passwort.',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -200,12 +202,9 @@ class _LoggedOutState extends ConsumerState<_LoggedOut> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Diese App ist inoffiziell und nicht mit der Deutschen '
-                      'Bahn verbunden. Die Anmeldung nutzt eine inoffizielle '
-                      'Schnittstelle — theoretisch kann die Bahn dein Konto '
-                      'dafür einschränken oder sperren. Die Nutzung erfolgt auf '
-                      'eigenes Risiko; für Kontosperren oder daraus entstehende '
-                      'Schäden übernehmen wir keine Haftung.',
+                      tr(
+                        'Diese App ist inoffiziell und nicht mit der Deutschen Bahn verbunden. Die Anmeldung nutzt eine inoffizielle Schnittstelle — theoretisch kann die Bahn dein Konto dafür einschränken oder sperren. Die Nutzung erfolgt auf eigenes Risiko; für Kontosperren oder daraus entstehende Schäden übernehmen wir keine Haftung.',
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -220,8 +219,9 @@ class _LoggedOutState extends ConsumerState<_LoggedOut> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: Text(
-                'Ich habe das Risiko verstanden und melde mich auf eigene '
-                'Verantwortung an.',
+                tr(
+                  'Ich habe das Risiko verstanden und melde mich auf eigene Verantwortung an.',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ),
@@ -247,7 +247,7 @@ class _LoggedOutState extends ConsumerState<_LoggedOut> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.login),
-                label: Text(auth.isLoading ? 'Anmelden…' : 'Anmelden'),
+                label: Text(auth.isLoading ? tr('Anmelden…') : tr('Anmelden')),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -318,9 +318,9 @@ class _LoggedIn extends ConsumerWidget {
                           // so "keine BahnCard" was the app's answer to "why is
                           // my BahnCard not showing?" — say what that means
                           // (#53).
-                          'Keine gültige BahnCard in deinem Konto. Eine '
-                          'abgelaufene BahnCard liefert die Bahn hier nicht '
-                          'mehr mit.',
+                          tr(
+                            'Keine gültige BahnCard in deinem Konto. Eine abgelaufene BahnCard liefert die Bahn hier nicht mehr mit.',
+                          ),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.outline,
                           ),
@@ -356,7 +356,7 @@ class _LoggedIn extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'BahnCard nicht ladbar: $e',
+                          tr('BahnCard nicht ladbar: {error}', {'error': e}),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
@@ -365,7 +365,7 @@ class _LoggedIn extends ConsumerWidget {
                       TextButton(
                         onPressed: () =>
                             ref.read(bahncardsProvider.notifier).refresh(),
-                        child: const Text('Erneut'),
+                        child: Text(tr('Erneut')),
                       ),
                     ],
                   ),
@@ -377,11 +377,11 @@ class _LoggedIn extends ConsumerWidget {
           // Tickets
           Row(
             children: [
-              Expanded(child: _sectionTitle(context, 'Meine Tickets')),
+              Expanded(child: _sectionTitle(context, tr('Meine Tickets'))),
               TextButton.icon(
                 onPressed: () => showAddTicketDialog(context),
                 icon: const Icon(Icons.add_card, size: 20),
-                label: const Text('Ticket hinzufügen'),
+                label: Text(tr('Ticket hinzufügen')),
               ),
             ],
           ),
@@ -398,7 +398,9 @@ class _LoggedIn extends ConsumerWidget {
             error: (e, _) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'Tickets konnten nicht geladen werden.\n$e',
+                tr('Tickets konnten nicht geladen werden.\n{error}', {
+                  'error': e,
+                }),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -477,8 +479,9 @@ class _LoggedIn extends ConsumerWidget {
             child: Text(
               failed
                   ? auth.error!
-                  : 'Zuletzt aktualisiert: '
-                        '${DateFormat('dd.MM.yyyy, HH:mm').format(at!)}',
+                  : tr('Zuletzt aktualisiert: {time}', {
+                      'time': DateFormat('dd.MM.yyyy, HH:mm').format(at!),
+                    }),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: failed
                     ? theme.colorScheme.error
@@ -500,18 +503,18 @@ class _LoggedIn extends ConsumerWidget {
           _row(
             context,
             Icons.badge_outlined,
-            'Kundennummer',
+            tr('Kundennummer'),
             profile.kundennummer,
           ),
           if (profile.email != null)
-            _row(context, Icons.email_outlined, 'E-Mail', profile.email!),
+            _row(context, Icons.email_outlined, tr('E-Mail'), profile.email!),
           if (geb != null)
-            _row(context, Icons.cake_outlined, 'Geburtsdatum', _date(geb)),
+            _row(context, Icons.cake_outlined, tr('Geburtsdatum'), _date(geb)),
           if (profile.adresse != null && profile.adresse!.oneLine.isNotEmpty)
             _row(
               context,
               Icons.home_outlined,
-              'Adresse',
+              tr('Adresse'),
               profile.adresse!.oneLine,
             ),
         ],
@@ -535,7 +538,7 @@ class _LoggedIn extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 2),
-            content: Text('$label kopiert'),
+            content: Text(tr('{label} kopiert', {'label': label})),
           ),
         );
       },
@@ -551,7 +554,7 @@ class _LoggedIn extends ConsumerWidget {
     padding: const EdgeInsets.symmetric(vertical: 24),
     child: Center(
       child: Text(
-        'Keine Tickets gefunden.',
+        tr('Keine Tickets gefunden.'),
         style: TextStyle(color: Theme.of(context).colorScheme.outline),
       ),
     ),
@@ -604,14 +607,16 @@ class _BahnBonusCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${bonus.activeBonusPoints} Punkte · '
-                      '${bonus.activeStatusPoints} Statuspunkte',
+                      tr('{points} Punkte · {status} Statuspunkte', {
+                        'points': bonus.activeBonusPoints,
+                        'status': bonus.activeStatusPoints,
+                      }),
                       style: theme.textTheme.bodyMedium,
                     ),
                     if (number != null) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'BahnBonus-Nummer',
+                        tr('BahnBonus-Nummer'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer.withAlpha(
                             180,
@@ -631,12 +636,12 @@ class _BahnBonusCard extends StatelessWidget {
               ),
               if (number != null)
                 IconButton(
-                  tooltip: 'BahnBonus-Nummer kopieren',
+                  tooltip: tr('BahnBonus-Nummer kopieren'),
                   icon: const Icon(Icons.copy_rounded),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: number));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('BahnBonus-Nummer kopiert')),
+                      SnackBar(content: Text(tr('BahnBonus-Nummer kopiert'))),
                     );
                   },
                 ),
@@ -698,11 +703,11 @@ class _BahnCardTile extends StatelessWidget {
     // dimmed and labelled (#53).
     final expired = card.isExpired;
     final parts = <String>[
-      'Nr. ${_formatBcNumber(card.nummer)}',
+      tr('Nr. {number}', {'number': _formatBcNumber(card.nummer)}),
       if (card.gueltigBis != null)
         expired
-            ? 'abgelaufen am ${_d(card.gueltigBis!)}'
-            : 'gültig bis ${_d(card.gueltigBis!)}',
+            ? tr('abgelaufen am {date}', {'date': _d(card.gueltigBis!)})
+            : tr('gültig bis {date}', {'date': _d(card.gueltigBis!)}),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,7 +732,7 @@ class _BahnCardTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Abgelaufen',
+                    tr('Abgelaufen'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onErrorContainer,
                       fontWeight: FontWeight.w700,
@@ -782,16 +787,16 @@ class _TicketTile extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: const Icon(Icons.confirmation_number_outlined),
-        title: Text('Auftrag ${index.auftragsnummer}'),
+        title: Text(tr('Auftrag {number}', {'number': index.auftragsnummer})),
         subtitle: Text(
           [
-            if (index.manual) 'Hinzugefügt',
+            if (index.manual) tr('Hinzugefügt'),
             if (date != null) DateFormat('dd.MM.yyyy').format(toBerlin(date)),
           ].join(' · '),
         ),
         trailing: index.manual
             ? IconButton(
-                tooltip: 'Von diesem Gerät entfernen',
+                tooltip: tr('Von diesem Gerät entfernen'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => confirmRemoveManualTicket(
                   context,

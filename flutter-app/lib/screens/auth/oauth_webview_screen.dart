@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../l10n/l10n.dart';
 
 /// Hosts an OAuth login inside the app.
 ///
@@ -88,7 +89,7 @@ class _OAuthWebViewScreenState extends State<OAuthWebViewScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(widget.title),
+              Text(tr(widget.title)),
               if (_host != null)
                 Text(
                   _host!,

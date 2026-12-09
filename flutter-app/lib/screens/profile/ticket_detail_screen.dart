@@ -19,6 +19,7 @@ import 'widgets/kci_bar.dart';
 import '../../widgets/add_ticket_dialog.dart';
 import '../../widgets/app_nav_bar.dart';
 import '../../core/extensions.dart';
+import '../../l10n/l10n.dart';
 
 /// Entry point for a booked ticket from the Reisen tab. Loads the ticket,
 /// parses its `verbindung` into a [Journey], then defers to
@@ -41,11 +42,11 @@ class TicketDetailScreen extends ConsumerWidget {
     final ticket = ref.watch(ticketProvider(key));
     return ticket.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Reiseplan')),
+        appBar: AppBar(title: Text(tr('Reiseplan'))),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (e, _) => Scaffold(
-        appBar: AppBar(title: const Text('Reiseplan')),
+        appBar: AppBar(title: Text(tr('Reiseplan'))),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -59,13 +60,15 @@ class TicketDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Ticket konnte nicht geladen werden.\n$e',
+                  tr('Ticket konnte nicht geladen werden.\n{error}', {
+                    'error': e,
+                  }),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => ref.invalidate(ticketProvider(key)),
-                  child: const Text('Erneut versuchen'),
+                  child: Text(tr('Erneut versuchen')),
                 ),
               ],
             ),
@@ -141,13 +144,13 @@ class TicketViewScreen extends ConsumerWidget {
           if (loggedIn)
             IconButton(
               icon: const Icon(Icons.credit_card),
-              tooltip: 'BahnCard · Kontrolle',
+              tooltip: tr('BahnCard · Kontrolle'),
               onPressed: () => openFirstBahnCardControl(context, ref),
             ),
           if (reservations.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.event_seat_outlined),
-              tooltip: 'Reservierte Sitzplätze',
+              tooltip: tr('Reservierte Sitzplätze'),
               onPressed: () => _showReservations(context, reservations),
             ),
           // Added by order number + surname: only this device knows it, so
@@ -155,7 +158,7 @@ class TicketViewScreen extends ConsumerWidget {
           if (manual)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Von diesem Gerät entfernen',
+              tooltip: tr('Von diesem Gerät entfernen'),
               onPressed: () async {
                 final router = GoRouter.of(context);
                 final removed = await confirmRemoveManualTicket(
@@ -174,7 +177,7 @@ class TicketViewScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'Ticket konnte nicht geladen werden.\n$e',
+              tr('Ticket konnte nicht geladen werden.\n{error}', {'error': e}),
               textAlign: TextAlign.center,
             ),
           ),
@@ -235,7 +238,10 @@ class TicketViewScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Deine Reservierung', style: theme.textTheme.titleLarge),
+                Text(
+                  tr('Deine Reservierung'),
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 12),
                 for (final r in reservations)
                   Card(
@@ -263,8 +269,10 @@ class TicketViewScreen extends ConsumerWidget {
                             const SizedBox(height: 4),
                             Text(
                               '${r.vonName ?? ''} → ${r.nachName ?? ''}',
-                              semanticsLabel:
-                                  'von ${r.vonName ?? ''} nach ${r.nachName ?? ''}',
+                              semanticsLabel: tr('von {from} nach {to}', {
+                                'from': r.vonName ?? '',
+                                'to': r.nachName ?? '',
+                              }),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.outline,
                               ),
@@ -282,7 +290,9 @@ class TicketViewScreen extends ConsumerWidget {
                               Expanded(
                                 child: Text(
                                   r.plaetze.isEmpty
-                                      ? '${r.anzahlPlaetze} Platz reserviert'
+                                      ? tr('{n} Platz reserviert', {
+                                          'n': r.anzahlPlaetze,
+                                        })
                                       : r.seatLabel,
                                   style: theme.textTheme.bodyLarge,
                                 ),
@@ -325,12 +335,14 @@ class _TicketStatusBlock extends StatelessWidget {
     final statusColor = stornoed || expired
         ? const Color(0xFFD32011) // red
         : const Color(0xFF0E7A2C); // green
-    final noun = ticket.isReservationOnly ? 'Reservierung' : 'Ticket';
+    final res = ticket.isReservationOnly;
     final statusText = stornoed
-        ? '$noun storniert'
+        ? (res ? tr('Reservierung storniert') : tr('Ticket storniert'))
         : expired
-        ? '$noun nicht mehr gültig'
-        : '$noun gültig';
+        ? (res
+              ? tr('Reservierung nicht mehr gültig')
+              : tr('Ticket nicht mehr gültig'))
+        : (res ? tr('Reservierung gültig') : tr('Ticket gültig'));
 
     final date = ticket.gueltigAb != null
         ? DateFormat('dd.MM.yyyy').format(ticket.gueltigAb!.berlin)
@@ -338,13 +350,13 @@ class _TicketStatusBlock extends StatelessWidget {
     // The class is only appended when the order actually states one — a
     // ticket whose payload carries no class must not be labelled "2.Kl" (#99).
     final klasse = ticket.hasClass
-        ? (ticket.firstClass ? '1.Kl' : '2.Kl')
+        ? (ticket.firstClass ? tr('1.Kl') : tr('2.Kl'))
         : null;
     final name = ticket.angebotsname?.trim().isNotEmpty == true
         ? ticket.angebotsname!
         : ticket.isReservationOnly
-        ? 'Sitzplatzreservierung'
-        : 'Einzelkarte';
+        ? tr('Sitzplatzreservierung')
+        : tr('Einzelkarte');
     final tariff = klasse == null ? name : '$name $klasse';
     // Prefer the station name + Haltestellen-Nummer printed on the ticket
     // ("Raisdorf (5120) → Kaltenkirchen (617)"), with the bare JSON names
@@ -374,15 +386,18 @@ class _TicketStatusBlock extends StatelessWidget {
             ticket.vonName == null &&
             ticket.nachName == null)
         ? null
-        : 'von ${from?.name ?? ticket.vonName ?? 'unbekannt'} '
-              'nach ${to?.name ?? ticket.nachName ?? 'unbekannt'}';
+        : tr('von {from} nach {to}', {
+            'from': from?.name ?? ticket.vonName ?? tr('unbekannt'),
+            'to': to?.name ?? ticket.nachName ?? tr('unbekannt'),
+          });
     final spoken = [
       statusText,
       name,
-      if (ticket.hasClass) ticket.firstClass ? '1. Klasse' : '2. Klasse',
-      if (date.isNotEmpty) 'gültig ab $date',
+      if (ticket.hasClass)
+        ticket.firstClass ? tr('1. Klasse') : tr('2. Klasse'),
+      if (date.isNotEmpty) tr('gültig ab {date}', {'date': date}),
       ?spokenRoute,
-      'Auftrag ${ticket.auftragsnummer}',
+      tr('Auftrag {number}', {'number': ticket.auftragsnummer}),
     ].join(', ');
 
     return Semantics(
@@ -591,7 +606,7 @@ class _FallbackTicket extends StatelessWidget {
                 if (t.barcode != null)
                   Image.memory(
                     t.barcode!,
-                    semanticLabel: 'Ticket-Barcode zum Vorzeigen',
+                    semanticLabel: tr('Ticket-Barcode zum Vorzeigen'),
                     width: 220,
                     height: 220,
                     fit: BoxFit.contain,
@@ -604,16 +619,17 @@ class _FallbackTicket extends StatelessWidget {
                       // A reservation alone is no ticket, so there is nothing
                       // to scan — say so instead of looking broken (#105).
                       t.isReservationOnly
-                          ? 'Reine Sitzplatzreservierung – kein Fahrschein, '
-                                'daher kein Barcode.'
-                          : 'Kein Barcode in diesem Ticket.',
+                          ? tr(
+                              'Reine Sitzplatzreservierung – kein Fahrschein, daher kein Barcode.',
+                            )
+                          : tr('Kein Barcode in diesem Ticket.'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.black54),
                     ),
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  'Auftrag ${t.auftragsnummer}',
+                  tr('Auftrag {number}', {'number': t.auftragsnummer}),
                   style: const TextStyle(color: Colors.black87),
                 ),
               ],
@@ -629,32 +645,32 @@ class _FallbackTicket extends StatelessWidget {
                 _row(
                   theme,
                   Icons.local_offer_outlined,
-                  'Tarif',
+                  tr('Tarif'),
                   t.angebotsname!,
                 ),
               if (t.hasClass)
                 _row(
                   theme,
                   Icons.event_seat_outlined,
-                  'Klasse',
-                  t.firstClass ? '1. Klasse' : '2. Klasse',
+                  tr('Klasse'),
+                  t.firstClass ? tr('1. Klasse') : tr('2. Klasse'),
                 ),
-              _row(theme, Icons.group_outlined, 'Reisende', t.reisendeText),
+              _row(theme, Icons.group_outlined, tr('Reisende'), t.reisendeText),
               if (t.gueltigAb != null)
                 _row(
                   theme,
                   Icons.schedule,
-                  'Gültig ab',
+                  tr('Gültig ab'),
                   DateFormat('dd.MM.yyyy, HH:mm').format(t.gueltigAb!.berlin),
                 ),
               if (t.gueltigBis != null)
                 _row(
                   theme,
                   Icons.event_busy_outlined,
-                  'Gültig bis',
+                  tr('Gültig bis'),
                   DateFormat('dd.MM.yyyy, HH:mm').format(t.gueltigBis!.berlin),
                 ),
-              _row(theme, Icons.verified_outlined, 'Status', t.status),
+              _row(theme, Icons.verified_outlined, tr('Status'), t.status),
             ],
           ),
         ),
