@@ -183,6 +183,11 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   `NICHT_BEWERTBAR`). `NICHT_MOEGLICH` kommt ohne Preis und mit Abschnitts-Notiz
   `MDA-REMO-MSG-3006` „Stellplätze nicht reservierbar“ (gleicher ICE, andere
   Stunde: ausgebucht). Filter „Nur mit Rad“ blendet nur `NICHT_MOEGLICH` aus.
+- **Aufzug kaputt am Umstieg (#73):** Vendo-Suche hat KEINEN Parameter zum
+  Meiden eines Bahnhofs (kein `ausschluss`/`avoid` im DB-Navigator-26.12-APK).
+  „Anderen Umsteigebahnhof suchen“ = normale Suche + Client-Filter
+  `changesAt()` (`core/lift_outage_transfer.dart`), blättert bis 2× „Später“.
+  „Mehr Umstiegszeit“ = Profil-Minimum + 10 min als `minUmstiegsdauer`.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 

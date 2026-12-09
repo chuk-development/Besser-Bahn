@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/lift_outage_transfer.dart';
 import '../../models/library_models.dart';
 import '../../providers/journey_search_provider.dart';
 import '../../providers/library_provider.dart';
@@ -304,6 +305,8 @@ class _ConnectionSearchScreenState
           _productFilterBar(context, state, notifier),
           if (state.hiddenByBikeCount > 0 && state.sortedJourneys.isNotEmpty)
             _bikeHiddenNotice(context, state, notifier),
+          if (state.avoidTransferAt != null)
+            _avoidNotice(context, state, notifier),
           if (state.transferProfileRelaxed) _relaxedNotice(context),
           if (state.sortMode == JourneySortMode.reliability)
             _reliabilityNotice(context),
@@ -730,6 +733,43 @@ class _ConnectionSearchScreenState
     // Same list as state.sortedJourneys, except in reliability mode where the
     // prediction model re-orders it as scores arrive.
     final journeys = ref.watch(reliabilitySortedJourneysProvider);
+    if (journeys.isEmpty &&
+        state.avoidTransferAt != null &&
+        state.hiddenByAvoidCount > 0) {
+      // Every connection in the window changes at the station the rider wants
+      // to avoid (#73). Say so, and offer the two ways on.
+      return below(
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                LiftOutageText.allAvoided(state.avoidTransferAt!.name),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (state.result?.laterRef != null)
+                    OutlinedButton.icon(
+                      onPressed: state.isLoading ? null : notifier.loadLater,
+                      icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                      label: const Text('Später suchen'),
+                    ),
+                  OutlinedButton(
+                    onPressed: notifier.clearAvoidTransferAt,
+                    child: const Text(LiftOutageText.avoidClear),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (journeys.isEmpty && state.hiddenByBikeCount > 0) {
       // The bike filter took every connection (#68) — say so and offer the
       // way back; "Keine Verbindungen" would hide trains that exist.
@@ -884,6 +924,41 @@ class _ConnectionSearchScreenState
           ),
           onPressed: () => notifier.setHideBikeRefused(false),
           child: const Text(BikeFilterText.show),
+        ),
+      ],
+    );
+  }
+
+  /// "Ohne Umstieg in Hamburg Hbf · 3 ausgeblendet · Aufheben" (#73): the
+  /// list is filtered because a lift there is out, and must say so.
+  Widget _avoidNotice(
+    BuildContext context,
+    JourneySearchState state,
+    JourneySearchNotifier notifier,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return _noticeCard(
+      color: scheme.tertiaryContainer,
+      children: [
+        Icon(Icons.alt_route, size: 14, color: scheme.onTertiaryContainer),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            LiftOutageText.avoidNotice(
+              state.avoidTransferAt!.name,
+              state.hiddenByAvoidCount,
+            ),
+            style: TextStyle(fontSize: 11, color: scheme.onTertiaryContainer),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: notifier.clearAvoidTransferAt,
+          child: const Text(LiftOutageText.avoidClear),
         ),
       ],
     );

@@ -1647,8 +1647,7 @@ class VendoService {
     return actual.difference(planned).inSeconds;
   }
 
-  DateTime? _parse(dynamic v) =>
-      v is String ? parseDbTimestamp(v) : null;
+  DateTime? _parse(dynamic v) => v is String ? parseDbTimestamp(v) : null;
 
   /// Vendo durations (`verfuegbareZeit`, `abschnittsDauer`) are seconds.
   Duration? _seconds(dynamic v) =>

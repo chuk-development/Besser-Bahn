@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/station.dart';
 import '../core/app_log.dart';
+import '../core/lift_outage_transfer.dart';
 import '../models/journey.dart';
 import '../models/search_options.dart';
 import '../utils/arrival_buffer.dart';
@@ -106,6 +107,12 @@ class JourneySearchState {
   /// see [Journey.bikeRefused]; unknown stays.
   final bool hideBikeRefused;
 
+  /// "Anderen Umsteigebahnhof suchen" (#73): hide connections that change
+  /// trains here, because a lift the rider needs is out. Vendo has no
+  /// avoid/exclude parameter (none in the DB Navigator 26.12 APK), so this is
+  /// a client-side filter over a normal search.
+  final Station? avoidTransferAt;
+
   JourneySearchState({
     this.from,
     this.to,
@@ -122,6 +129,7 @@ class JourneySearchState {
     this.minBufferMinutes,
     this.bikeInParty = false,
     this.hideBikeRefused = true,
+    this.avoidTransferAt,
     Set<ProductCategory>? products,
   }) : products = products ?? ProductCategory.values.toSet();
 
@@ -152,6 +160,8 @@ class JourneySearchState {
     int? minBufferMinutes,
     bool? bikeInParty,
     bool? hideBikeRefused,
+    Station? avoidTransferAt,
+    bool clearAvoidTransferAt = false,
     bool clearDateTime = false,
     bool clearMinBufferMinutes = false,
   }) {
@@ -176,7 +186,21 @@ class JourneySearchState {
           : (minBufferMinutes ?? this.minBufferMinutes),
       bikeInParty: bikeInParty ?? this.bikeInParty,
       hideBikeRefused: hideBikeRefused ?? this.hideBikeRefused,
+      avoidTransferAt: clearAvoidTransferAt
+          ? null
+          : (avoidTransferAt ?? this.avoidTransferAt),
     );
+  }
+
+  /// How many connections change at [avoidTransferAt] (#73) and are hidden.
+  int get hiddenByAvoidCount {
+    final s = avoidTransferAt;
+    if (s == null) return 0;
+    return result?.journeys
+            .where((j) => !(bikeFilterActive && j.bikeRefused))
+            .where((j) => changesAt(j, s))
+            .length ??
+        0;
   }
 
   /// Whether the bike filter acts on this result at all.
@@ -196,7 +220,7 @@ class JourneySearchState {
   /// nothing".
   int get hiddenByBufferCount {
     final all = result?.journeys.length ?? 0;
-    return all - hiddenByBikeCount - sortedJourneys.length;
+    return all - hiddenByBikeCount - hiddenByAvoidCount - sortedJourneys.length;
   }
 
   List<Journey> get sortedJourneys {
@@ -209,6 +233,10 @@ class JourneySearchState {
     // (#68). Unknown stays — see [Journey.bikeRefused].
     if (bikeFilterActive) {
       journeys = journeys.where((j) => !j.bikeRefused).toList();
+    }
+    final avoid = avoidTransferAt;
+    if (avoid != null) {
+      journeys = journeys.where((j) => !changesAt(j, avoid)).toList();
     }
     // The one client-side filter there is: "mind. X min Puffer". Applied before
     // sorting so every mode below shows the same set.
@@ -267,8 +295,12 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
   @override
   JourneySearchState build() => JourneySearchState();
 
-  void setFrom(Station? station) => state = state.copyWith(from: station);
-  void setTo(Station? station) => state = state.copyWith(to: station);
+  // A new start or destination is a new question: the "ohne Umstieg in X"
+  // filter (#73) belonged to the old route.
+  void setFrom(Station? station) =>
+      state = state.copyWith(from: station, clearAvoidTransferAt: true);
+  void setTo(Station? station) =>
+      state = state.copyWith(to: station, clearAvoidTransferAt: true);
   void setDateTime(DateTime? dt) => state = state.copyWith(dateTime: dt);
   void setIsArrival(bool val) => state = state.copyWith(isArrival: val);
 
@@ -362,6 +394,54 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
   /// result DB already sent, so no new request.
   void setHideBikeRefused(bool hide) =>
       state = state.copyWith(hideBikeRefused: hide);
+
+  /// Drop the "ohne Umstieg in X" filter (#73). Client-side, no request.
+  void clearAvoidTransferAt() =>
+      state = state.copyWith(clearAvoidTransferAt: true);
+
+  /// How many "Später" pages [researchForLiftOutage] pulls in when every
+  /// connection of the first window changes at the avoided station.
+  static const maxAvoidPages = 2;
+
+  /// Re-search a connection because a lift at one of its transfers is out
+  /// (#73), from the Reiseplan:
+  ///
+  /// - [minTransferMinutes]: ask DB for more slack per change. Only the
+  ///   lift-dependent profiles reach this, and `minUmstiegsdauer` can only
+  ///   raise the station minimum, which is what is wanted here.
+  /// - [avoidTransferAt]: hide connections that change at that station.
+  ///   Pages later once or twice when the first window has none left.
+  Future<void> researchForLiftOutage({
+    required Station from,
+    required Station to,
+    DateTime? at,
+    int? minTransferMinutes,
+    Station? avoidTransferAt,
+  }) async {
+    state = state.copyWith(
+      from: from,
+      to: to,
+      dateTime: at,
+      clearDateTime: at == null,
+      isArrival: false,
+      clearMinBufferMinutes: true,
+      options: minTransferMinutes == null
+          ? null
+          : state.options.copyWith(minTransferMinutes: minTransferMinutes),
+      avoidTransferAt: avoidTransferAt,
+      clearAvoidTransferAt: avoidTransferAt == null,
+    );
+    await search();
+    if (avoidTransferAt == null) return;
+    for (var i = 0; i < maxAvoidPages; i++) {
+      final r = state.result;
+      if (r == null || state.sortedJourneys.isNotEmpty) return;
+      if (r.laterRef == null) return;
+      final before = r.journeys.length;
+      await loadLater();
+      if ((state.result?.journeys.length ?? 0) <= before) return;
+    }
+  }
 
   /// Apply max. changes / min. transfer time / via (#19). Backend-enforced, so
   /// like the other query parts this re-runs the search — but only if the

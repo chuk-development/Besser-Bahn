@@ -120,6 +120,9 @@ void main() {
       BikeFilterText.hidden(2),
       '2 Verbindungen ohne Radmitnahme ausgeblendet',
     );
-    expect(BikeFilterText.hidden(1), '1 Verbindung ohne Radmitnahme ausgeblendet');
+    expect(
+      BikeFilterText.hidden(1),
+      '1 Verbindung ohne Radmitnahme ausgeblendet',
+    );
   });
 }
