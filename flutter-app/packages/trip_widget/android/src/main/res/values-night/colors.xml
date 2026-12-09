@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="trip_widget_bg">#FF1F2023</color>
+    <color name="trip_widget_text">#FFE8EAED</color>
+    <color name="trip_widget_text_secondary">#FF9AA0A6</color>
+    <color name="trip_widget_chip_bg">#FF303134</color>
+    <color name="trip_widget_accent">#FFFF5263</color>
+    <color name="trip_widget_bad">#FFE5484D</color>
+    <color name="trip_widget_good">#FF2EA44F</color>
+    <color name="trip_widget_on_chip">#FFFFFFFF</color>
+</resources>

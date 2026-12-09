@@ -1,0 +1,41 @@
+group = "dev.chuk.betterbahn.tripwidget"
+version = "1.0"
+
+buildscript {
+    ext.kotlin_version = "2.1.0"
+    repositories { google(); mavenCentral() }
+    dependencies {
+        classpath "com.android.tools.build:gradle:8.7.3"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+rootProject.allprojects {
+    repositories { google(); mavenCentral() }
+}
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "dev.chuk.betterbahn.tripwidget"
+    // Same as live_update: no SDK platform the reproducible build does not pin.
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+        test.java.srcDirs += "src/test/kotlin"
+    }
+    defaultConfig { minSdk = 24 }
+}
+
+dependencies {
+    // Pure-JVM tests of the countdown logic (TripWidgetModel has no Android
+    // types in it). Never reaches the APK.
+    testImplementation "junit:junit:4.13.2"
+}

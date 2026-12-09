@@ -17,6 +17,7 @@ import 'providers/library_provider.dart';
 import 'providers/live_trip_provider.dart';
 import 'providers/reminder_provider.dart';
 import 'providers/travel_stats_provider.dart';
+import 'providers/trip_widget_provider.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
 import 'services/share_import_service.dart';
@@ -193,6 +194,8 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     // old strings otherwise.
     ref.watch(languageProvider);
     final lang = L10n.code;
+    // Keep the home-screen widget's snapshot current (#65).
+    ref.watch(tripWidgetSyncProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
