@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_log.dart';
 import '../../../core/extensions.dart';
+import '../../../l10n/l10n.dart';
 import '../../../models/journey.dart';
 import '../../../models/station.dart';
 import '../../../models/transfer_profile.dart';
@@ -184,32 +185,43 @@ class TightChainHint extends ConsumerWidget {
     final route = trains
         .map((l) {
           final d = l.departure ?? l.plannedDeparture;
-          final name = l.line?.name ?? 'Zug';
+          final name = l.line?.name ?? tr('Zug');
           return '$name ${d?.hhmm ?? ''}';
         })
         .join(' → ');
     final change = tightestChange(chain);
     final changeText = change == null
         ? null
-        : 'Knappster Umstieg: ${change.minutes} min in ${change.station}.';
+        : tr('Knappster Umstieg: {min} min in {station}.', {
+            'min': change.minutes,
+            'station': change.station,
+          });
     final waitHere = firstDep.difference(arr).inMinutes;
 
     return MessageCard(
       tone: MessageTone.recommendation,
       icon: Icons.bolt_rounded,
-      title:
-          'Schneller nach ${destination.name}: an ${chainArr.hhmm} '
-          'statt ${booked.hhmm} ($gain min früher)',
+      title: tr(
+        'Schneller nach {station}: an {time} statt {booked} ({min} min früher)',
+        {
+          'station': destination.name,
+          'time': chainArr.hhmm,
+          'booked': booked.hhmm,
+          'min': gain,
+        },
+      ),
       body: [
         '$route.',
-        'Mit knappen Umstiegen ($tight min) statt DB-Mindestzeit. '
-            'Hier nur $waitHere min Umstieg.',
+        tr(
+          'Mit knappen Umstiegen ({tight} min) statt DB-Mindestzeit. Hier nur {wait} min Umstieg.',
+          {'tight': tight, 'wait': waitHere},
+        ),
         ?changeText,
-        if (!regionalOnly) 'Fernverkehr: nur ohne Zugbindung (Flexpreis).',
+        if (!regionalOnly) tr('Fernverkehr: nur ohne Zugbindung (Flexpreis).'),
       ].join('\n'),
       trailing: TextButton(
         onPressed: () => onApply(chain),
-        child: const Text('Nehmen'),
+        child: Text(tr('Nehmen')),
       ),
     );
   }

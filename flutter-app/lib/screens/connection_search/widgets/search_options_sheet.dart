@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../models/search_options.dart';
 import '../../../models/station.dart';
 import '../../../models/transfer_profile.dart';
@@ -72,10 +73,10 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
   });
 
   String _capLabel(int? cap) => switch (cap) {
-    null => 'Beliebig',
-    0 => 'Direkt',
-    1 => 'Max. 1',
-    _ => 'Max. $cap',
+    null => tr('Beliebig'),
+    0 => tr('Direkt'),
+    1 => tr('Max. 1'),
+    _ => tr('Max. {n}', {'n': cap}),
   };
 
   /// What the search will actually ask for when "Automatisch" is selected —
@@ -84,11 +85,15 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
     final p = widget.profile;
     final min = p.minTransferMinutes;
     if (min == null) {
-      return 'Profil „${p.label}" — ohne eigenen Mindestwert, '
-          'die Bahn plant den Umstieg.';
+      return tr(
+        'Profil „{profile}" — ohne eigenen Mindestwert, die Bahn plant den Umstieg.',
+        {'profile': p.label},
+      );
     }
-    return 'Profil „${p.label}" — sucht Umstiege ab $min min. '
-        'Gibt es keine, zeigen wir knappere mit Hinweis.';
+    return tr(
+      'Profil „{profile}" — sucht Umstiege ab {min} min. Gibt es keine, zeigen wir knappere mit Hinweis.',
+      {'profile': p.label, 'min': min},
+    );
   }
 
   @override
@@ -114,10 +119,10 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
               child: Row(
                 children: [
-                  Text('Suchoptionen', style: theme.textTheme.titleLarge),
+                  Text(tr('Suchoptionen'), style: theme.textTheme.titleLarge),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Schließen',
+                    tooltip: tr('Schließen'),
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -129,7 +134,7 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 shrinkWrap: true,
                 children: [
-                  _label(theme, Icons.alt_route, 'Umstiege'),
+                  _label(theme, Icons.alt_route, tr('Umstiege')),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -143,13 +148,19 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _label(theme, Icons.timer_outlined, 'Mindest-Umstiegszeit'),
+                  _label(
+                    theme,
+                    Icons.timer_outlined,
+                    tr('Mindest-Umstiegszeit'),
+                  ),
                   Wrap(
                     spacing: 8,
                     children: [
                       for (final min in _transferMinutes)
                         ChoiceChip(
-                          label: Text(min == null ? 'Automatisch' : '$min min'),
+                          label: Text(
+                            min == null ? tr('Automatisch') : '$min min',
+                          ),
                           selected: _minTransfer == min,
                           onSelected: (_) => setState(() => _minTransfer = min),
                         ),
@@ -160,17 +171,19 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                     child: Text(
                       _minTransfer == null
                           ? _autoHint
-                          : 'Die Bahn sucht nur Verbindungen mit mindestens '
-                                '$_minTransfer min pro Umstieg.',
+                          : tr(
+                              'Die Bahn sucht nur Verbindungen mit mindestens {min} min pro Umstieg.',
+                              {'min': _minTransfer},
+                            ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _label(theme, Icons.place_outlined, 'Über Station'),
+                  _label(theme, Icons.place_outlined, tr('Über Station')),
                   StationSearchField(
-                    hint: 'z. B. Frankfurt(Main)Hbf',
+                    hint: tr('z. B. Frankfurt(Main)Hbf'),
                     initialStation: _via,
                     prefixIcon: Icons.place_outlined,
                     // The field is a fresh widget once the via is cleared, so
@@ -187,8 +200,10 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Die Verbindung führt über ${_via!.name} — '
-                            'umsteigen musst du dort nicht.',
+                            tr(
+                              'Die Verbindung führt über {station} — umsteigen musst du dort nicht.',
+                              {'station': _via!.name},
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.outline,
                             ),
@@ -196,7 +211,7 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                         ),
                         TextButton.icon(
                           icon: const Icon(Icons.clear, size: 16),
-                          label: const Text('Entfernen'),
+                          label: Text(tr('Entfernen')),
                           onPressed: () => setState(() {
                             _via = null;
                             _viaStay = null;
@@ -208,7 +223,7 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                     _label(
                       theme,
                       Icons.local_cafe_outlined,
-                      'Mindestaufenthalt dort',
+                      tr('Mindestaufenthalt dort'),
                     ),
                     Wrap(
                       spacing: 8,
@@ -217,7 +232,7 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                           ChoiceChip(
                             label: Text(
                               stay == null
-                                  ? 'Egal'
+                                  ? tr('Egal')
                                   : stay >= 60
                                   ? '${stay ~/ 60} h'
                                   : '$stay min',
@@ -243,12 +258,12 @@ class _SearchOptionsSheetState extends State<_SearchOptionsSheet> {
                             _via == null
                         ? null
                         : _reset,
-                    child: const Text('Zurücksetzen'),
+                    child: Text(tr('Zurücksetzen')),
                   ),
                   const Spacer(),
                   FilledButton(
                     onPressed: _apply,
-                    child: Text(dirty ? 'Suchen' : 'Fertig'),
+                    child: Text(dirty ? tr('Suchen') : tr('Fertig')),
                   ),
                 ],
               ),

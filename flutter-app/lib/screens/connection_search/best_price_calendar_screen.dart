@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/station.dart';
 import '../../providers/best_price_calendar.dart';
 import '../../providers/best_price_provider.dart';
@@ -14,21 +15,31 @@ import 'best_price_screen.dart' show BestPriceArgs;
 
 /// All texts of the calendar in one place (an English pass comes later).
 abstract final class _T {
-  static const title = 'Bestpreis-Kalender';
-  static const weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-  static const cheap = 'günstig';
-  static const dear = 'teuer';
-  static const more = 'Weitere 4 Wochen';
-  static const retry = 'Nochmal';
-  static const rateLimited =
-      'Die Bahn bremst gerade (zu viele Anfragen). Gezeigt ist, was schon '
-      'geladen ist. In ein paar Minuten nochmal versuchen.';
-  static const noPrice = 'Tage ohne Preis zeigen „–“.';
-  static String loading(int done, int total) => 'Lade Preise … $done/$total';
-  static String failed(int n) =>
-      n == 1 ? '1 Tag ohne Antwort.' : '$n Tage ohne Antwort.';
+  static String get title => tr('Bestpreis-Kalender');
+  static List<String> get weekdays => [
+    tr('Mo'),
+    tr('Di'),
+    tr('Mi'),
+    tr('Do'),
+    tr('Fr'),
+    tr('Sa'),
+    tr('So'),
+  ];
+  static String get cheap => tr('günstig');
+  static String get dear => tr('teuer');
+  static String get more => tr('Weitere 4 Wochen');
+  static String get retry => tr('Nochmal');
+  static String get rateLimited => tr(
+    'Die Bahn bremst gerade (zu viele Anfragen). Gezeigt ist, was schon geladen ist. In ein paar Minuten nochmal versuchen.',
+  );
+  static String get noPrice => tr('Tage ohne Preis zeigen „–“.');
+  static String loading(int done, int total) =>
+      tr('Lade Preise … {done}/{total}', {'done': done, 'total': total});
+  static String failed(int n) => n == 1
+      ? tr('1 Tag ohne Antwort.')
+      : tr('{n} Tage ohne Antwort.', {'n': n});
   static String cheapestDay(String day, String price) =>
-      'Günstigster Tag: $day · $price';
+      tr('Günstigster Tag: {day} · {price}', {'day': day, 'price': price});
 }
 
 /// "Bestpreis-Kalender" (#122): the cheapest full-trip price per day over
@@ -157,7 +168,7 @@ class _BestPriceCalendarScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(_T.title),
+        title: Text(_T.title),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(40),
           child: Padding(
@@ -216,7 +227,10 @@ class _BestPriceCalendarScreenState
                 onTap: () => _openDay(cheapestDay),
                 child: Text(
                   _T.cheapestDay(
-                    DateFormat('E d.M.', 'de').format(cheapestDay),
+                    DateFormat(
+                      L10n.isEnglish ? 'E d MMM' : 'E d.M.',
+                      L10n.intlLocale,
+                    ).format(cheapestDay),
                     formatEuro(lo!),
                   ),
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -261,7 +275,7 @@ class _BestPriceCalendarScreenState
               child: OutlinedButton.icon(
                 onPressed: _loader.rateLimited ? null : _extend,
                 icon: const Icon(Icons.add),
-                label: const Text(_T.more),
+                label: Text(_T.more),
               ),
             ),
           ],
@@ -292,10 +306,17 @@ class _BestPriceCalendarScreenState
 }
 
 /// "39,99 €", or "40 €" for whole euros — the cells are narrow.
+/// English: "€39.99" / "€40" (#125).
 String formatEuro(double p) {
   final whole = p == p.roundToDouble();
-  return '${NumberFormat(whole ? '0' : '0.00', 'de').format(p)} €';
+  return _euro(NumberFormat(whole ? '0' : '0.00', L10n.intlLocale).format(p));
 }
+
+/// "12,00 €" / "€12.00" — always with cents.
+String formatEuroCents(double p) =>
+    _euro(NumberFormat('0.00', L10n.intlLocale).format(p));
+
+String _euro(String n) => L10n.isEnglish ? '€$n' : '$n €';
 
 /// Cell colour: green (cheap) → amber → red (dear). Tinted, so the text on
 /// it keeps its contrast in light and dark mode.
@@ -330,7 +351,7 @@ class _Notice extends StatelessWidget {
                 style: TextStyle(color: scheme.onErrorContainer),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text(_T.retry)),
+            TextButton(onPressed: onRetry, child: Text(_T.retry)),
           ],
         ),
       ),
@@ -383,7 +404,7 @@ class _WeekRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
             child: Text(
-              DateFormat('MMMM yyyy', 'de').format(label),
+              DateFormat('MMMM yyyy', L10n.intlLocale).format(label),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
@@ -461,8 +482,8 @@ class _DayCell extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${DateFormat('EEEE d. MMMM', 'de').format(date)}, '
-          '${price != null ? formatEuro(price!) : 'kein Preis'}',
+          '${DateFormat(L10n.isEnglish ? 'EEEE d MMMM' : 'EEEE d. MMMM', L10n.intlLocale).format(date)}, '
+          '${price != null ? formatEuro(price!) : tr('kein Preis')}',
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
