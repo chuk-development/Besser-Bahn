@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/station.dart';
 import '../models/transfer_profile.dart';
@@ -71,18 +72,22 @@ bool changesAt(Journey j, Station station) {
 /// German strings of this feature, in one place for the i18n pass.
 abstract final class LiftOutageText {
   static String risky(int minutes) =>
-      'mit Aufzugsausfall unter $minutes min knapp';
+      tr('mit Aufzugsausfall unter {n} min knapp', {'n': minutes});
 
-  static const moreTime = 'Verbindung mit mehr Umstiegszeit suchen';
-  static const otherStation = 'Anderen Umsteigebahnhof suchen';
+  static String get moreTime => tr('Verbindung mit mehr Umstiegszeit suchen');
+  static String get otherStation => tr('Anderen Umsteigebahnhof suchen');
 
   static String avoidNotice(String station, int hidden) => hidden == 0
-      ? 'Ohne Umstieg in $station'
-      : 'Ohne Umstieg in $station · $hidden ausgeblendet';
+      ? tr('Ohne Umstieg in {station}', {'station': station})
+      : tr('Ohne Umstieg in {station} · {n} ausgeblendet', {
+          'station': station,
+          'n': hidden,
+        });
 
-  static const avoidClear = 'Aufheben';
+  static String get avoidClear => tr('Aufheben');
 
-  static String allAvoided(String station) =>
-      'Alle Verbindungen hier steigen in $station um. '
-      'Später suchen oder den Filter aufheben.';
+  static String allAvoided(String station) => tr(
+    'Alle Verbindungen hier steigen in {station} um. Später suchen oder den Filter aufheben.',
+    {'station': station},
+  );
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
+import '../../l10n/l10n.dart';
 
 /// Minimal on-device PDF text extraction, pure Dart (#61).
 ///
@@ -18,8 +19,13 @@ import 'dart:typed_data';
 String extractPdfText(Uint8List bytes) => _PdfDoc(bytes).text();
 
 class PdfTextException implements Exception {
-  const PdfTextException(this.message);
-  final String message;
+  /// [_de] is the German text. It is translated when read, not when thrown:
+  /// the PDF is parsed on a background isolate, which has no language set.
+  const PdfTextException(this._de);
+  final String _de;
+
+  /// The message in the app's language. The keys are in `l10n/en/core.dart`.
+  String get message => tr(_de);
   @override
   String toString() => message;
 }

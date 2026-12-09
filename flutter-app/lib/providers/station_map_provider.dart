@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../core/indoor_nav/indoor_route.dart';
 import '../core/osm_rail.dart';
@@ -766,7 +767,7 @@ class StationMapNotifier extends Notifier<StationMapState> {
       AppLog.log('$st', tag: 'map');
       state = state.copyWith(
         isLoading: false,
-        error: 'Karte konnte nicht geladen werden ($e).',
+        error: tr('Karte konnte nicht geladen werden ({error}).', {'error': e}),
       );
     }
   }
@@ -827,11 +828,11 @@ class StationMapNotifier extends Notifier<StationMapState> {
             detail: [
               if (identical(pole, mine) && picked!.how != PoleMatch.bay)
                 picked.how == PoleMatch.route
-                    ? 'dein Halt (laut Fahrplan)'
-                    : 'vermutlich dein Halt (Fahrtrichtung)',
+                    ? tr('dein Halt (laut Fahrplan)')
+                    : tr('vermutlich dein Halt (Fahrtrichtung)'),
               if (pole.bay != null && pole.name.isNotEmpty) pole.name,
               ?pole.directionLabel,
-              if (pole.shelter) 'mit Wartehäuschen',
+              if (pole.shelter) tr('mit Wartehäuschen'),
             ].join(' · '),
             level: 'GROUND_FLOOR',
             latitude: pole.latLng.latitude,
@@ -1030,8 +1031,8 @@ final transferWayProvider = FutureProvider.autoDispose
           start: from,
           target: to,
           stepFree: q.stepFree,
-          startLabel: 'Gleis ${q.fromGleis}',
-          targetLabel: 'Gleis ${q.toGleis}',
+          startLabel: tr('Gleis {platform}', {'platform': q.fromGleis}),
+          targetLabel: tr('Gleis {platform}', {'platform': q.toGleis}),
         );
         if (route == null) return null;
         if (route.floorChanges == 0 && route.walkMetres < 120) return null;

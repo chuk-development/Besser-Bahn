@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'departure.dart';
 import 'station.dart';
 
@@ -575,15 +576,15 @@ enum OccupancyLevel {
   String get label {
     switch (this) {
       case OccupancyLevel.unknown:
-        return 'Keine Daten';
+        return tr('Keine Daten');
       case OccupancyLevel.low:
-        return 'Gering';
+        return tr('Gering');
       case OccupancyLevel.medium:
-        return 'Mittel';
+        return tr('Mittel');
       case OccupancyLevel.high:
-        return 'Hoch';
+        return tr('Hoch');
       case OccupancyLevel.veryHigh:
-        return 'Sehr hoch';
+        return tr('Sehr hoch');
     }
   }
 
@@ -593,13 +594,13 @@ enum OccupancyLevel {
       case OccupancyLevel.unknown:
         return '';
       case OccupancyLevel.low:
-        return 'Geringe Auslastung erwartet';
+        return tr('Geringe Auslastung erwartet');
       case OccupancyLevel.medium:
-        return 'Mittlere Auslastung erwartet';
+        return tr('Mittlere Auslastung erwartet');
       case OccupancyLevel.high:
-        return 'Hohe Auslastung erwartet';
+        return tr('Hohe Auslastung erwartet');
       case OccupancyLevel.veryHigh:
-        return 'Sehr hohe Auslastung erwartet';
+        return tr('Sehr hohe Auslastung erwartet');
     }
   }
 
@@ -611,7 +612,7 @@ enum OccupancyLevel {
 
   /// Short chip text for [recommendsReservation]. Empty when not recommended.
   String get reservationHint =>
-      recommendsReservation ? 'Sitzplatzreservierung empfohlen' : '';
+      recommendsReservation ? tr('Sitzplatzreservierung empfohlen') : '';
 }
 
 /// Round-trips [OccupancyLevel] through its enum name.
@@ -678,22 +679,24 @@ class BikeCarriage {
   /// The short line shown next to a leg, or null when DB said nothing.
   /// Reservation first: it is the one that can end the trip at the door.
   String? get label {
-    if (noSpaces) return 'Rad: keine Stellplätze';
-    if (reservationRequired) return 'Rad: Reservierung nötig';
-    if (limited) return 'Rad: begrenzt möglich';
-    if (restrictedHours) return 'Rad: Sperrzeiten';
+    if (noSpaces) return tr('Rad: keine Stellplätze');
+    if (reservationRequired) return tr('Rad: Reservierung nötig');
+    if (limited) return tr('Rad: begrenzt möglich');
+    if (restrictedHours) return tr('Rad: Sperrzeiten');
     return null;
   }
 
   /// Everything DB said, for the detail line.
   String? get detail {
     final parts = [
-      if (noSpaces) 'keine Stellplätze frei',
-      if (reservationRequired) 'reservierungspflichtig',
-      if (limited) 'begrenzt möglich',
-      if (restrictedHours) 'Sperrzeiten beachten',
+      if (noSpaces) tr('keine Stellplätze frei'),
+      if (reservationRequired) tr('reservierungspflichtig'),
+      if (limited) tr('begrenzt möglich'),
+      if (restrictedHours) tr('Sperrzeiten beachten'),
     ];
-    return parts.isEmpty ? null : 'Fahrradmitnahme: ${parts.join(' · ')}';
+    return parts.isEmpty
+        ? null
+        : tr('Fahrradmitnahme: {details}', {'details': parts.join(' · ')});
   }
 
   /// Build from a leg's `attributNotizen` keys.

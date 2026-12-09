@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../models/station.dart';
 import '../core/app_log.dart';
 import '../core/lift_outage_transfer.dart';
@@ -38,11 +39,14 @@ enum ProductCategory {
   tram('Tram', ['STRASSENBAHN']),
   bus('Bus & Fähre', ['BUSSE', 'SCHIFFE']);
 
-  final String label;
+  final String labelDe;
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 
   /// Vendo `verkehrsmittel` codes this category selects.
   final List<String> vendoCodes;
-  const ProductCategory(this.label, this.vendoCodes);
+  const ProductCategory(this.labelDe, this.vendoCodes);
 
   /// The `verkehrsmittel` array for a set of categories. All categories
   /// selected → `['ALL']`, matching the Navigator's own default request.
@@ -487,10 +491,10 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
         state = state.copyWith(
           isLoading: false,
           error: from == null && to == null
-              ? 'Start und Ziel eingeben.'
+              ? tr('Start und Ziel eingeben.')
               : from == null
-              ? 'Startstation nicht gefunden.'
-              : 'Zielstation nicht gefunden.',
+              ? tr('Startstation nicht gefunden.')
+              : tr('Zielstation nicht gefunden.'),
         );
         return;
       }
@@ -568,7 +572,10 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
       );
     } catch (e) {
       AppLog.log('search FAILED: $e', tag: 'journey');
-      state = state.copyWith(error: 'Fehler: $e', isLoading: false);
+      state = state.copyWith(
+        error: tr('Fehler: {error}', {'error': e}),
+        isLoading: false,
+      );
     }
   }
 

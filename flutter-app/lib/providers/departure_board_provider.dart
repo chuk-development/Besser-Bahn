@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../models/station.dart';
 import '../models/departure.dart';
 import 'service_providers.dart';
@@ -89,7 +90,10 @@ class DepartureBoardNotifier extends Notifier<DepartureBoardState> {
         lastUpdated: DateTime.now(),
       );
     } catch (e) {
-      state = state.copyWith(error: 'Fehler: $e', isLoading: false);
+      state = state.copyWith(
+        error: tr('Fehler: {error}', {'error': e}),
+        isLoading: false,
+      );
     }
   }
 

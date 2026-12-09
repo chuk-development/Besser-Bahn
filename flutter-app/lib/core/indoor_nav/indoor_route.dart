@@ -19,6 +19,7 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/station_map.dart';
 
 const _distance = Distance();
@@ -118,15 +119,17 @@ class IndoorRoute {
         final dir = arrivalBearing == null
             ? null
             : _alongTrain(arrivalBearing, bearing);
-        where = 'Auf dem Bahnsteig${dir != null ? ' $dir' : ''}';
+        where = tr('Auf dem Bahnsteig') + (dir != null ? ' $dir' : '');
       } else {
         final straight =
             lastBearing != null && _angle(lastBearing, bearing).abs() < 45;
-        final m = s.metres < 15 ? null : 'ca. ${_round10(s.metres)} m';
+        final m = s.metres < 15
+            ? null
+            : tr('ca. {n} m', {'n': _round10(s.metres)});
         where = [
           '${levelLabel(s.from.level)}:',
           ?m,
-          if (straight) 'geradeaus',
+          if (straight) tr('geradeaus'),
         ].join(' ');
       }
       final String what;
@@ -134,11 +137,16 @@ class IndoorRoute {
         final name = _connectorName(next.from.connectorType);
         final label = next.from.label;
         final named = label != null && label != name ? ' „$label“' : '';
-        what =
-            'zur $name$named, ${_down(next) ? 'runter' : 'hoch'} auf '
-            '${levelLabel(next.to.level)}';
+        final args = {
+          'name': name,
+          'label': named,
+          'level': levelLabel(next.to.level),
+        };
+        what = _down(next)
+            ? tr('zur {name}{label}, runter auf {level}', args)
+            : tr('zur {name}{label}, hoch auf {level}', args);
       } else {
-        what = 'zu ${s.to.label ?? 'deinem Gleis'}';
+        what = tr('zu {target}', {'target': s.to.label ?? tr('deinem Gleis')});
       }
       out.add('$where $what');
       lastBearing = bearing;
@@ -151,8 +159,8 @@ class IndoorRoute {
 /// goes across.
 String? _alongTrain(double trainBearing, double walkBearing) {
   final d = _angle(trainBearing, walkBearing).abs();
-  if (d <= 60) return 'nach vorne (Zugspitze)';
-  if (d >= 120) return 'nach hinten (Zugende)';
+  if (d <= 60) return tr('nach vorne (Zugspitze)');
+  if (d >= 120) return tr('nach hinten (Zugende)');
   return null;
 }
 
@@ -167,18 +175,18 @@ double _angle(double a, double b) {
 int _round10(double m) => math.max(10, (m / 10).round() * 10);
 
 String _connectorName(String? type) => switch (type) {
-  'ELEVATOR' => 'Aufzug',
-  'ESCALATOR' => 'Rolltreppe',
-  _ => 'Treppe',
+  'ELEVATOR' => tr('Aufzug'),
+  'ESCALATOR' => tr('Rolltreppe'),
+  _ => tr('Treppe'),
 };
 
 /// "EG", "Ebene −2", "OG 1" — the floor as a rider reads it.
 String levelLabel(String level) {
-  if (level == 'GROUND_FLOOR') return 'EG';
+  if (level == 'GROUND_FLOOR') return tr('EG');
   final b = RegExp(r'^BASEMENT_FLOOR_(\d+)$').firstMatch(level);
-  if (b != null) return 'Ebene −${b.group(1)}';
+  if (b != null) return tr('Ebene −{n}', {'n': b.group(1)});
   final u = RegExp(r'^UPPER_FLOOR_(\d+)$').firstMatch(level);
-  if (u != null) return 'OG ${u.group(1)}';
+  if (u != null) return tr('OG {n}', {'n': u.group(1)});
   return level;
 }
 
@@ -209,7 +217,7 @@ IndoorRoute? planIndoorRoute({
       latLng: start.latLng,
       level: a,
       kind: IndoorNodeKind.start,
-      label: startLabel ?? 'Gleis ${start.name}',
+      label: startLabel ?? tr('Gleis {platform}', {'platform': start.name}),
     ),
   ];
   if (ia < 0 || ib < 0) return null;
@@ -266,7 +274,7 @@ IndoorRoute? planIndoorRoute({
       latLng: target.latLng,
       level: b,
       kind: IndoorNodeKind.target,
-      label: targetLabel ?? 'Gleis ${target.name}',
+      label: targetLabel ?? tr('Gleis {platform}', {'platform': target.name}),
     ),
   );
   return IndoorRoute(levels: levels, nodes: nodes);

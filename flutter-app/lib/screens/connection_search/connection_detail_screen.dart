@@ -2265,13 +2265,13 @@ class _ConnectionDetailScreenState
         TextButton.icon(
           onPressed: () => go(minTransfer: lift.needMinutes),
           icon: const Icon(Icons.more_time, size: 16),
-          label: const Text(LiftOutageText.moreTime),
+          label: Text(LiftOutageText.moreTime),
         ),
       if (station.name.isNotEmpty)
         TextButton.icon(
           onPressed: () => go(avoid: station),
           icon: const Icon(Icons.alt_route, size: 16),
-          label: const Text(LiftOutageText.otherStation),
+          label: Text(LiftOutageText.otherStation),
         ),
     ];
   }

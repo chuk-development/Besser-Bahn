@@ -2,6 +2,7 @@ import '../models/departure.dart';
 import '../models/journey.dart';
 import '../models/journey_prediction.dart';
 import '../models/trip.dart';
+import '../l10n/l10n.dart';
 import 'extensions.dart';
 import 'trip_progress.dart';
 
@@ -22,9 +23,9 @@ import 'trip_progress.dart';
 String spokenDuration(int minutes) {
   final m = minutes.abs();
   final h = m ~/ 60, rest = m % 60;
-  String mins(int n) => n == 1 ? '1 Minute' : '$n Minuten';
+  String mins(int n) => n == 1 ? tr('1 Minute') : tr('{n} Minuten', {'n': n});
   if (h == 0) return mins(rest);
-  final hours = h == 1 ? '1 Stunde' : '$h Stunden';
+  final hours = h == 1 ? tr('1 Stunde') : tr('{n} Stunden', {'n': h});
   return rest == 0 ? hours : '$hours ${mins(rest)}';
 }
 
@@ -34,20 +35,27 @@ String? spokenDelay(int? delaySeconds) {
   if (delaySeconds == null) return null;
   final m = delaySeconds ~/ 60;
   if (m <= 0) return null;
-  return '${spokenDuration(m)} Verspätung';
+  return tr('{duration} Verspätung', {'duration': spokenDuration(m)});
 }
 
 /// "Gleis 5" or "Gleis 5, geändert von Gleis 7" — the change is shown by colour
 /// and strike-through on screen, so it has to be said in words here.
 String spokenPlatform(String display, String? changedFrom) =>
     changedFrom == null || changedFrom.isEmpty || changedFrom == display
-    ? 'Gleis $display'
-    : 'Gleis $display, geändert von Gleis $changedFrom';
+    ? tr('Gleis {platform}', {'platform': display})
+    : tr('Gleis {platform}, geändert von Gleis {old}', {
+        'platform': display,
+        'old': changedFrom,
+      });
 
 /// "39,99 Euro" — "39.99 €" is read as "39 Punkt 99 Euro-Zeichen" by some
 /// engines.
-String spokenEuro(double amount) =>
-    '${amount.toStringAsFixed(2).replaceAll('.', ',')} Euro';
+String spokenEuro(double amount) {
+  final s = amount.toStringAsFixed(2);
+  return tr('{amount} Euro', {
+    'amount': L10n.isEnglish ? s : s.replaceAll('.', ','),
+  });
+}
 
 String _platformOf(String? actual, String? planned) {
   final display = actual ?? planned;
@@ -65,7 +73,7 @@ String _endpoint(
   if (planned == null) return '';
   final delay = spokenDelay(delaySeconds);
   return [
-    '$word ${planned.hhmm}',
+    tr('{word} {time}', {'word': word, 'time': planned.hhmm}),
     if (platform.isNotEmpty) platform,
     ?delay,
   ].join(', ');
@@ -110,15 +118,18 @@ String journeyCardLabel(
 
   return [
     if (journey.hasCancelledLeg)
-      'Fällt aus'
+      tr('Fällt aus')
     else if (journey.hasPartialCancellation)
-      'Teilausfall, ein Halt entfällt',
+      tr('Teilausfall, ein Halt entfällt'),
     ...highlights,
     if (origin.isNotEmpty && destination.isNotEmpty)
-      'von $origin nach $destination',
-    if (trains.isNotEmpty) trains.join(', dann '),
+      tr('von {origin} nach {destination}', {
+        'origin': origin,
+        'destination': destination,
+      }),
+    if (trains.isNotEmpty) trains.join(tr(', dann ')),
     _endpoint(
-      'ab',
+      tr('ab'),
       journey.plannedDeparture,
       first?.departureDelay,
       first == null
@@ -129,28 +140,31 @@ String journeyCardLabel(
             ),
     ),
     _endpoint(
-      'an',
+      tr('an'),
       journey.plannedArrival,
       last?.arrivalDelay,
       last == null
           ? ''
           : _platformOf(last.arrivalPlatform, last.plannedArrivalPlatform),
     ),
-    if (duration != null) 'Dauer ${spokenDuration(duration.inMinutes)}',
+    if (duration != null)
+      tr('Dauer {duration}', {'duration': spokenDuration(duration.inMinutes)}),
     if (transit.isNotEmpty)
       transfers <= 0
-          ? 'ohne Umstieg'
+          ? tr('ohne Umstieg')
           : transfers == 1
-          ? '1 Umstieg'
-          : '$transfers Umstiege',
-    if (occupancy != null) 'Auslastung ${occupancy.label.toLowerCase()}',
+          ? tr('1 Umstieg')
+          : tr('{n} Umstiege', {'n': transfers}),
+    if (occupancy != null)
+      tr('Auslastung {level}', {'level': occupancy.label.toLowerCase()}),
     ?bufferText,
     if (prediction?.verbindungsscore case final s?)
-      'Anschluss klappt zu ${s.round()} Prozent',
+      tr('Anschluss klappt zu {n} Prozent', {'n': s.round()}),
     if (prediction?.puenktlichkeit case final s?)
-      'pünktlich zu ${s.round()} Prozent',
-    if (bikeLabel != null) 'Fahrrad: $bikeLabel',
-    if (groupSaving != null) 'einzeln buchen spart ${spokenEuro(groupSaving)}',
+      tr('pünktlich zu {n} Prozent', {'n': s.round()}),
+    if (bikeLabel != null) tr('Fahrrad: {label}', {'label': bikeLabel}),
+    if (groupSaving != null)
+      tr('einzeln buchen spart {amount}', {'amount': spokenEuro(groupSaving)}),
     if (journey.price case final p?) spokenEuro(p.amount),
   ].where((s) => s.isNotEmpty).join(', ');
 }
@@ -169,13 +183,16 @@ String departureTileLabel(Departure d, {bool arrival = false}) {
   return [
     ?time,
     if (d.direction.isNotEmpty)
-      '$line ${arrival ? 'aus' : 'nach'} ${d.direction}'
+      (arrival
+          ? tr('{line} aus {station}', {'line': line, 'station': d.direction})
+          : tr('{line} nach {station}', {'line': line, 'station': d.direction}))
     else
       line,
-    if (d.cancelled) 'fällt aus' else ?spokenDelay(d.delay),
+    if (d.cancelled) tr('fällt aus') else ?spokenDelay(d.delay),
     _platformOf(d.platform, d.plannedPlatform),
     ?note,
-    if (note == null && d.via.isNotEmpty) 'über ${d.via.join(', ')}',
+    if (note == null && d.via.isNotEmpty)
+      tr('über {stations}', {'stations': d.via.join(', ')}),
   ].where((s) => s.isNotEmpty).join(', ');
 }
 
@@ -184,20 +201,30 @@ String tripProgressLabel(TripProgress p) {
   if (p.phase == TripPhase.upcoming) {
     final m = p.minutesToDeparture;
     return [
-      m <= 0 ? 'Fährt jetzt ab' : 'Abfahrt in ${spokenDuration(m)}',
-      'von ${p.originName} nach ${p.destinationName}',
+      m <= 0
+          ? tr('Fährt jetzt ab')
+          : tr('Abfahrt in {duration}', {'duration': spokenDuration(m)}),
+      tr('von {origin} nach {destination}', {
+        'origin': p.originName,
+        'destination': p.destinationName,
+      }),
     ].join(', ');
   }
   return [
     p.minutesToArrival <= 0
-        ? 'Ankunft jetzt'
-        : 'Noch ${spokenDuration(p.minutesToArrival)} bis ${p.destinationName}',
-    '${(p.fraction * 100).round()} Prozent der Fahrt geschafft',
+        ? tr('Ankunft jetzt')
+        : tr('Noch {duration} bis {destination}', {
+            'duration': spokenDuration(p.minutesToArrival),
+            'destination': p.destinationName,
+          }),
+    tr('{n} Prozent der Fahrt geschafft', {'n': (p.fraction * 100).round()}),
     if (p.nextTransferStation != null)
       p.minutesToTransfer != null
-          ? 'Umstieg in ${p.nextTransferStation} in '
-                '${spokenDuration(p.minutesToTransfer!)}'
-          : 'Umstieg in ${p.nextTransferStation}',
+          ? tr('Umstieg in {station} in {duration}', {
+              'station': p.nextTransferStation,
+              'duration': spokenDuration(p.minutesToTransfer!),
+            })
+          : tr('Umstieg in {station}', {'station': p.nextTransferStation}),
   ].join(', ');
 }
 
@@ -216,37 +243,40 @@ String stopRowLabel(
 }) {
   String time(String word, DateTime? planned, int? delay) {
     if (planned == null) return '';
-    return ['$word ${planned.hhmm}', ?spokenDelay(delay)].join(', ');
+    return [
+      tr('{word} {time}', {'word': word, 'time': planned.hhmm}),
+      ?spokenDelay(delay),
+    ].join(', ');
   }
 
   final display = s.platform ?? s.plannedPlatform;
   return [
     s.stop.name,
-    if (s.cancelled) 'Halt fällt aus',
+    if (s.cancelled) tr('Halt fällt aus'),
     if (showAnAb) ...[
-      time('an', s.plannedArrival, s.arrivalDelay),
-      time('ab', s.plannedDeparture, s.departureDelay),
+      time(tr('an'), s.plannedArrival, s.arrivalDelay),
+      time(tr('ab'), s.plannedDeparture, s.departureDelay),
     ] else if (arrivalPrimary)
       time(
-        'an',
+        tr('an'),
         s.plannedArrival ?? s.plannedDeparture,
         s.arrivalDelay ?? s.departureDelay,
       )
     else
       time(
-        'ab',
+        tr('ab'),
         s.plannedDeparture ?? s.plannedArrival,
         s.departureDelay ?? s.arrivalDelay,
       ),
     if (display != null && display.isNotEmpty)
       spokenPlatform(display, s.platform != null ? s.plannedPlatform : null),
-    if (s.additional) 'Zusatzhalt',
+    if (s.additional) tr('Zusatzhalt'),
     if (!s.cancelled && (s.noBoarding || s.noAlighting))
       s.serviceNote ??
           (s.noBoarding
-              ? 'Hält nur zum Aussteigen'
-              : 'Hält nur zum Einsteigen'),
+              ? tr('Hält nur zum Aussteigen')
+              : tr('Hält nur zum Einsteigen')),
     if (!hideOccupancy && s.occupancy != OccupancyLevel.unknown)
-      'Auslastung ${s.occupancy.label.toLowerCase()}',
+      tr('Auslastung {level}', {'level': s.occupancy.label.toLowerCase()}),
   ].where((p) => p.isNotEmpty).join(', ');
 }
