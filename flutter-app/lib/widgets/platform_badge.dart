@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/a11y_labels.dart';
 import '../theme/app_colors.dart';
 
 /// Small painted rail-track glyph (two rails + sleepers) used as the Gleis
@@ -73,7 +74,7 @@ class PlatformChip extends StatelessWidget {
     final color = changed ? Colors.red : Colors.blue;
     final theme = Theme.of(context);
     return Semantics(
-      label: _platformLabel(display, changed ? plannedPlatform : null),
+      label: spokenPlatform(display, changed ? plannedPlatform : null),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -133,7 +134,7 @@ class PlatformBadge extends StatelessWidget {
         platform != plannedPlatform;
 
     return Semantics(
-      label: _platformLabel(display, changed ? plannedPlatform : null),
+      label: spokenPlatform(display, changed ? plannedPlatform : null),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -169,13 +170,3 @@ class PlatformBadge extends StatelessWidget {
     );
   }
 }
-
-/// What a platform chip should *say* out loud (#74).
-///
-/// On screen a struck-through old number next to a red new one reads as "moved"
-/// at a glance; a screenreader gets "7 5" and no hint which is which. Spell the
-/// change out, and keep it short enough to sit in a busy departure row.
-String _platformLabel(String display, String? changedFrom) =>
-    changedFrom == null || changedFrom.isEmpty
-    ? 'Gleis $display'
-    : 'Gleis $display, geändert von Gleis $changedFrom';

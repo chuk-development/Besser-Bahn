@@ -513,7 +513,11 @@ class JourneysScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _dateLabel(context, saved),
-            JourneyCard(journey: withLiveTimes(saved.journey, liveTrips)),
+            JourneyCard(
+              journey: withLiveTimes(saved.journey, liveTrips),
+              // Swipe-to-delete is out of reach for TalkBack (#74).
+              onRemove: () => _dismissJourney(context, ref, saved),
+            ),
             // Only for trips still ahead: packing a trip you've already taken
             // is pure noise (and would auto-refresh nothing).
             if (!past)
@@ -528,10 +532,20 @@ class JourneysScreen extends ConsumerWidget {
       _TripDateLabel(saved.journey.plannedDeparture ?? saved.journey.departure);
 
   Widget _sectionHeader(BuildContext context, String title, int count) {
+    return Semantics(
+      header: true,
+      child: _sectionHeaderText(context, title, count),
+    );
+  }
+
+  Widget _sectionHeaderText(BuildContext context, String title, int count) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      // A header node, so TalkBack's "Überschriften" navigation jumps between
+      // Tickets / Anstehend / Vergangen instead of walking every card (#74).
       child: Text(
         '$title ($count)',
+        semanticsLabel: '$title, $count',
         style: Theme.of(
           context,
         ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -686,6 +700,8 @@ class _TripDateLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
       child: Text(
         _relativeDate(dep),
+        // "·" is read out as a symbol name; a comma is just a pause.
+        semanticsLabel: _relativeDate(dep).replaceAll(' · ', ', '),
         style: theme.textTheme.labelMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w600,
@@ -747,6 +763,14 @@ class _SavedReiseTile extends ConsumerWidget {
             JourneyCard(
               journey: j,
               onTap: () => context.push('/connection', extra: j),
+              onRemove: () => _dismissJourney(
+                context,
+                ref,
+                SavedJourney(
+                  journey: j,
+                  savedAtMs: DateTime.now().millisecondsSinceEpoch,
+                ),
+              ),
             ),
             // Same journey key derivation the delete path above uses, so a
             // package always belongs to exactly one trip however it was saved.

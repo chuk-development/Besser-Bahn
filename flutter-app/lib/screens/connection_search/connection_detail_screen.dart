@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_log.dart';
+import '../../core/a11y_labels.dart';
 import '../../core/extensions.dart';
 import '../../core/lift_outage_transfer.dart';
 import '../../core/missed_connection.dart';
@@ -1483,79 +1484,92 @@ class _ConnectionDetailScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Full route here (moved out of the AppBar, where it was clipped on
-            // a phone) — free to wrap onto a second line.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    '${journey.origin?.name ?? ''} → '
-                    '${journey.destination?.name ?? ''}',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+            // Read as one sentence (#74): the rows below came out as "Kiel Hbf
+            // Pfeil Hamburg Hbf, ab, 10:04, plus 5, an, …" piece by piece.
+            Semantics(
+              container: true,
+              label: journeyCardLabel(journey),
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Full route here (moved out of the AppBar, where it was clipped on
+                  // a phone) — free to wrap onto a second line.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${journey.origin?.name ?? ''} → '
+                          '${journey.destination?.name ?? ''}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Big "ab 20:00 → an 23:45" headline, top-left, with the price right.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (dep != null) ...[
-                  _summaryTime(context, 'ab', dep, depDelay),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(
-                      Icons.arrow_forward,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  const SizedBox(height: 8),
+                  // Big "ab 20:00 → an 23:45" headline, top-left, with the price right.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (dep != null) ...[
+                        _summaryTime(context, 'ab', dep, depDelay),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(
+                            Icons.arrow_forward,
+                            size: 18,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (arr != null)
+                        _summaryTime(context, 'an', arr, arrDelay),
+                      const Spacer(),
+                      if (journey.price != null)
+                        Text(
+                          journey.price!.formatted,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.schedule,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        journey.durationString,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.swap_calls,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        t == 0 ? 'Direkt' : '$t Umstieg${t > 1 ? 'e' : ''}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-                if (arr != null) _summaryTime(context, 'an', arr, arrDelay),
-                const Spacer(),
-                if (journey.price != null)
-                  Text(
-                    journey.price!.formatted,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(
-                  Icons.schedule,
-                  size: 15,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  journey.durationString,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.swap_calls,
-                  size: 15,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  t == 0 ? 'Direkt' : '$t Umstieg${t > 1 ? 'e' : ''}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
             const SizedBox(height: 10),
             const Divider(height: 1),
@@ -2425,7 +2439,8 @@ class _ConnectionDetailScreenState
     return IconButton(
       icon: const Icon(Icons.free_breakfast_outlined, size: 18),
       tooltip: 'Hier Aufenthalt einplanen — früher fahren, Zeit dazwischen',
-      visualDensity: VisualDensity.compact,
+      // No compact density: the glyph stays small, the touch target is the
+      // full 48 dp (#74).
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       onPressed: station.name.isEmpty
@@ -2788,7 +2803,6 @@ class _LegSectionState extends ConsumerState<_LegSection>
     return IconButton(
       icon: const TraewellingLogo(size: 22),
       tooltip: 'In Träwelling einchecken',
-      visualDensity: VisualDensity.compact,
       onPressed: () => startTrwlCheckin(
         context,
         ref,
@@ -2916,6 +2930,10 @@ class _LegSectionState extends ConsumerState<_LegSection>
         subtitle: Text(
           '${leg.origin.name} → ${leg.destination.name}'
           '${leg.direction != null ? '  ·  Richtung ${leg.direction}' : ''}',
+          // "→" and "·" are read as symbol names (#74).
+          semanticsLabel:
+              'von ${leg.origin.name} nach ${leg.destination.name}'
+              '${leg.direction != null ? ', Richtung ${leg.direction}' : ''}',
         ),
         trailing: (!_loading && _tripError != null)
             ? IconButton(
@@ -2962,7 +2980,9 @@ class _TripDetailsUnavailable extends StatelessWidget {
               child: Text(
                 'Live-Zugdetails nicht geladen — Halte aus der Verbindung, '
                 'ohne Gleise und Auslastung.',
-                style: TextStyle(fontSize: 12, color: scheme.outline),
+                // onSurfaceVariant, not outline: outline on this fill is
+                // 3.5:1, under the 4.5:1 small text needs (#74).
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ),
             TextButton(onPressed: onRetry, child: const Text('Erneut')),

@@ -127,25 +127,33 @@ class _ExitSideArrowState extends ConsumerState<ExitSideArrow> {
     final arrow = right
         ? Icons.arrow_forward_rounded
         : Icons.arrow_back_rounded;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withAlpha(28),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(arrow, size: 18, color: color),
-          const SizedBox(width: 2),
-          Text(
-            right ? 'rechts' : 'links',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: color,
+    // Said in words (#74): on screen only the colour tells Einstieg (green)
+    // from Ausstieg (red).
+    return Semantics(
+      label:
+          '${widget.boarding ? 'Einstieg' : 'Ausstieg'} '
+          '${right ? 'rechts' : 'links'}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withAlpha(28),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(arrow, size: 18, color: color),
+            const SizedBox(width: 2),
+            Text(
+              right ? 'rechts' : 'links',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

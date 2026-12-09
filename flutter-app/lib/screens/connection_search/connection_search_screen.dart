@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -426,46 +427,69 @@ class _ConnectionSearchScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: InkWell(
-                    onTap: () => _pickDateTime(context, ref),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        prefixIcon: Icon(Icons.access_time, size: 18),
-                        prefixIconConstraints: BoxConstraints(
-                          minWidth: 34,
-                          minHeight: 34,
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              state.dateTime != null
-                                  ? DateFormat(
-                                      'dd.MM. HH:mm',
-                                    ).format(state.dateTime!)
-                                  : 'Jetzt',
-                              style: theme.textTheme.bodyMedium,
-                            ),
+                  child: Semantics(
+                    button: true,
+                    label: state.dateTime != null
+                        ? (state.isArrival ? 'Ankunft ' : 'Abfahrt ') +
+                              DateFormat(
+                                "d.M., HH:mm 'Uhr'",
+                              ).format(state.dateTime!)
+                        : 'Abfahrt jetzt',
+                    hint: 'Zeit wählen',
+                    customSemanticsActions: {
+                      if (state.dateTime != null)
+                        const CustomSemanticsAction(
+                          label: 'Auf Jetzt zurücksetzen',
+                        ): notifier.resetToNow,
+                    },
+                    excludeSemantics: true,
+                    child: InkWell(
+                      onTap: () => _pickDateTime(context, ref),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          prefixIcon: Icon(Icons.access_time, size: 18),
+                          prefixIconConstraints: BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
                           ),
-                          // Once a time is picked, offer a quick way
-                          // back to "Jetzt" (which also drops An→Ab).
-                          if (state.dateTime != null)
-                            InkWell(
-                              onTap: notifier.resetToNow,
-                              borderRadius: BorderRadius.circular(12),
-                              child: const Padding(
-                                padding: EdgeInsets.all(2),
-                                child: Icon(Icons.close, size: 18),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                state.dateTime != null
+                                    ? DateFormat(
+                                        'dd.MM. HH:mm',
+                                      ).format(state.dateTime!)
+                                    : 'Jetzt',
+                                style: theme.textTheme.bodyMedium,
                               ),
                             ),
-                        ],
+                            // Once a time is picked, offer a quick way
+                            // back to "Jetzt" (which also drops An→Ab).
+                            // The 22 dp "x" is too small to be its own
+                            // screen-reader target in this tight row; for
+                            // TalkBack it is an action of the time field
+                            // instead ("Auf Jetzt zurücksetzen", #74).
+                            if (state.dateTime != null)
+                              ExcludeSemantics(
+                                child: InkWell(
+                                  onTap: notifier.resetToNow,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: Icon(Icons.close, size: 18),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -488,7 +512,10 @@ class _ConnectionSearchScreenState
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     // Give it real width so it reads as a proper button,
                     // not a squeezed icon chip.
-                    minimumSize: const Size(64, 0),
+                    // 48 high: the row stretches every control to the
+                    // tallest one, so this sets the whole row's touch
+                    // height (#74).
+                    minimumSize: const Size(64, kMinInteractiveDimension),
                     // Match the time field's rounding instead of the
                     // default stadium pill, which looked oddly clipped
                     // squeezed into this stretched row.
@@ -507,7 +534,11 @@ class _ConnectionSearchScreenState
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.search, size: 24),
+                      : const Icon(
+                          Icons.search,
+                          size: 24,
+                          semanticLabel: 'Verbindungen suchen',
+                        ),
                 ),
               ],
             ),
@@ -530,11 +561,12 @@ class _ConnectionSearchScreenState
     final routes = ref.watch(libraryProvider).routes;
     if (routes.isEmpty) return const SizedBox.shrink();
     final scheme = theme.colorScheme;
+    // 48 high, the touch-target minimum (#74); the buttons stay visually
+    // compact inside it.
     return SizedBox(
-      height: 38,
+      height: kMinInteractiveDimension,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(top: 6),
         itemCount: routes.length,
         separatorBuilder: (_, _) => const SizedBox(width: 2),
         itemBuilder: (context, i) {
@@ -542,13 +574,16 @@ class _ConnectionSearchScreenState
           return TextButton.icon(
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(kMinInteractiveDimension, 40),
+              tapTargetSize: MaterialTapTargetSize.padded,
               foregroundColor: scheme.onSurfaceVariant,
             ),
             icon: Icon(Icons.bookmark, size: 16, color: scheme.primary),
             label: Text(
               '${route.from.name} → ${route.to.name}',
+              // "→" is read as a symbol name.
+              semanticsLabel:
+                  'Gespeicherte Strecke ${route.from.name} nach ${route.to.name}',
               style: theme.textTheme.labelLarge,
             ),
             onPressed: () => _applyRoute(route),
@@ -674,10 +709,16 @@ class _ConnectionSearchScreenState
         backgroundColor: count > 0 ? scheme.primaryContainer : null,
       ),
       onPressed: _editOptions,
-      child: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: const Icon(Icons.tune, size: 20),
+      // The tune glyph and a tinted fill said nothing to TalkBack; the count
+      // of active options is spoken, not only coloured (#74).
+      child: Semantics(
+        label: count > 0 ? 'Suchoptionen, $count aktiv' : 'Suchoptionen',
+        excludeSemantics: true,
+        child: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: const Icon(Icons.tune, size: 20),
+        ),
       ),
     );
   }
@@ -1053,8 +1094,6 @@ class _ConnectionSearchScreenState
               child: ChoiceChip(
                 label: const Text('Puffer egal'),
                 selected: state.minBufferMinutes == null,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onSelected: (_) => notifier.setMinBufferMinutes(null),
               ),
             ),
@@ -1064,8 +1103,6 @@ class _ConnectionSearchScreenState
                 child: ChoiceChip(
                   label: Text(m >= 60 ? '≥ ${m ~/ 60} h' : '≥ $m min'),
                   selected: state.minBufferMinutes == m,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   // Tapping the active one again means "egal" — otherwise the
                   // only way back is hunting for the first chip.
                   onSelected: (sel) =>
@@ -1126,8 +1163,6 @@ class _ConnectionSearchScreenState
           child: FilterChip(
             label: const Text('Nur D-Ticket'),
             selected: state.onlyDeutschlandTicket,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             onSelected: (_) => notifier.toggleOnlyDeutschlandTicket(),
           ),
         ),
@@ -1144,8 +1179,6 @@ class _ConnectionSearchScreenState
           child: ActionChip(
             avatar: const Icon(Icons.clear, size: 15),
             label: const Text('Alle'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             onPressed: notifier.setAllProducts,
           ),
         ),
@@ -1156,8 +1189,6 @@ class _ConnectionSearchScreenState
             child: FilterChip(
               label: Text(cat.label),
               selected: state.products.contains(cat),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               onSelected: (_) => notifier.toggleProduct(cat),
             ),
           ),
@@ -1177,10 +1208,10 @@ class _ConnectionSearchScreenState
         icon: Icon(icon, size: 18),
         label: Text(label),
         style: OutlinedButton.styleFrom(
-          visualDensity: VisualDensity.compact,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           minimumSize: const Size(0, 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          // The look stays slim; the touch target does not (48 dp, #74).
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
     );
@@ -1285,20 +1316,33 @@ class _AbAnToggle extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        border: Border.all(color: cs.outline),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          segment('Ab', false, true),
-          const SizedBox(width: 2),
-          segment('An', true, arrivalEnabled),
-        ],
+    // For a screen reader the pill is ONE switch that says which way the
+    // time counts (#74). The two segments alone were "Ab" and "An" with the
+    // choice shown only by fill colour, each a 42 dp sliver of a target.
+    final canSwitch = useArrival || arrivalEnabled;
+    return Semantics(
+      button: true,
+      label: useArrival ? 'Zeit gilt für Ankunft' : 'Zeit gilt für Abfahrt',
+      hint: canSwitch
+          ? (useArrival ? 'Auf Abfahrt umstellen' : 'Auf Ankunft umstellen')
+          : 'Für Ankunft erst eine Zeit wählen',
+      onTap: canSwitch ? () => onChanged(!useArrival) : null,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          border: Border.all(color: cs.outline),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            segment('Ab', false, true),
+            const SizedBox(width: 2),
+            segment('An', true, arrivalEnabled),
+          ],
+        ),
       ),
     );
   }

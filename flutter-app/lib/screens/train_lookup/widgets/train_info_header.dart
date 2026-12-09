@@ -76,15 +76,27 @@ class TrainInfoHeader extends StatelessWidget {
         // Train name and direction
         Row(
           children: [
-            ProductBadge(label: trip.line.productBadge),
+            // The badge and the number read as one header, "RE 70 (11281)"
+            // — not "RE" and "70 (11281)" as two stops — and TalkBack's
+            // heading navigation jumps from train to train (#74).
+            ExcludeSemantics(
+              child: ProductBadge(label: trip.line.productBadge),
+            ),
             const SizedBox(width: 8),
             Expanded(
               // Product lives in the badge; show the line number plus the
               // train number in parentheses after it (no repeated "RE").
-              child: Text(
-                trip.line.lineNumberWithFahrt,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              child: Semantics(
+                container: true,
+                header: true,
+                label:
+                    '${trip.line.titleWithNumber}, Richtung ${trip.direction}',
+                excludeSemantics: true,
+                child: Text(
+                  trip.line.lineNumberWithFahrt,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -93,7 +105,6 @@ class TrainInfoHeader extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.map_outlined),
                 tooltip: 'Streckenverlauf',
-                visualDensity: VisualDensity.compact,
                 onPressed: () => openTrainMap(
                   context,
                   trip,
@@ -106,10 +117,13 @@ class TrainInfoHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          '→ ${trip.direction}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        // Spoken with the train name in the header node above.
+        ExcludeSemantics(
+          child: Text(
+            '→ ${trip.direction}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
 

@@ -468,6 +468,11 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
         decoration: InputDecoration(
           hintText: widget.hint,
           isDense: widget.dense,
+          // Dense or not, a field is a touch target: Android wants 48 dp, the
+          // dense one was 36–40 (#74).
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
           // On glass: no fill, no border — the panel is the surface, so the
           // field shouldn't paint its own boxed frame on top.
           filled: widget.bare ? false : null,
@@ -487,7 +492,6 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
               ? IconButton(
                   tooltip: 'Eingabe löschen',
                   icon: Icon(Icons.clear, size: widget.dense ? 18 : 20),
-                  visualDensity: widget.dense ? VisualDensity.compact : null,
                   onPressed: () {
                     _controller.clear();
                     ref.read(stationSearchProvider.notifier).clear();
@@ -497,8 +501,13 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
                   },
                 )
               : null,
+          // Full 48 dp for the clear button: next to the text a compact 40 dp
+          // target is easy to miss and fails Android's touch-target check.
           suffixIconConstraints: widget.dense
-              ? const BoxConstraints(minWidth: 36, minHeight: 36)
+              ? const BoxConstraints(
+                  minWidth: kMinInteractiveDimension,
+                  minHeight: kMinInteractiveDimension,
+                )
               : null,
         ),
         onChanged: (value) {

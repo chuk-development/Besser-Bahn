@@ -263,6 +263,8 @@ class TicketViewScreen extends ConsumerWidget {
                             const SizedBox(height: 4),
                             Text(
                               '${r.vonName ?? ''} → ${r.nachName ?? ''}',
+                              semanticsLabel:
+                                  'von ${r.vonName ?? ''} nach ${r.nachName ?? ''}',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.outline,
                               ),
@@ -363,80 +365,105 @@ class _TicketStatusBlock extends StatelessWidget {
         : '${formatStop(from, ticket.vonName)} → '
               '${formatStop(to, ticket.nachName)}';
 
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Date · Auftrags-Nr (small, two-up).
-          Row(
-            children: [
-              Text(
-                date,
-                style: const TextStyle(
-                  color: Colors.black87,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+    // One sentence for TalkBack, status first — that is what a conductor
+    // check is about. On screen the status is also a colour and a pulsing dot;
+    // "2.Kl" and "→" would be read as abbreviations and symbol names (#74).
+    final spokenRoute =
+        (from == null &&
+            to == null &&
+            ticket.vonName == null &&
+            ticket.nachName == null)
+        ? null
+        : 'von ${from?.name ?? ticket.vonName ?? 'unbekannt'} '
+              'nach ${to?.name ?? ticket.nachName ?? 'unbekannt'}';
+    final spoken = [
+      statusText,
+      name,
+      if (ticket.hasClass) ticket.firstClass ? '1. Klasse' : '2. Klasse',
+      if (date.isNotEmpty) 'gültig ab $date',
+      ?spokenRoute,
+      'Auftrag ${ticket.auftragsnummer}',
+    ].join(', ');
+
+    return Semantics(
+      container: true,
+      label: spoken,
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Date · Auftrags-Nr (small, two-up).
+            Row(
+              children: [
+                Text(
+                  date,
+                  style: const TextStyle(
+                    color: Colors.black87,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                const Spacer(),
+                Text(
+                  ticket.auftragsnummer,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 13,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            // Tariff (the headline).
+            Text(
+              tariff,
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
               ),
-              const Spacer(),
+            ),
+            if (route.isNotEmpty) ...[
+              const SizedBox(height: 2),
               Text(
-                ticket.auftragsnummer,
-                style: const TextStyle(
-                  color: Colors.black54,
-                  fontSize: 13,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
+                route,
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          // Tariff (the headline).
-          Text(
-            tariff,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          if (route.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              route,
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            const SizedBox(height: 8),
+            // Status text — red when expired/storniert, green when valid; a
+            // small pulsing dot rides next to the valid state as a cheap "live"
+            // proof a screenshot can't fake.
+            Row(
+              children: [
+                if (valid) ...[
+                  const _LiveDot(),
+                  const SizedBox(width: 6),
+                ] else ...[
+                  Icon(
+                    stornoed ? Icons.info : Icons.cancel,
+                    color: statusColor,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  statusText,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 8),
-          // Status text — red when expired/storniert, green when valid; a
-          // small pulsing dot rides next to the valid state as a cheap "live"
-          // proof a screenshot can't fake.
-          Row(
-            children: [
-              if (valid) ...[
-                const _LiveDot(),
-                const SizedBox(width: 6),
-              ] else ...[
-                Icon(
-                  stornoed ? Icons.info : Icons.cancel,
-                  color: statusColor,
-                  size: 16,
-                ),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                statusText,
-                style: TextStyle(
-                  color: statusColor,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -564,6 +591,7 @@ class _FallbackTicket extends StatelessWidget {
                 if (t.barcode != null)
                   Image.memory(
                     t.barcode!,
+                    semanticLabel: 'Ticket-Barcode zum Vorzeigen',
                     width: 220,
                     height: 220,
                     fit: BoxFit.contain,

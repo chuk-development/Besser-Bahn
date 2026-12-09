@@ -212,6 +212,12 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Regex `\d+\s+\d+\s+obj` braucht auf Binär-PDFs Sekunden; InDesign schreibt
   für einfache Fonts eine 2-Byte-Codespace-CMap (gilt trotzdem 1 Byte). Aztec
   fehlt: der einzige fertige Scanner (`mobile_scanner`) braucht ML Kit (GMS).
+- **Screenreader (#74):** Karten und Zeilen der Hauptabläufe sind je EIN
+  Semantics-Knoten mit einem Satz aus `core/a11y_labels.dart` (Wortlaut an
+  einem Ort, auch für die Übersetzung). `test/a11y_flows_test.dart` prüft
+  Sätze und die Guidelines (48 dp, Labels, Kontrast). Falle: die
+  Tap-Target-Guideline überspringt Knoten, die über den Bildschirmrand ragen
+  (Chips in horizontal scrollenden Leisten) — dafür breites Test-Fenster.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/a11y_labels.dart';
 import '../core/trip_progress.dart';
 import '../models/journey.dart';
 
@@ -61,14 +62,21 @@ class _TripProgressCardState extends State<TripProgressCard> {
     }
     if (widget.activeOnly && !p.isActive()) return const SizedBox.shrink();
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      color: theme.colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: p.phase == TripPhase.upcoming
-            ? _beforeDeparture(theme, p)
-            : _onBoard(theme, p),
+    // One node, one sentence (#74): "→", "%" and a bare progress bar read as
+    // symbol names and "75 percent" of nothing in particular.
+    return Semantics(
+      container: true,
+      label: tripProgressLabel(p),
+      excludeSemantics: true,
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        color: theme.colorScheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: p.phase == TripPhase.upcoming
+              ? _beforeDeparture(theme, p)
+              : _onBoard(theme, p),
+        ),
       ),
     );
   }
