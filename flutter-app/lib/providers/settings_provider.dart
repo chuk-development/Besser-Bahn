@@ -230,7 +230,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   Future<void> _save() {
-    _saveQueue = _saveQueue.then((_) async {
+    _saveQueue = _saveQueue
+        .catchError((Object error, StackTrace stack) {})
+        .then((_) async {
       await _loading;
       if (!ref.mounted) return;
       final snapshot = state;

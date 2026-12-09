@@ -64,7 +64,7 @@ void main() {
   group('AppThemeMode persistence and defaults', () {
     setUp(() {
       SharedPreferences.resetStatic();
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'appLanguage': 'de'});
     });
 
     test('fromName round-trips valid values and falls back to system', () {
@@ -337,7 +337,7 @@ void main() {
       tester,
     ) async {
       SharedPreferences.resetStatic();
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'appLanguage': 'de'});
       final router = GoRouter(
         routes: [
           GoRoute(
@@ -398,7 +398,7 @@ void main() {
       tester,
     ) async {
       SharedPreferences.resetStatic();
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'appLanguage': 'de'});
 
       final container = ProviderContainer(
         overrides: [
