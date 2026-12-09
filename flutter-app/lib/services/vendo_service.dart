@@ -375,6 +375,7 @@ class VendoService {
         _dbAnzeigeText(res.bodyBytes) ??
             'Vendo tagesbestpreis HTTP ${res.statusCode}: '
                 '${_snippet(res.bodyBytes)}',
+        statusCode: res.statusCode,
       );
     }
     final data =
@@ -1644,8 +1645,7 @@ class VendoService {
     return actual.difference(planned).inSeconds;
   }
 
-  DateTime? _parse(dynamic v) =>
-      v is String ? parseDbTimestamp(v) : null;
+  DateTime? _parse(dynamic v) => v is String ? parseDbTimestamp(v) : null;
 
   /// Vendo durations (`verfuegbareZeit`, `abschnittsDauer`) are seconds.
   Duration? _seconds(dynamic v) =>
@@ -1677,7 +1677,13 @@ class VendoService {
 
 class VendoException implements Exception {
   final String message;
-  const VendoException(this.message);
+
+  /// HTTP status when the backend answered with an error, so callers can tell
+  /// a 429 (stop asking, #122) from a real failure. Null when not known.
+  final int? statusCode;
+  const VendoException(this.message, {this.statusCode});
+
+  bool get isRateLimited => statusCode == 429;
   @override
   String toString() => message;
 }

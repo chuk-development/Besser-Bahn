@@ -168,6 +168,13 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Anfragen in wenigen Minuten. Die alte Notiz „429 nach ~10 in 6 s" gilt für
   diesen Endpunkt nicht mehr. Ein 429 ist trotzdem möglich, also den
   Retry-Pfad behalten.
+- **Bestpreis-Kalender (#122, gemessen 2026-12-09):** ein
+  `angebote/tagesbestpreis` pro Tag. 35 Tage am Stück (300 ms Pause) gingen
+  ohne 429, jeder Aufruf 2–10 s. Darum Standard 4 Wochen, streng
+  nacheinander, Stopp beim ersten 429 (`BestPriceCalendarLoader`). Probe:
+  `api-tests/healthcheck/tool/bestpreis_ratelimit_probe.dart [tage] [pauseMs]`.
+  Tagesminimum selbst aus den Preisen rechnen: DB setzt `istBestpreis` auch
+  auf Teilpreise.
 - **Knappe Umstiege:** `minUmstiegsdauer` kann die Bahnhofs-Mindestzeit nur
   erhöhen, nie senken. „Schneller ankommen“ (`utils/tight_chain.dart`) baut
   die Kette darum selbst, Hop für Hop mit 3 min.

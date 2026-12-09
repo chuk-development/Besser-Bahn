@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/best_price.dart';
@@ -15,10 +16,15 @@ class BestPriceArgs {
   final Station from;
   final Station to;
   final DateTime date;
+
+  /// Opened from the calendar (#122): its "Kalender" button goes back
+  /// instead of stacking a second calendar.
+  final bool fromCalendar;
   const BestPriceArgs({
     required this.from,
     required this.to,
     required this.date,
+    this.fromCalendar = false,
   });
 }
 
@@ -33,12 +39,14 @@ class BestPriceScreen extends ConsumerStatefulWidget {
   final Station from;
   final Station to;
   final DateTime date;
+  final bool fromCalendar;
 
   const BestPriceScreen({
     super.key,
     required this.from,
     required this.to,
     required this.date,
+    this.fromCalendar = false,
   });
 
   @override
@@ -84,6 +92,23 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Bestpreis'),
+        actions: [
+          // Cheapest price per day over weeks (#122).
+          IconButton(
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: 'Kalender: Bestpreis pro Tag',
+            onPressed: () => widget.fromCalendar
+                ? context.pop()
+                : context.push(
+                    '/best-price-calendar',
+                    extra: BestPriceArgs(
+                      from: widget.from,
+                      to: widget.to,
+                      date: _day,
+                    ),
+                  ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Padding(
