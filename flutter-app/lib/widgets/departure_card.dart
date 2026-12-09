@@ -137,6 +137,9 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                       Text(
                         'ab $origin · ${dep.hhmm}'
                         '${plat != null ? ' · Gleis $plat' : ''}',
+                        semanticsLabel:
+                            'ab $origin um ${dep.hhmm}'
+                            '${plat != null ? ', Gleis $plat' : ''}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSecondaryContainer
                               .withValues(alpha: 0.8),
@@ -191,7 +194,6 @@ class _DepartureCardState extends ConsumerState<DepartureCard> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : IconButton(
-                        visualDensity: VisualDensity.compact,
                         color: theme.colorScheme.onSecondaryContainer,
                         icon: Icon(
                           walk == null ? Icons.my_location : Icons.refresh,

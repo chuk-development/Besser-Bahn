@@ -178,6 +178,12 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Seiten, gleiche Slugs; `www.bahnhof.de/<slug>/karte` liefert noch
   byte-gleich. Fällt bahnhof.de irgendwann weg: Host in der App auf `db.info`
   umstellen.
+- **Screenreader (#74):** Karten und Zeilen der Hauptabläufe sind je EIN
+  Semantics-Knoten mit einem Satz aus `core/a11y_labels.dart` (Wortlaut an
+  einem Ort, auch für die Übersetzung). `test/a11y_flows_test.dart` prüft
+  Sätze und die Guidelines (48 dp, Labels, Kontrast). Falle: die
+  Tap-Target-Guideline überspringt Knoten, die über den Bildschirmrand ragen
+  (Chips in horizontal scrollenden Leisten) — dafür breites Test-Fenster.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 

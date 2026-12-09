@@ -4,6 +4,8 @@ import 'package:besser_bahn/models/journey_prediction.dart';
 import 'package:besser_bahn/models/station.dart';
 import 'package:besser_bahn/providers/journey_search_provider.dart';
 import 'package:besser_bahn/providers/service_providers.dart';
+import 'package:besser_bahn/models/trip.dart';
+import 'package:besser_bahn/screens/connection_search/connection_detail_screen.dart';
 import 'package:besser_bahn/screens/connection_search/connection_search_screen.dart';
 import 'package:besser_bahn/screens/connection_search/widgets/journey_card.dart';
 import 'package:besser_bahn/screens/departure_board/departure_board_screen.dart';
@@ -43,8 +45,16 @@ Journey _journey({bool cancelled = false, DateTime? start}) {
     price: const JourneyPrice(amount: 39.99, currency: 'EUR'),
     legs: [
       JourneyLeg(
+        tripId: 't1',
         origin: _kiel,
         destination: _hamburg,
+        stopovers: [
+          LegStopover(stop: _kiel, departure: dep),
+          LegStopover(
+            stop: _hamburg,
+            arrival: dep.add(const Duration(hours: 1, minutes: 16)),
+          ),
+        ],
         plannedDeparture: dep,
         departure: dep.add(const Duration(minutes: 5)),
         departureDelay: 300,
@@ -56,8 +66,19 @@ Journey _journey({bool cancelled = false, DateTime? start}) {
         cancelled: cancelled,
       ),
       JourneyLeg(
+        tripId: 't2',
         origin: _hamburg,
         destination: _berlin,
+        stopovers: [
+          LegStopover(
+            stop: _hamburg,
+            departure: dep.add(const Duration(hours: 1, minutes: 30)),
+          ),
+          LegStopover(
+            stop: _berlin,
+            arrival: dep.add(const Duration(hours: 3, minutes: 26)),
+          ),
+        ],
         plannedDeparture: dep.add(const Duration(hours: 1, minutes: 30)),
         departure: dep.add(const Duration(hours: 1, minutes: 30)),
         plannedArrival: dep.add(const Duration(hours: 3, minutes: 26)),
@@ -79,6 +100,16 @@ class _NoStations extends HafasService {
     String query, {
     bool stopsOnly = false,
   }) async => [];
+}
+
+/// The leg's live run is "offline": the detail screen falls back to the leg
+/// card, with no network in the test.
+class _NoTrips extends HafasService {
+  @override
+  Future<Trip> getTrip(String tripId) async => throw Exception('offline');
+
+  @override
+  Future<Map<String, Trip>> liveTripsFor(Journey journey) async => {};
 }
 
 class _Seeded extends JourneySearchNotifier {
@@ -218,6 +249,70 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
+  });
+
+  group('Verbindungsdetails', () {
+    Future<void> pumpDetail(WidgetTester tester) async {
+      // Wider than a phone: the test font is much wider than Roboto and
+      // overflows the time row at 412 dp, which a real phone does not.
+      await _phone(tester, width: 600);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            predictionServiceProvider.overrideWithValue(_NoPredictions()),
+            hafasServiceProvider.overrideWithValue(_NoTrips()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: ConnectionDetailScreen(journey: _journey()),
+          ),
+        ),
+      );
+      // The leg's trip fetch fails, the coach-sequence fetch gets the test
+      // binding's HTTP 400: give both a few frames to land.
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    testWidgets('the summary reads as one sentence', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpDetail(tester);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'^von Kiel Hbf nach Berlin Hbf, RE 70, dann ICE 123, ab '),
+        ),
+        findsOneWidget,
+      );
+      // Each train is a heading with its full name, not "RE" + "70 (1)", and
+      // it comes before the ride time printed to its left.
+      final header = tester.getSemantics(
+        find.bySemanticsLabel('RE 70 (1), Richtung Hamburg Hbf'),
+      );
+      expect(header.getSemanticsData().flagsCollection.isHeader, isTrue);
+      final rideTime = tester.getSemantics(
+        find.bySemanticsLabel(RegExp(r'^Fahrzeit 1h 16')),
+      );
+      expect(
+        rideTime.sortKey!.compareTo(header.parent!.sortKey!),
+        greaterThan(0),
+      );
+      // "Reise merken" is a named button, not a bare bookmark glyph.
+      expect(find.byTooltip('Reise speichern'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('detail screen meets the a11y guidelines', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpDetail(tester);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
   });
 
   group('Reisen', () {

@@ -214,7 +214,10 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
                                         ? theme.colorScheme.primary
                                         : null,
                                   ),
-                                  tooltip: 'Filter',
+                                  // The tint alone said "filtered" (#74).
+                                  tooltip: state.filterProduct != null
+                                      ? 'Filter, aktiv'
+                                      : 'Filter',
                                   initialValue:
                                       state.filterProduct ?? _allProducts,
                                   onSelected: (v) => notifier.setFilter(

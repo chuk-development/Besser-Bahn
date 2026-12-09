@@ -1,6 +1,7 @@
 import '../models/departure.dart';
 import '../models/journey.dart';
 import '../models/journey_prediction.dart';
+import '../models/trip.dart';
 import 'extensions.dart';
 import 'trip_progress.dart';
 
@@ -198,4 +199,54 @@ String tripProgressLabel(TripProgress p) {
                 '${spokenDuration(p.minutesToTransfer!)}'
           : 'Umstieg in ${p.nextTransferStation}',
   ].join(', ');
+}
+
+/// One stop on a train's timeline: "Hamburg Hbf, an 11:20, 3 Minuten
+/// Verspätung, Gleis 5". On screen the time sits in a gutter left of the
+/// timeline dot and a delay is a struck-through time next to a red one; read
+/// in tree order that was "11:20, 11:23, Hamburg Hbf, 5".
+///
+/// [arrivalPrimary] is the rider's alighting stop (its one time is the
+/// arrival); [showAnAb] an intermediate stop that dwells (both times).
+String stopRowLabel(
+  Stopover s, {
+  bool arrivalPrimary = false,
+  bool showAnAb = false,
+  bool hideOccupancy = false,
+}) {
+  String time(String word, DateTime? planned, int? delay) {
+    if (planned == null) return '';
+    return ['$word ${planned.hhmm}', ?spokenDelay(delay)].join(', ');
+  }
+
+  final display = s.platform ?? s.plannedPlatform;
+  return [
+    s.stop.name,
+    if (s.cancelled) 'Halt fällt aus',
+    if (showAnAb) ...[
+      time('an', s.plannedArrival, s.arrivalDelay),
+      time('ab', s.plannedDeparture, s.departureDelay),
+    ] else if (arrivalPrimary)
+      time(
+        'an',
+        s.plannedArrival ?? s.plannedDeparture,
+        s.arrivalDelay ?? s.departureDelay,
+      )
+    else
+      time(
+        'ab',
+        s.plannedDeparture ?? s.plannedArrival,
+        s.departureDelay ?? s.arrivalDelay,
+      ),
+    if (display != null && display.isNotEmpty)
+      spokenPlatform(display, s.platform != null ? s.plannedPlatform : null),
+    if (s.additional) 'Zusatzhalt',
+    if (!s.cancelled && (s.noBoarding || s.noAlighting))
+      s.serviceNote ??
+          (s.noBoarding
+              ? 'Hält nur zum Aussteigen'
+              : 'Hält nur zum Einsteigen'),
+    if (!hideOccupancy && s.occupancy != OccupancyLevel.unknown)
+      'Auslastung ${s.occupancy.label.toLowerCase()}',
+  ].where((p) => p.isNotEmpty).join(', ');
 }
