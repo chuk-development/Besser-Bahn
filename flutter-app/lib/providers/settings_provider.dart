@@ -176,64 +176,71 @@ class SettingsNotifier extends Notifier<AppSettings> {
   AppSettings build() {
     _loaded = false;
     _pendingEdits.clear();
-    _loading = _load();
+    _loading = _load()..catchError((Object error, StackTrace stack) {});
     return const AppSettings();
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) return;
-    final bahnCardIdx = prefs.getInt('bahnCard') ?? 0;
-    final bahnCard =
-        (bahnCardIdx >= 0 && bahnCardIdx < BahnCardType.values.length)
-        ? BahnCardType.values[bahnCardIdx]
-        : BahnCardType.none;
-    final dTicket = prefs.getBool('deutschlandTicket') ?? false;
-    final rawThemeMode = prefs.get('themeMode');
-    var loaded = AppSettings(
-      bahnCard: bahnCard,
-      hasDeutschlandTicket: dTicket,
-      age: prefs.getInt('age') ?? 30,
-      apiDelayMs: prefs.getInt('apiDelayMs') ?? 400,
-      trwlAutoCheckin: prefs.getBool('trwlAutoCheckin') ?? false,
-      trwlVisibility: prefs.getInt('trwlVisibility') ?? 3,
-      remindersEnabled: prefs.getBool('remindersEnabled') ?? true,
-      reminderLeadMinutes: prefs.getInt('reminderLeadMinutes') ?? 30,
-      transferAlerts: prefs.getBool('transferAlerts') ?? true,
-      arrivalAlertEnabled: prefs.getBool('arrivalAlertEnabled') ?? true,
-      arrivalAlarmSound: prefs.getBool('arrivalAlarmSound') ?? false,
-      exitAlarmEnabled: prefs.getBool('exitAlarmEnabled') ?? false,
-      transferProfile: TransferProfile.fromName(
-        prefs.getString('transferProfile'),
-      ),
-      // First run (no stored party): seed from the single-card settings so the
-      // search behaves exactly as before until the user customises the party.
-      searchParty:
-          SearchParty.tryDecode(prefs.getString('searchParty')) ??
-          SearchParty.fromSettings(bahnCard, dTicket),
-      partyCustomized: prefs.getBool('partyCustomized') ?? false,
-      plainLanguage: prefs.getBool('plainLanguage') ?? false,
-      liveChipStops: prefs.getBool('liveChipStops') ?? false,
-      updateCheckEnabled: prefs.getBool('updateCheckEnabled') ?? true,
-      themeMode: AppThemeMode.fromName(
-        rawThemeMode is String ? rawThemeMode : null,
-      ),
-    );
-    // Replay mutations made while the initial read was in flight so early
-    // edits are neither wiped by _load() nor clobbered by unhydrated saves.
-    for (final edit in _pendingEdits) {
-      loaded = edit(loaded);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
+      final bahnCardIdx = prefs.getInt('bahnCard') ?? 0;
+      final bahnCard =
+          (bahnCardIdx >= 0 && bahnCardIdx < BahnCardType.values.length)
+          ? BahnCardType.values[bahnCardIdx]
+          : BahnCardType.none;
+      final dTicket = prefs.getBool('deutschlandTicket') ?? false;
+      final rawThemeMode = prefs.get('themeMode');
+      var loaded = AppSettings(
+        bahnCard: bahnCard,
+        hasDeutschlandTicket: dTicket,
+        age: prefs.getInt('age') ?? 30,
+        apiDelayMs: prefs.getInt('apiDelayMs') ?? 400,
+        trwlAutoCheckin: prefs.getBool('trwlAutoCheckin') ?? false,
+        trwlVisibility: prefs.getInt('trwlVisibility') ?? 3,
+        remindersEnabled: prefs.getBool('remindersEnabled') ?? true,
+        reminderLeadMinutes: prefs.getInt('reminderLeadMinutes') ?? 30,
+        transferAlerts: prefs.getBool('transferAlerts') ?? true,
+        arrivalAlertEnabled: prefs.getBool('arrivalAlertEnabled') ?? true,
+        arrivalAlarmSound: prefs.getBool('arrivalAlarmSound') ?? false,
+        exitAlarmEnabled: prefs.getBool('exitAlarmEnabled') ?? false,
+        transferProfile: TransferProfile.fromName(
+          prefs.getString('transferProfile'),
+        ),
+        // First run (no stored party): seed from the single-card settings so the
+        // search behaves exactly as before until the user customises the party.
+        searchParty:
+            SearchParty.tryDecode(prefs.getString('searchParty')) ??
+            SearchParty.fromSettings(bahnCard, dTicket),
+        partyCustomized: prefs.getBool('partyCustomized') ?? false,
+        plainLanguage: prefs.getBool('plainLanguage') ?? false,
+        liveChipStops: prefs.getBool('liveChipStops') ?? false,
+        updateCheckEnabled: prefs.getBool('updateCheckEnabled') ?? true,
+        themeMode: AppThemeMode.fromName(
+          rawThemeMode is String ? rawThemeMode : null,
+        ),
+      );
+      // Replay mutations made while the initial read was in flight so early
+      // edits are neither wiped by _load() nor clobbered by unhydrated saves.
+      for (final edit in _pendingEdits) {
+        loaded = edit(loaded);
+      }
+      _pendingEdits.clear();
+      _loaded = true;
+      state = loaded;
+    } catch (_) {
+      _loading = null;
+      rethrow;
     }
-    _pendingEdits.clear();
-    _loaded = true;
-    state = loaded;
   }
 
   Future<void> _save() {
     _saveQueue = _saveQueue
         .catchError((Object error, StackTrace stack) {})
         .then((_) async {
-      await _loading;
+      if (!_loaded) {
+        await (_loading ??= _load());
+      }
       if (!ref.mounted) return;
       final snapshot = state;
       final prefs = await SharedPreferences.getInstance();

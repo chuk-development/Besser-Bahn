@@ -22,6 +22,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 /// WCAG 2.1 contrast ratio between two opaque colors.
 double _contrastRatio(Color fg, Color bg) {
@@ -56,6 +58,41 @@ class _FakeLiveTripTracker extends LiveTripTracker {
 class _FakeBackgroundTripController extends BackgroundTripController {
   @override
   bool build() => false;
+}
+
+class _FlakySharedPreferencesStore extends SharedPreferencesStorePlatform {
+  _FlakySharedPreferencesStore(this._delegate, {required this.failGetAllCount});
+
+  final SharedPreferencesStorePlatform _delegate;
+  final int failGetAllCount;
+  int getAllCalls = 0;
+  int setCalls = 0;
+
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<bool> clear() => _delegate.clear();
+
+  @override
+  Future<Map<String, Object>> getAll() {
+    getAllCalls++;
+    if (getAllCalls <= failGetAllCount) {
+      return Future<Map<String, Object>>.error(
+        StateError('transient preferences read failure'),
+      );
+    }
+    return _delegate.getAll();
+  }
+
+  @override
+  Future<bool> remove(String key) => _delegate.remove(key);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    setCalls++;
+    return _delegate.setValue(valueType, key, value);
+  }
 }
 
 void main() {
@@ -173,6 +210,50 @@ void main() {
 
         expect(container.read(settingsProvider).themeMode, AppThemeMode.amoled);
         final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('themeMode'), AppThemeMode.amoled.name);
+      },
+    );
+
+    test(
+      'retries hydration after initial load failure and preserves pending edits',
+      () async {
+        SharedPreferences.resetStatic();
+        final previousStore = SharedPreferencesStorePlatform.instance;
+        final backingStore = InMemorySharedPreferencesStore.withData({
+          'flutter.themeMode': AppThemeMode.amoled.name,
+          'flutter.plainLanguage': false,
+        });
+        final flakyStore = _FlakySharedPreferencesStore(
+          backingStore,
+          failGetAllCount: 1,
+        );
+        SharedPreferencesStorePlatform.instance = flakyStore;
+        addTearDown(() {
+          SharedPreferencesStorePlatform.instance = previousStore;
+        });
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        // Initial _load() fails transiently.
+        container.read(settingsProvider);
+        await settle();
+
+        expect(flakyStore.getAllCalls, 1);
+        expect(flakyStore.setCalls, 0);
+
+        // Subsequent setter retries hydration, replays pending edits, and saves
+        // without overwriting stored themeMode with defaults.
+        container.read(settingsProvider.notifier).setPlainLanguage(true);
+        await settle();
+
+        expect(flakyStore.getAllCalls, 2);
+        final state = container.read(settingsProvider);
+        expect(state.plainLanguage, isTrue);
+        expect(state.themeMode, AppThemeMode.amoled);
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('plainLanguage'), isTrue);
         expect(prefs.getString('themeMode'), AppThemeMode.amoled.name);
       },
     );
