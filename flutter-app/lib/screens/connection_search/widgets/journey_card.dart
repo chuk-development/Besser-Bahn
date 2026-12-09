@@ -17,11 +17,13 @@ import '../../../utils/journey_highlights.dart';
 import '../../../core/a11y_labels.dart';
 import '../../../core/extensions.dart';
 import '../../../core/share_text.dart';
+import '../../../l10n/l10n.dart';
 import '../../../providers/service_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/delay_badge.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/prediction_badge.dart';
+import '../best_price_calendar_screen.dart' show formatEuroCents;
 
 class JourneyCard extends ConsumerWidget {
   final Journey journey;
@@ -123,9 +125,9 @@ class JourneyCard extends ConsumerWidget {
         child: Semantics(
           label: semanticLabel,
           button: true,
-          onLongPressHint: 'Reise teilen',
+          onLongPressHint: tr('Reise teilen'),
           customSemanticsActions: {
-            const CustomSemanticsAction(label: 'Reise entfernen'): ?onRemove,
+            CustomSemanticsAction(label: tr('Reise entfernen')): ?onRemove,
           },
           excludeSemantics: true,
           child: Padding(
@@ -308,7 +310,7 @@ class JourneyCard extends ConsumerWidget {
     }
     if (link == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Reise lässt sich nicht teilen.')),
+        SnackBar(content: Text(tr('Reise lässt sich nicht teilen.'))),
       );
       return;
     }
@@ -325,7 +327,7 @@ class JourneyCard extends ConsumerWidget {
     await SharePlus.instance.share(
       ShareParams(
         text: journeyShareText(journey, link, live: live),
-        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : 'Bahn-Reise',
+        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : tr('Bahn-Reise'),
       ),
     );
   }
@@ -489,8 +491,9 @@ class _GroupSavingChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'Einzeln buchen spart '
-        '${saving.savings.toStringAsFixed(2).replaceAll('.', ',')} €',
+        tr('Einzeln buchen spart {price}', {
+          'price': formatEuroCents(saving.savings),
+        }),
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
@@ -508,7 +511,7 @@ class _CancelBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = partial ? AppColors.warning : AppColors.dbRed;
-    final label = partial ? 'Teilausfall — Halt entfällt' : 'Fällt aus';
+    final label = partial ? tr('Teilausfall — Halt entfällt') : tr('Fällt aus');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

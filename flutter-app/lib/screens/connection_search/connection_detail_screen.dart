@@ -23,6 +23,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/recurring_trips.dart';
+import '../../l10n/l10n.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/recurring_trips_provider.dart';
 import '../../widgets/recurring_trip_sheet.dart';
@@ -57,6 +58,7 @@ import '../../widgets/traewelling_logo.dart';
 import '../../widgets/trip_progress_inline.dart';
 import '../../widgets/trwl_checkin_sheet.dart';
 import '../train_lookup/widgets/train_detail_view.dart';
+import 'best_price_calendar_screen.dart' show formatEuroCents;
 import 'widgets/earlier_onward_hint.dart';
 import 'widgets/tight_chain_hint.dart';
 import '../../utils/earlier_onward.dart';
@@ -302,9 +304,9 @@ class _ConnectionDetailScreenState
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         duration: Duration(seconds: 3),
-        content: Text('Fahrt ersetzt · Preis ggf. neu suchen'),
+        content: Text(tr('Fahrt ersetzt · Preis ggf. neu suchen')),
       ),
     );
   }
@@ -334,8 +336,8 @@ class _ConnectionDetailScreenState
     );
     final arr = chain.legs.last.arrival ?? chain.legs.last.plannedArrival;
     _snack(
-      'Schnellere Kette übernommen'
-      '${arr != null ? ' · Ankunft ${arr.hhmm}' : ''}',
+      tr('Schnellere Kette übernommen') +
+          (arr != null ? ' · ${tr('Ankunft {time}', {'time': arr.hhmm})}' : ''),
     );
   }
 
@@ -368,8 +370,10 @@ class _ConnectionDetailScreenState
     final t = onward.train;
     final dep = t.departure ?? t.plannedDeparture;
     _snack(
-      'Früher weiter: ${t.line?.name ?? 'Zug'}'
-      '${dep != null ? ' ${dep.hhmm}' : ''} übernommen',
+      tr('Früher weiter: {train} übernommen', {
+        'train':
+            '${t.line?.name ?? tr('Zug')}${dep != null ? ' ${dep.hhmm}' : ''}',
+      }),
     );
   }
 
@@ -386,11 +390,11 @@ class _ConnectionDetailScreenState
     if (to == null ||
         from.vendoLocationId.isEmpty ||
         to.vendoLocationId.isEmpty) {
-      _snack('Fahrt ersetzt · Anschlüsse dahinter bitte prüfen');
+      _snack(tr('Fahrt ersetzt · Anschlüsse dahinter bitte prüfen'));
       return;
     }
     setState(() => _replanning = true);
-    _snack('Fahrt ersetzt · Anschlüsse werden neu gesucht …');
+    _snack(tr('Fahrt ersetzt · Anschlüsse werden neu gesucht …'));
     try {
       final settings = ref.read(settingsProvider);
       final res = await ref
@@ -406,7 +410,11 @@ class _ConnectionDetailScreenState
       if (!mounted) return;
       setState(() => _replanning = false);
       if (onward == null || onward.legs.isEmpty) {
-        _snack('Keine Anschlüsse ab ${from.name} gefunden — bitte prüfen');
+        _snack(
+          tr('Keine Anschlüsse ab {station} gefunden — bitte prüfen', {
+            'station': from.name,
+          }),
+        );
         return;
       }
       _adoptJourney(
@@ -415,14 +423,16 @@ class _ConnectionDetailScreenState
       );
       final arr = onward.arrival ?? onward.plannedArrival;
       _snack(
-        'Anschlüsse neu gesucht'
-        '${arr != null ? ' · Ankunft ${arr.hhmm}' : ''}',
+        tr('Anschlüsse neu gesucht') +
+            (arr != null
+                ? ' · ${tr('Ankunft {time}', {'time': arr.hhmm})}'
+                : ''),
       );
     } catch (e) {
       AppLog.log('replan after leg swap failed: $e', tag: 'trip-detail');
       if (!mounted) return;
       setState(() => _replanning = false);
-      _snack('Anschlüsse konnten nicht neu gesucht werden — bitte prüfen');
+      _snack(tr('Anschlüsse konnten nicht neu gesucht werden — bitte prüfen'));
     }
   }
 
@@ -484,7 +494,7 @@ class _ConnectionDetailScreenState
     );
     if (legs == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Route konnte nicht übernommen werden.')),
+        SnackBar(content: Text(tr('Route konnte nicht übernommen werden.'))),
       );
       return;
     }
@@ -494,7 +504,7 @@ class _ConnectionDetailScreenState
       SnackBar(
         duration: const Duration(seconds: 5),
         content: Text(
-          'Neue Route ab ${option.stop.station.name}'
+          '${tr('Neue Route ab {station}', {'station': option.stop.station.name})}'
           '${option.ticketNote == AlightTicketNote.dTicketCovered ? '' : ' · ${option.ticketNote.label}'}',
         ),
       ),
@@ -528,7 +538,7 @@ class _ConnectionDetailScreenState
     return Scaffold(
       appBar: AppBar(
         // Full route is cut off on a phone here → moved into the summary block.
-        title: Text(ticketRef != null ? 'Reiseplan' : 'Verbindung'),
+        title: Text(ticketRef != null ? tr('Reiseplan') : tr('Verbindung')),
         actions: [
           // For a booked ticket: prominent "Ticket" action top-right. The
           // BahnCard quick-jump lives on the Ticket view itself, not here —
@@ -536,13 +546,13 @@ class _ConnectionDetailScreenState
           if (ticketRef != null)
             IconButton(
               icon: const Icon(Icons.qr_code_2),
-              tooltip: 'Ticket anzeigen',
+              tooltip: tr('Ticket anzeigen'),
               onPressed: () => context.push('/ticket-view', extra: ticketRef),
             ),
           // Teilen + Öffnen folded into one button → a small menu asks which.
           PopupMenuButton<int>(
             icon: const Icon(Icons.ios_share),
-            tooltip: 'Teilen / Öffnen',
+            tooltip: tr('Teilen / Öffnen'),
             onSelected: (v) {
               if (v == 0) {
                 _shareJourney(context, ref);
@@ -552,13 +562,13 @@ class _ConnectionDetailScreenState
                 _openOnBahn(context, ref);
               }
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 0,
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.ios_share),
-                  title: Text('Reise teilen'),
+                  title: Text(tr('Reise teilen')),
                 ),
               ),
               PopupMenuItem(
@@ -566,7 +576,7 @@ class _ConnectionDetailScreenState
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.pin_drop_outlined),
-                  title: Text('Ankunft für Abholer teilen'),
+                  title: Text(tr('Ankunft für Abholer teilen')),
                 ),
               ),
               PopupMenuItem(
@@ -574,7 +584,7 @@ class _ConnectionDetailScreenState
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.open_in_new),
-                  title: Text('Auf bahn.de öffnen'),
+                  title: Text(tr('Auf bahn.de öffnen')),
                 ),
               ),
             ],
@@ -585,7 +595,7 @@ class _ConnectionDetailScreenState
               // Says what it does: this starts a NEW search for the same route
               // and time. "Alternative Verbindungen" read like an in-place
               // feature (#25).
-              tooltip: 'Andere Fahrten für diese Strecke suchen',
+              tooltip: tr('Andere Fahrten für diese Strecke suchen'),
               onPressed: () => _showAlternatives(context, ref),
             ),
           // Two ways to break this trip up: by ticket (cheaper) or by time (a
@@ -593,18 +603,18 @@ class _ConnectionDetailScreenState
           // AppBar has no room for a fifth icon, and they belong together.
           PopupMenuButton<int>(
             icon: const Icon(Icons.call_split),
-            tooltip: 'Reise aufteilen',
+            tooltip: tr('Reise aufteilen'),
             onSelected: (v) => v == 0
                 ? _openSplitTicket(context, ref)
                 : _openStopoverPlan(context),
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 0,
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.call_split),
-                  title: Text('Split-Ticket suchen'),
-                  subtitle: Text('Preis aufteilen'),
+                  title: Text(tr('Split-Ticket suchen')),
+                  subtitle: Text(tr('Preis aufteilen')),
                 ),
               ),
               PopupMenuItem(
@@ -612,8 +622,8 @@ class _ConnectionDetailScreenState
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.free_breakfast_outlined),
-                  title: Text('Aufenthalt einplanen'),
-                  subtitle: Text('Früher fahren, Zeit dazwischen'),
+                  title: Text(tr('Aufenthalt einplanen')),
+                  subtitle: Text(tr('Früher fahren, Zeit dazwischen')),
                 ),
               ),
             ],
@@ -637,8 +647,8 @@ class _ConnectionDetailScreenState
                       : Icons.notifications_off_outlined,
                 ),
                 tooltip: watched
-                    ? 'Benachrichtigungen aktiv — antippen zum Ausschalten'
-                    : 'Diese Reise überwachen',
+                    ? tr('Benachrichtigungen aktiv — antippen zum Ausschalten')
+                    : tr('Diese Reise überwachen'),
                 onPressed: () {
                   ref
                       .read(libraryProvider.notifier)
@@ -648,9 +658,10 @@ class _ConnectionDetailScreenState
                       duration: const Duration(seconds: 3),
                       content: Text(
                         watched
-                            ? 'Benachrichtigungen für diese Reise aus.'
-                            : 'Benachrichtigungen an: Erinnerungen, Verspätung, '
-                                  'Gleiswechsel, Ausfall & Anschluss.',
+                            ? tr('Benachrichtigungen für diese Reise aus.')
+                            : tr(
+                                'Benachrichtigungen an: Erinnerungen, Verspätung, Gleiswechsel, Ausfall & Anschluss.',
+                              ),
                       ),
                     ),
                   );
@@ -670,7 +681,7 @@ class _ConnectionDetailScreenState
                   ref.watch(dbSavedReiseIdsProvider).containsKey(key);
               return IconButton(
                 icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
-                tooltip: saved ? 'Reise entfernen' : 'Reise speichern',
+                tooltip: saved ? tr('Reise entfernen') : tr('Reise speichern'),
                 onPressed: () {
                   final wasSaved = saved;
                   // Explicit add/remove, not toggle: when the trip is saved in
@@ -685,7 +696,9 @@ class _ConnectionDetailScreenState
                     SnackBar(
                       duration: const Duration(seconds: 2),
                       content: Text(
-                        wasSaved ? 'Reise entfernt' : 'Reise gespeichert',
+                        wasSaved
+                            ? tr('Reise entfernt')
+                            : tr('Reise gespeichert'),
                       ),
                     ),
                   );
@@ -739,10 +752,10 @@ class _ConnectionDetailScreenState
             if (_showingSavedSwap)
               MessageCard(
                 icon: Icons.swap_horiz_rounded,
-                title: 'Deine geänderte Fahrt',
-                body:
-                    'Du hast hier Züge getauscht. Das Ticket zeigt den '
-                    'gebuchten Plan.',
+                title: tr('Deine geänderte Fahrt'),
+                body: tr(
+                  'Du hast hier Züge getauscht. Das Ticket zeigt den gebuchten Plan.',
+                ),
                 trailing: TextButton(
                   // Back to the booked plan for good: the saved trip
                   // follows, so the next open shows the original too.
@@ -750,7 +763,7 @@ class _ConnectionDetailScreenState
                     _showingSavedSwap = false;
                     _adoptJourney(widget.journey, refresh: true);
                   },
-                  child: const Text('Original'),
+                  child: Text(tr('Original')),
                 ),
               ),
             _ownExperience(context),
@@ -796,9 +809,9 @@ class _ConnectionDetailScreenState
             // The legs behind a swapped one are the OLD plan until the re-search
             // lands — say so rather than let them read as checked (#55-Umstieg).
             if (_replanning)
-              const MessageCard(
+              MessageCard(
                 tone: MessageTone.info,
-                body: 'Anschlüsse werden für die neue Ankunft gesucht …',
+                body: tr('Anschlüsse werden für die neue Ankunft gesucht …'),
               ),
             for (var i = 0; i < legs.length; i++) ...[
               if (i > 0) _transfer(context, ref, legs[i - 1], legs[i]),
@@ -984,8 +997,8 @@ class _ConnectionDetailScreenState
     if (widget.ticketRef != null) return const SizedBox.shrink();
     final price = journey.price?.amount;
     final label = price != null
-        ? 'Kaufen ab ${price.toStringAsFixed(2).replaceAll('.', ',')} €'
-        : 'Auf bahn.de kaufen';
+        ? tr('Kaufen ab {price}', {'price': formatEuroCents(price)})
+        : tr('Auf bahn.de kaufen');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: SizedBox(
@@ -1016,7 +1029,7 @@ class _ConnectionDetailScreenState
     url ??= _searchLink(ref);
     if (url == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Verbindung nicht verfügbar.')),
+        SnackBar(content: Text(tr('Verbindung nicht verfügbar.'))),
       );
       return;
     }
@@ -1037,7 +1050,7 @@ class _ConnectionDetailScreenState
     link ??= _searchLink(ref);
     if (link == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Reise lässt sich nicht teilen.')),
+        SnackBar(content: Text(tr('Reise lässt sich nicht teilen.'))),
       );
       return;
     }
@@ -1046,7 +1059,7 @@ class _ConnectionDetailScreenState
     await SharePlus.instance.share(
       ShareParams(
         text: journeyShareText(journey, link),
-        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : 'Bahn-Reise',
+        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : tr('Bahn-Reise'),
       ),
     );
   }
@@ -1065,7 +1078,7 @@ class _ConnectionDetailScreenState
     link ??= _searchLink(ref);
     if (link == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Ankunft lässt sich nicht teilen.')),
+        SnackBar(content: Text(tr('Ankunft lässt sich nicht teilen.'))),
       );
       return;
     }
@@ -1074,7 +1087,9 @@ class _ConnectionDetailScreenState
         // The refreshed per-leg runs we already hold → live arrival platform/time
         // (a Gleiswechsel/delay the search snapshot missed, #50).
         text: etaShareText(journey, link, live: _tripCache),
-        subject: 'Meine Ankunft — ${journey.destination?.name ?? 'Ziel'}',
+        subject: tr('Meine Ankunft — {station}', {
+          'station': journey.destination?.name ?? tr('Ziel'),
+        }),
       ),
     );
   }
@@ -1111,8 +1126,8 @@ class _ConnectionDetailScreenState
     final to = journey.destination;
     if (from == null || to == null || from.id.isEmpty || to.id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Keine Alternativen — Start/Ziel unbekannt.'),
+        SnackBar(
+          content: Text(tr('Keine Alternativen — Start/Ziel unbekannt.')),
         ),
       );
       return;
@@ -1143,9 +1158,9 @@ class _ConnectionDetailScreenState
     if (ref.read(libraryProvider).hasJourney(key)) {
       library.setJourneyWatched(key, false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           duration: Duration(seconds: 4),
-          content: Text('Benachrichtigungen für diese Reise aus.'),
+          content: Text(tr('Benachrichtigungen für diese Reise aus.')),
         ),
       );
     }
@@ -1169,7 +1184,7 @@ class _ConnectionDetailScreenState
     final to = journey.destination;
     final deadline = journey.arrival ?? journey.plannedArrival;
     if (from == null || to == null || deadline == null) {
-      _snack('Für diese Verbindung fehlen Start, Ziel oder Ankunft.');
+      _snack(tr('Für diese Verbindung fehlen Start, Ziel oder Ankunft.'));
       return;
     }
     final chosen = hub ?? await _pickStopoverHub(context);
@@ -1210,7 +1225,7 @@ class _ConnectionDetailScreenState
     }
 
     if (candidates.isEmpty) {
-      _snack('Keine Zwischenhalte bekannt — Verbindung erst öffnen/laden.');
+      _snack(tr('Keine Zwischenhalte bekannt — Verbindung erst öffnen/laden.'));
       return null;
     }
 
@@ -1223,18 +1238,19 @@ class _ConnectionDetailScreenState
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text(
-                'Wo willst du Zeit verbringen?',
+                tr('Wo willst du Zeit verbringen?'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
-                'Die Reise wird dort geteilt: hin so früh du willst, weiter '
-                'genau so, dass du rechtzeitig ankommst.',
+                tr(
+                  'Die Reise wird dort geteilt: hin so früh du willst, weiter genau so, dass du rechtzeitig ankommst.',
+                ),
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -1246,7 +1262,9 @@ class _ConnectionDetailScreenState
                       : Icons.pause_circle_outline,
                 ),
                 title: Text(station.name),
-                subtitle: Text(i < transferCount ? 'Umstieg' : 'Zwischenhalt'),
+                subtitle: Text(
+                  i < transferCount ? tr('Umstieg') : tr('Zwischenhalt'),
+                ),
                 onTap: () => Navigator.of(context).pop(station),
               ),
           ],
@@ -1266,8 +1284,8 @@ class _ConnectionDetailScreenState
 
     if (stops.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Zu wenige Haltestellen für ein Split-Ticket.'),
+        SnackBar(
+          content: Text(tr('Zu wenige Haltestellen für ein Split-Ticket.')),
         ),
       );
       return;
@@ -1325,8 +1343,10 @@ class _ConnectionDetailScreenState
           Expanded(
             child: Text(
               missed
-                  ? 'Anschluss laut Live-Daten nicht erreichbar'
-                  : 'Anschluss sehr knapp (${worst <= 0 ? 0 : worst} Min, live)',
+                  ? tr('Anschluss laut Live-Daten nicht erreichbar')
+                  : tr('Anschluss sehr knapp ({min} Min, live)', {
+                      'min': worst <= 0 ? 0 : worst,
+                    }),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: color,
                 fontWeight: FontWeight.w600,
@@ -1380,10 +1400,11 @@ class _ConnectionDetailScreenState
             Icons.alt_route,
             color: theme.colorScheme.onPrimaryContainer,
           ),
-          title: const Text('Diese Verbindung verfolgen'),
-          subtitle: const Text(
-            'Statt deiner bisherigen Reise. Live-Anzeige und '
-            'Umstiegs-Hinweise folgen dann diesen Zügen.',
+          title: Text(tr('Diese Verbindung verfolgen')),
+          subtitle: Text(
+            tr(
+              'Statt deiner bisherigen Reise. Live-Anzeige und Umstiegs-Hinweise folgen dann diesen Zügen.',
+            ),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
@@ -1391,9 +1412,9 @@ class _ConnectionDetailScreenState
             ref
                 .read(libraryProvider.notifier)
                 .replaceJourney(active.key, merged);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Wird jetzt verfolgt')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(tr('Wird jetzt verfolgt'))));
           },
         ),
       ),
@@ -1456,7 +1477,10 @@ class _ConnectionDetailScreenState
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Bei dir: ${seen.onTime} von ${seen.trips} Fahrten pünktlich',
+              tr('Bei dir: {n} von {total} Fahrten pünktlich', {
+                'n': seen.onTime,
+                'total': seen.trips,
+              }),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1515,7 +1539,12 @@ class _ConnectionDetailScreenState
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       if (dep != null) ...[
-                        _summaryTime(context, 'ab', dep, depDelay),
+                        _summaryTime(
+                          context,
+                          trIn('kurz', 'ab'),
+                          dep,
+                          depDelay,
+                        ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Icon(
@@ -1526,7 +1555,12 @@ class _ConnectionDetailScreenState
                         ),
                       ],
                       if (arr != null)
-                        _summaryTime(context, 'an', arr, arrDelay),
+                        _summaryTime(
+                          context,
+                          trIn('kurz', 'an'),
+                          arr,
+                          arrDelay,
+                        ),
                       const Spacer(),
                       if (journey.price != null)
                         Text(
@@ -1561,7 +1595,11 @@ class _ConnectionDetailScreenState
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        t == 0 ? 'Direkt' : '$t Umstieg${t > 1 ? 'e' : ''}',
+                        t == 0
+                            ? tr('Direkt')
+                            : t == 1
+                            ? tr('1 Umstieg')
+                            : tr('{n} Umstiege', {'n': t}),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -1675,7 +1713,7 @@ class _ConnectionDetailScreenState
               // both shapes the string takes: a bare "nicht 20. Jul bis 11.
               // Sep" and a period with exceptions ("16. Jul bis 30. Okt;
               // nicht 22. Aug bis 4. Sep").
-              'Verkehrstage dieser Verbindung: $note',
+              tr('Verkehrstage dieser Verbindung: {days}', {'days': note}),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1702,7 +1740,7 @@ class _ConnectionDetailScreenState
     if (mins <= 2) {
       return (
         Theme.of(context).colorScheme.error,
-        'Anschluss evtl. nicht erreichbar',
+        tr('Anschluss evtl. nicht erreichbar'),
       );
     }
     if (mins <= 5 && !samePlatform) return (const Color(0xFFCC8800), null);
@@ -1718,9 +1756,12 @@ class _ConnectionDetailScreenState
   /// itself, so the tile stays at the plain "mit Fußweg" it had.
   String _walkDetail(JourneyLeg leg) {
     final parts = <String>[
-      if (leg.samePlatformTransfer) 'gleicher Bahnsteig' else 'mit Fußweg',
+      if (leg.samePlatformTransfer)
+        tr('gleicher Bahnsteig')
+      else
+        tr('mit Fußweg'),
       if (leg.walkingDuration != null)
-        '${leg.walkingDuration!.inMinutes} min Weg',
+        tr('{min} min Weg', {'min': leg.walkingDuration!.inMinutes}),
       if (leg.walkingDistance != null) '${leg.walkingDistance} m',
     ];
     return parts.join(' · ');
@@ -1798,11 +1839,15 @@ class _ConnectionDetailScreenState
   /// swapped underneath them: the two disagree because DB has not been told, and
   /// a bay you can check against the sign beats a number with no provenance.
   String _insteadOf(String previous, PlatformCorrection? moved) {
-    if (moved == null) return ' (statt $previous)';
+    if (moved == null) {
+      return ' (${tr('statt {previous}', {'previous': previous})})';
+    }
     // Both agreed on what was planned, they only disagree on today — naming
     // DB's value again would just repeat the number already on the line.
-    if (moved.planned == previous) return ' (${moved.source} statt $previous)';
-    return ' (${moved.source} statt $previous — DB sagt ${moved.planned})';
+    if (moved.planned == previous) {
+      return ' (${tr('{source} statt {previous}', {'source': moved.source, 'previous': previous})})';
+    }
+    return ' (${tr('{source} statt {previous} — DB sagt {planned}', {'source': moved.source, 'previous': previous, 'planned': moved.planned})})';
   }
 
   /// What the thing you stand on is called here: a bus/tram has a Steig, a
@@ -1811,7 +1856,7 @@ class _ConnectionDetailScreenState
   String _platformWord(JourneyLeg? a, JourneyLeg? b) {
     bool bus(JourneyLeg? l) =>
         RegionalTransitService.coversProduct(l?.line?.product);
-    return (bus(a) || bus(b)) ? 'Steig' : 'Gleis';
+    return (bus(a) || bus(b)) ? tr('Steig') : tr('Gleis');
   }
 
   /// The planned Gleis this leg leaves from, when it differs from the live one
@@ -1859,7 +1904,9 @@ class _ConnectionDetailScreenState
       samePlatform: leg.samePlatformTransfer,
     );
 
-    final head = shown != null ? '$shown min zum Umsteigen' : 'Umstieg';
+    final head = shown != null
+        ? tr('{min} min zum Umsteigen', {'min': shown})
+        : tr('Umstieg');
     // Which Gleis you arrive on and which one you leave from — live, and
     // saying so when it changed. Vendo models nearly every transfer as this
     // FUSSWEG leg, so without it the Gleiswechsel at a change was nowhere on
@@ -1987,12 +2034,15 @@ class _ConnectionDetailScreenState
     Set<String>? primaryTypes,
   }) {
     final note = (arrGleis != null && depGleis != null)
-        ? 'Ausstieg Gleis $arrGleis · Einstieg Gleis $depGleis'
+        ? tr('Ausstieg Gleis {arr} · Einstieg Gleis {dep}', {
+            'arr': arrGleis,
+            'dep': depGleis,
+          })
         : depGleis != null
-        ? 'Einstieg Gleis $depGleis'
+        ? tr('Einstieg Gleis {platform}', {'platform': depGleis})
         : arrGleis != null
-        ? 'Ausstieg Gleis $arrGleis'
-        : 'Umstieg in ${station.name}';
+        ? tr('Ausstieg Gleis {platform}', {'platform': arrGleis})
+        : tr('Umstieg in {station}', {'station': station.name});
     ref
         .read(dedicatedStationMapProvider.notifier)
         .loadForStation(
@@ -2059,8 +2109,8 @@ class _ConnectionDetailScreenState
         ? '$word ${arrGleis ?? '?'} → $word ${depGleis ?? '?'}'
               '${wasGleis != null ? _insteadOf(wasGleis, movedInfo) : ''}'
               '${movedInfo?.note != null ? ' · ${movedInfo!.note}' : ''}'
-              '${samePlatform ? ' · gleicher Bahnsteig' : ''}'
-        : (samePlatform ? 'gleicher Bahnsteig' : null);
+              '${samePlatform ? ' · ${tr('gleicher Bahnsteig')}' : ''}'
+        : (samePlatform ? tr('gleicher Bahnsteig') : null);
 
     // A lift that is out at exactly this transfer (#73) — only asked for by the
     // profiles that depend on one, and only ever additive: no data, no warning.
@@ -2081,8 +2131,11 @@ class _ConnectionDetailScreenState
       way: way,
       icon: samePlatform ? Icons.swap_horiz : Icons.swap_calls,
       head: shown != null
-          ? '$shown min zum Umsteigen in ${station.name}'
-          : 'Umstieg in ${station.name}',
+          ? tr('{min} min zum Umsteigen in {station}', {
+              'min': shown,
+              'station': station.name,
+            })
+          : tr('Umstieg in {station}', {'station': station.name}),
       strikeBefore: changed ? '$planGap min' : null,
       headColor: color,
       detail: gleisText,
@@ -2215,7 +2268,9 @@ class _ConnectionDetailScreenState
     if (broken.isEmpty) return null;
 
     final f = broken.first;
-    final where = f.gleise.isEmpty ? '' : ' zu Gleis ${f.gleise.join('/')}';
+    final where = f.gleise.isEmpty
+        ? ''
+        : ' ${tr('zu Gleis {platform}', {'platform': f.gleise.join('/')})}';
     final more = broken.length > 1 ? ' (+${broken.length - 1})' : '';
     final need = liftOutageTransferMinutes(profile);
     final risky = liftOutageRisky(
@@ -2225,8 +2280,8 @@ class _ConnectionDetailScreenState
     );
     return (
       text:
-          '${f.germanKind}$where außer Betrieb$more — '
-          'barrierefreier Umstieg hier unsicher'
+          '${tr('{facility} außer Betrieb', {'facility': '${f.germanKind}$where'})}$more — '
+          '${tr('barrierefreier Umstieg hier unsicher')}'
           '${risky ? ', ${LiftOutageText.risky(need)}' : ''}',
       risky: risky,
       needMinutes: need,
@@ -2438,7 +2493,7 @@ class _ConnectionDetailScreenState
   Widget _stopoverButton(BuildContext context, Station station) {
     return IconButton(
       icon: const Icon(Icons.free_breakfast_outlined, size: 18),
-      tooltip: 'Hier Aufenthalt einplanen — früher fahren, Zeit dazwischen',
+      tooltip: tr('Hier Aufenthalt einplanen — früher fahren, Zeit dazwischen'),
       // No compact density: the glyph stays small, the touch target is the
       // full 48 dp (#74).
       padding: EdgeInsets.zero,
@@ -2736,9 +2791,14 @@ class _LegSectionState extends ConsumerState<_LegSection>
       if (range != null) {
         sectionOverride = range;
         final sec = range.start == range.end
-            ? 'Abschnitt ${range.start}'
-            : 'Abschnitt ${range.start}–${range.end}';
-        transferNote = 'Zugteil Richtung ${leg.destination.name} · $sec';
+            ? tr('Abschnitt {sector}', {'sector': range.start})
+            : tr('Abschnitt {sector}', {
+                'sector': '${range.start}–${range.end}',
+              });
+        transferNote = tr('Zugteil Richtung {station} · {sector}', {
+          'station': leg.destination.name,
+          'sector': sec,
+        });
       }
     }
 
@@ -2802,7 +2862,7 @@ class _LegSectionState extends ConsumerState<_LegSection>
     if (leg.isWalking || leg.line == null) return null;
     return IconButton(
       icon: const TraewellingLogo(size: 22),
-      tooltip: 'In Träwelling einchecken',
+      tooltip: tr('In Träwelling einchecken'),
       onPressed: () => startTrwlCheckin(
         context,
         ref,
@@ -2926,19 +2986,24 @@ class _LegSectionState extends ConsumerState<_LegSection>
             : (line != null
                   ? ProductBadge(label: line.productBadge)
                   : const Icon(Icons.train)),
-        title: Text(line != null ? line.lineNumberWithFahrt : 'Zug'),
+        title: Text(line != null ? line.lineNumberWithFahrt : tr('Zug')),
         subtitle: Text(
           '${leg.origin.name} → ${leg.destination.name}'
-          '${leg.direction != null ? '  ·  Richtung ${leg.direction}' : ''}',
+          '${leg.direction != null ? '  ·  ${tr('Richtung {direction}', {'direction': leg.direction})}' : ''}',
           // "→" and "·" are read as symbol names (#74).
           semanticsLabel:
-              'von ${leg.origin.name} nach ${leg.destination.name}'
-              '${leg.direction != null ? ', Richtung ${leg.direction}' : ''}',
+              tr('von {from} nach {to}', {
+                'from': leg.origin.name,
+                'to': leg.destination.name,
+              }) +
+              (leg.direction != null
+                  ? ', ${tr('Richtung {direction}', {'direction': leg.direction})}'
+                  : ''),
         ),
         trailing: (!_loading && _tripError != null)
             ? IconButton(
                 icon: const Icon(Icons.refresh),
-                tooltip: 'Details erneut laden',
+                tooltip: tr('Details erneut laden'),
                 onPressed: _retryTrip,
               )
             : null,
@@ -2978,14 +3043,15 @@ class _TripDetailsUnavailable extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Live-Zugdetails nicht geladen — Halte aus der Verbindung, '
-                'ohne Gleise und Auslastung.',
+                tr(
+                  'Live-Zugdetails nicht geladen — Halte aus der Verbindung, ohne Gleise und Auslastung.',
+                ),
                 // onSurfaceVariant, not outline: outline on this fill is
                 // 3.5:1, under the 4.5:1 small text needs (#74).
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Erneut')),
+            TextButton(onPressed: onRetry, child: Text(tr('Erneut'))),
           ],
         ),
       ),
@@ -3020,8 +3086,8 @@ class _MissedConnectionCard extends StatelessWidget {
                 children: [
                   Text(
                     rescue.isConnection
-                        ? 'Anschluss nicht geschafft?'
-                        : 'Zug nicht geschafft?',
+                        ? tr('Anschluss nicht geschafft?')
+                        : tr('Zug nicht geschafft?'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colors.onSecondaryContainer,
@@ -3029,14 +3095,16 @@ class _MissedConnectionCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Neue Verbindungen ab ${rescue.from.name} suchen.',
+                    tr('Neue Verbindungen ab {station} suchen.', {
+                      'station': rescue.from.name,
+                    }),
                     style: TextStyle(color: colors.onSecondaryContainer),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(onPressed: onPressed, child: const Text('Verpasst')),
+            FilledButton(onPressed: onPressed, child: Text(tr('Verpasst'))),
           ],
         ),
       ),
@@ -3051,14 +3119,15 @@ class _JourneyCancelBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = partial
-        ? 'Teilausfall auf dieser Verbindung'
-        : 'Diese Verbindung fällt aus';
+        ? tr('Teilausfall auf dieser Verbindung')
+        : tr('Diese Verbindung fällt aus');
     final body = partial
-        ? 'Auf einem Abschnitt entfällt ein Halt. Prüfe die markierten '
-              'Halte und weiche bei Bedarf auf eine andere Abfahrt aus.'
-        : 'Mindestens ein Zug dieser Verbindung fährt nicht. Wische über den '
-              'betroffenen Fahrtblock oder tippe „Weitere Abfahrten“, um auf '
-              'eine andere Abfahrt zu wechseln.';
+        ? tr(
+            'Auf einem Abschnitt entfällt ein Halt. Prüfe die markierten Halte und weiche bei Bedarf auf eine andere Abfahrt aus.',
+          )
+        : tr(
+            'Mindestens ein Zug dieser Verbindung fährt nicht. Wische über den betroffenen Fahrtblock oder tippe „Weitere Abfahrten“, um auf eine andere Abfahrt zu wechseln.',
+          );
     // One shared shape for every "the app is telling you something" block, so
     // a cancellation reads louder than a note by its tone, not by inventing its
     // own panel (#38).
@@ -3079,13 +3148,14 @@ class _LegCancelBanner extends StatelessWidget {
   const _LegCancelBanner({required this.leg});
 
   /// " um 00:04", or nothing when the time is unknown.
-  static String? _hhmm(DateTime? t) => t == null ? null : ' um ${t.hhmm}';
+  static String? _hhmm(DateTime? t) =>
+      t == null ? null : ' ${tr('um {time}', {'time': t.hhmm})}';
 
   @override
   Widget build(BuildContext context) {
     final partial = !leg.cancelled;
     final color = partial ? AppColors.warning : AppColors.dbRed;
-    final line = leg.line?.lineNumberWithFahrt ?? 'Zug';
+    final line = leg.line?.lineNumberWithFahrt ?? tr('Zug');
     final dropped = leg.stopovers
         .where((s) => s.cancelled)
         .map((s) => s.stop.name)
@@ -3095,14 +3165,17 @@ class _LegCancelBanner extends StatelessWidget {
     // the bit the rider has to act on.
     final endsAt = leg.replacementDestination?.name;
     final label = endsAt != null
-        ? '$line endet vorzeitig in $endsAt'
+        ? '${tr('{train} endet vorzeitig in {station}', {'train': line, 'station': endsAt})}'
               '${_hhmm(leg.replacementArrival) ?? ''}'
-              '${leg.replacementArrivalPlatform != null ? ', Gleis ${leg.replacementArrivalPlatform}' : ''}'
+              '${leg.replacementArrivalPlatform != null ? ', ${tr('Gleis {platform}', {'platform': leg.replacementArrivalPlatform})}' : ''}'
         : partial
         ? (dropped.isEmpty
-              ? '$line: Halt entfällt'
-              : '$line: Halt entfällt – ${dropped.join(', ')}')
-        : '$line fällt aus';
+              ? tr('{train}: Halt entfällt', {'train': line})
+              : tr('{train}: Halt entfällt – {stops}', {
+                  'train': line,
+                  'stops': dropped.join(', '),
+                }))
+        : tr('{train} fällt aus', {'train': line});
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -3177,8 +3250,10 @@ class _LegNotesState extends State<_LegNotes> {
                   Expanded(
                     child: Text(
                       _open
-                          ? 'Hinweise ausblenden'
-                          : '${notes.length} ${notes.length == 1 ? 'Hinweis' : 'Hinweise'}',
+                          ? tr('Hinweise ausblenden')
+                          : notes.length == 1
+                          ? tr('1 Hinweis')
+                          : tr('{n} Hinweise', {'n': notes.length}),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: muted,
                         fontWeight: FontWeight.w600,
@@ -3295,9 +3370,14 @@ List<Widget> legHints(BuildContext context, JourneyLeg leg, Trip trip) {
       hint(
         Icons.directions_bus,
         AppColors.warning,
-        'Ersatzbus zwischen ${bus.from} und ${bus.to}',
-        'Auf diesem Abschnitt fährt kein Zug. In ${bus.from} bzw. ${bus.to} '
-            'in den Bus umsteigen, danach geht es mit dem Zug weiter.',
+        tr('Ersatzbus zwischen {from} und {to}', {
+          'from': bus.from,
+          'to': bus.to,
+        }),
+        tr(
+          'Auf diesem Abschnitt fährt kein Zug. In {from} bzw. {to} in den Bus umsteigen, danach geht es mit dem Zug weiter.',
+          {'from': bus.from, 'to': bus.to},
+        ),
       ),
     );
   }
@@ -3317,9 +3397,10 @@ List<Widget> legHints(BuildContext context, JourneyLeg leg, Trip trip) {
       hint(
         Icons.u_turn_left,
         theme.colorScheme.primary,
-        'Zug beginnt hier',
-        'Er steht oft schon am Gleis und zeigt noch sein voriges Ziel an. '
-            'Die Anzeige wechselt meist erst kurz vor der Abfahrt.',
+        tr('Zug beginnt hier'),
+        tr(
+          'Er steht oft schon am Gleis und zeigt noch sein voriges Ziel an. Die Anzeige wechselt meist erst kurz vor der Abfahrt.',
+        ),
       ),
     );
   }

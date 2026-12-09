@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/platform_train.dart'
     show ExitSide, exitSideOf, resolveIsland, normalizeGleis;
+import '../../../l10n/l10n.dart';
 import '../../../models/station.dart';
 import '../../../models/station_map.dart';
 import '../../../providers/service_providers.dart';
@@ -130,9 +131,9 @@ class _ExitSideArrowState extends ConsumerState<ExitSideArrow> {
     // Said in words (#74): on screen only the colour tells Einstieg (green)
     // from Ausstieg (red).
     return Semantics(
-      label:
-          '${widget.boarding ? 'Einstieg' : 'Ausstieg'} '
-          '${right ? 'rechts' : 'links'}',
+      label: widget.boarding
+          ? (right ? tr('Einstieg rechts') : tr('Einstieg links'))
+          : (right ? tr('Ausstieg rechts') : tr('Ausstieg links')),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -146,7 +147,7 @@ class _ExitSideArrowState extends ConsumerState<ExitSideArrow> {
             Icon(arrow, size: 18, color: color),
             const SizedBox(width: 2),
             Text(
-              right ? 'rechts' : 'links',
+              right ? tr('rechts') : tr('links'),
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: color,

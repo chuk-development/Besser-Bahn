@@ -101,7 +101,7 @@ const Map<String, String> enAccount = {
   'Auftrag {number}': 'Order {number}',
   'Hinzugefügt': 'Added',
   'Von diesem Gerät entfernen': 'Remove from this device',
-  'Reiseplan': 'Journey plan',
+  'Reiseplan': 'Itinerary',
   'Ticket konnte nicht geladen werden.\n{error}':
       'Could not load the ticket.\n{error}',
   'BahnCard · Kontrolle': 'BahnCard · Inspection',

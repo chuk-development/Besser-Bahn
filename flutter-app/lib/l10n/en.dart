@@ -1,4 +1,5 @@
 import 'en/account.dart';
+import 'en/connection_search.dart';
 import 'en/core.dart';
 import 'en/screens_misc.dart';
 import 'en/widgets.dart';
@@ -20,4 +21,5 @@ final List<Map<String, String>> enParts = [
   enWidgets,
   enAccount,
   enScreensMisc,
+  enConnectionSearch,
 ];

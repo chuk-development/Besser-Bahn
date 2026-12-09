@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../models/coach_sequence.dart';
 import '../../../models/journey.dart';
 import '../../../providers/service_providers.dart';
@@ -125,9 +126,10 @@ class _TransferCoachHintState extends ConsumerState<TransferCoachHint> {
     // No "vorne"/"hinten" anywhere: which end of the platform is the front
     // depends on the train's direction, and that isn't proven here. The section
     // letter is painted on the platform and needs no orientation.
-    final line =
-        '${widget.departing.line?.name ?? 'Dein Anschluss'} hält in '
-        'Abschnitt ${advice.departingSectorLabel}';
+    final line = tr('{train} hält in Abschnitt {sector}', {
+      'train': widget.departing.line?.name ?? tr('Dein Anschluss'),
+      'sector': advice.departingSectorLabel,
+    });
     final coaches = advice.coachLabel;
 
     return Container(
@@ -148,8 +150,14 @@ class _TransferCoachHintState extends ConsumerState<TransferCoachHint> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Für den Umstieg in Abschnitt ${advice.sectorLabel} '
-                  '${coaches == null ? 'einsteigen' : 'einsteigen · $coaches'}',
+                  coaches == null
+                      ? tr('Für den Umstieg in Abschnitt {sector} einsteigen', {
+                          'sector': advice.sectorLabel,
+                        })
+                      : tr(
+                          'Für den Umstieg in Abschnitt {sector} einsteigen · {coaches}',
+                          {'sector': advice.sectorLabel, 'coaches': coaches},
+                        ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,

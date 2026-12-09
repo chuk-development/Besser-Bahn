@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_log.dart';
 import '../../../core/extensions.dart';
+import '../../../l10n/l10n.dart';
 import '../../../models/journey.dart';
 import '../../../providers/journey_search_provider.dart';
 import '../../../providers/service_providers.dart';
@@ -146,32 +147,42 @@ class EarlierOnwardHint extends ConsumerWidget {
     final tDep = t.departure ?? t.plannedDeparture;
     final tArr =
         pick.journey.legs.last.arrival ?? pick.journey.legs.last.plannedArrival;
-    final name = t.line?.name.isNotEmpty == true ? t.line!.name : 'Zug';
+    final name = t.line?.name.isNotEmpty == true ? t.line!.name : tr('Zug');
     final gleis = t.departurePlatform;
-    final bookedName = booked.line?.name ?? 'gebuchter Zug';
-    final first =
-        '$name ${tDep?.hhmm ?? ''}${gleis != null ? ' (Gl. $gleis)' : ''} '
-        'statt $bookedName ${dep.hhmm}'
-        '${tArr != null ? ' · an ${tArr.hhmm}' : ''}.';
+    final bookedName = booked.line?.name ?? tr('gebuchter Zug');
+    final first = tr(
+      '{train} {time}{platform} statt {booked} {bookedTime}{arr}.',
+      {
+        'train': name,
+        'time': tDep?.hhmm ?? '',
+        'platform': gleis != null
+            ? ' (${tr('Gl. {platform}', {'platform': gleis})})'
+            : '',
+        'booked': bookedName,
+        'bookedTime': dep.hhmm,
+        'arr': tArr != null ? ' · ${tr('an {time}', {'time': tArr.hhmm})}' : '',
+      },
+    );
     final String second;
     final wait = pick.waitThereMinutes;
     if (following != null && wait != null) {
-      final followName = following!.line?.name ?? 'Anschluss';
-      second =
-          'Du wartest dann $wait min in ${to.name} auf $followName '
-          'statt hier. Anschluss bleibt gleich.';
+      final followName = following!.line?.name ?? tr('Anschluss');
+      second = tr(
+        'Du wartest dann {min} min in {station} auf {train} statt hier. Anschluss bleibt gleich.',
+        {'min': wait, 'station': to.name, 'train': followName},
+      );
     } else {
-      second = 'Du bist ${pick.gainMinutes} min früher da.';
+      second = tr('Du bist {min} min früher da.', {'min': pick.gainMinutes});
     }
 
     return MessageCard(
       tone: MessageTone.recommendation,
       icon: Icons.fast_forward_rounded,
-      title: 'Früher weiter nach ${to.name}',
+      title: tr('Früher weiter nach {station}', {'station': to.name}),
       body: '$first\n$second',
       trailing: TextButton(
         onPressed: () => onApply(pick),
-        child: const Text('Nehmen'),
+        child: Text(tr('Nehmen')),
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../../providers/stopover_plan_provider.dart';
 import '../../utils/stopover_plan.dart';
 import 'widgets/journey_card.dart';
 import '../../core/extensions.dart';
+import '../../l10n/l10n.dart';
 
 /// "Ich muss um 09:48 beim Zahnarzt sein — und die Wartezeit vorher ist mir
 /// recht."
@@ -30,23 +31,24 @@ class StopoverPlanScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Aufenthalt einplanen'),
+        title: Text(tr('Aufenthalt einplanen')),
         actions: [
           if (args != null)
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Neu suchen',
+              tooltip: tr('Neu suchen'),
               onPressed: state.isLoading ? null : notifier.load,
             ),
         ],
       ),
       body: args == null
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
+                padding: const EdgeInsets.all(32),
                 child: Text(
-                  'Kein Zwischenstopp gewählt. Öffne eine Verbindung und tippe '
-                  'am Umstieg auf „Aufenthalt einplanen".',
+                  tr(
+                    'Kein Zwischenstopp gewählt. Öffne eine Verbindung und tippe am Umstieg auf „Aufenthalt einplanen".',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -97,10 +99,10 @@ class _PlanBody extends StatelessWidget {
         if (second != null) ...[
           _SectionHeader(
             index: 2,
-            title: 'Zum Termin',
+            title: tr('Zum Termin'),
             subtitle:
                 '${args.hub.name} → ${args.to.name} · '
-                'spätestens ${DateFormat('HH:mm').format(args.deadline)} da',
+                '${tr('spätestens {time} da', {'time': DateFormat('HH:mm').format(args.deadline)})}',
           ),
           JourneyCard(
             journey: second,
@@ -112,10 +114,10 @@ class _PlanBody extends StatelessWidget {
           _StayStrip(state: state, hubName: args.hub.name),
           _SectionHeader(
             index: 1,
-            title: 'Hinfahrt zum Zwischenstopp',
+            title: tr('Hinfahrt zum Zwischenstopp'),
             subtitle:
                 '${args.from.name} → ${args.hub.name} · '
-                'früher fahren = mehr Zeit',
+                '${tr('früher fahren = mehr Zeit')}',
           ),
           ..._firstLegRows(context),
         ],
@@ -131,12 +133,13 @@ class _PlanBody extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Text(
             state.isLoading
-                ? 'Suche Hinfahrten …'
+                ? tr('Suche Hinfahrten …')
                 : state.hiddenFirstCount > 0
-                ? 'Keine Hinfahrt mit ${state.stayMinutes} min Aufenthalt '
-                      '— ${state.hiddenFirstCount} kämen knapper an. '
-                      'Kürzeren Aufenthalt wählen.'
-                : 'Keine Hinfahrt gefunden.',
+                ? tr(
+                    'Keine Hinfahrt mit {min} min Aufenthalt — {n} kämen knapper an. Kürzeren Aufenthalt wählen.',
+                    {'min': state.stayMinutes, 'n': state.hiddenFirstCount},
+                  )
+                : tr('Keine Hinfahrt gefunden.'),
           ),
         ),
         if (state.firstEarlierRef != null) _earlierButton(),
@@ -161,7 +164,7 @@ class _PlanBody extends StatelessWidget {
     child: OutlinedButton.icon(
       onPressed: state.isLoading ? null : notifier.loadEarlierFirstLegs,
       icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-      label: const Text('Früher — noch mehr Zeit'),
+      label: Text(tr('Früher — noch mehr Zeit')),
     ),
   );
 }
@@ -178,7 +181,7 @@ class _RouteCard extends StatelessWidget {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(args.deadline),
-      helpText: 'Wann musst du da sein?',
+      helpText: tr('Wann musst du da sein?'),
     );
     if (picked == null) return;
     notifier.setDeadline(
@@ -226,9 +229,14 @@ class _RouteCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Da sein um '
-                        '${DateFormat('HH:mm').format(args.deadline)}'
-                        ' · ${DateFormat('dd.MM.').format(args.deadline.berlin)}',
+                        tr('Da sein um {time} · {date}', {
+                          'time': DateFormat('HH:mm').format(args.deadline),
+                          'date':
+                              (L10n.isEnglish
+                                      ? DateFormat('d MMM', L10n.intlLocale)
+                                      : DateFormat('dd.MM.'))
+                                  .format(args.deadline.berlin),
+                        }),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -294,11 +302,14 @@ class _StayPicker extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Row(
           children: [
-            const Padding(
-              padding: EdgeInsets.only(right: 8),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
               child: Text(
-                'Mind. Aufenthalt',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                tr('Mind. Aufenthalt'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             for (final m in kStayChoices)
@@ -353,9 +364,16 @@ class _StayStrip extends StatelessWidget {
               children: [
                 Text(
                   stay != null
-                      ? 'Aufenthalt in $hubName: ${formatStay(stay)}'
-                      : 'Aufenthalt in $hubName: '
-                            'mind. ${formatStay(Duration(minutes: state.stayMinutes))}',
+                      ? tr('Aufenthalt in {station}: {stay}', {
+                          'station': hubName,
+                          'stay': formatStay(stay),
+                        })
+                      : tr('Aufenthalt in {station}: mind. {stay}', {
+                          'station': hubName,
+                          'stay': formatStay(
+                            Duration(minutes: state.stayMinutes),
+                          ),
+                        }),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: theme.colorScheme.onSecondaryContainer,
@@ -364,9 +382,12 @@ class _StayStrip extends StatelessWidget {
                 if (hubDeparture != null)
                   Text(
                     stay != null
-                        ? 'Weiter um ${DateFormat('HH:mm').format(hubDeparture)}'
-                        : 'Hinfahrt unten wählen · weiter um '
-                              '${DateFormat('HH:mm').format(hubDeparture)}',
+                        ? tr('Weiter um {time}', {
+                            'time': DateFormat('HH:mm').format(hubDeparture),
+                          })
+                        : tr('Hinfahrt unten wählen · weiter um {time}', {
+                            'time': DateFormat('HH:mm').format(hubDeparture),
+                          }),
                     style: TextStyle(
                       fontSize: 11,
                       color: theme.colorScheme.onSecondaryContainer,
@@ -422,7 +443,7 @@ class _SectionHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Etappe $index · $title',
+                  tr('Etappe {n} · {title}', {'n': index, 'title': title}),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -484,8 +505,8 @@ class _FirstLegOption extends StatelessWidget {
                 Expanded(
                   child: Text(
                     stay != null
-                        ? '${formatStay(stay)} Aufenthalt'
-                        : 'Aufenthalt unbekannt',
+                        ? tr('{stay} Aufenthalt', {'stay': formatStay(stay)})
+                        : tr('Aufenthalt unbekannt'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: selected ? theme.colorScheme.primary : null,
@@ -494,7 +515,7 @@ class _FirstLegOption extends StatelessWidget {
                 ),
                 if (selected)
                   Text(
-                    'gewählt',
+                    tr('gewählt'),
                     style: TextStyle(
                       fontSize: 11,
                       color: theme.colorScheme.primary,
@@ -537,10 +558,12 @@ class _SaveBar extends ConsumerWidget {
           icon: const Icon(Icons.bookmark_add_outlined),
           label: Text(
             first == null
-                ? 'Hinfahrt wählen'
+                ? tr('Hinfahrt wählen')
                 : stay != null
-                ? 'Beide Etappen speichern (${formatStay(stay)} Pause)'
-                : 'Beide Etappen speichern',
+                ? tr('Beide Etappen speichern ({stay} Pause)', {
+                    'stay': formatStay(stay),
+                  })
+                : tr('Beide Etappen speichern'),
           ),
         ),
       ),
@@ -570,9 +593,15 @@ class _SaveBar extends ConsumerWidget {
         duration: const Duration(seconds: 3),
         content: Text(
           added == 0
-              ? 'Beide Etappen sind schon im Reiseplan.'
-              : 'Als $added einzelne Etappe${added > 1 ? 'n' : ''} '
-                    'im Reiseplan — nicht als eine Verbindung.',
+              ? tr('Beide Etappen sind schon im Reiseplan.')
+              : added == 1
+              ? tr(
+                  'Als 1 einzelne Etappe im Reiseplan — nicht als eine Verbindung.',
+                )
+              : tr(
+                  'Als {n} einzelne Etappen im Reiseplan — nicht als eine Verbindung.',
+                  {'n': added},
+                ),
         ),
       ),
     );

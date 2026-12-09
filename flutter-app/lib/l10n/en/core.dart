@@ -181,7 +181,7 @@ const Map<String, String> enCore = {
   // ---- core: missed connection, offline package, stop poles ----
   'Anschluss verpasst': 'Connection missed',
   'Zug verpasst': 'Train missed',
-  'Reiseplan': 'Journey plan',
+  'Reiseplan': 'Itinerary',
   'Wagenreihung': 'Coach sequence',
   'Bahnhofskarten': 'Station maps',
   'Kartenkacheln': 'Map tiles',
