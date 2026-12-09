@@ -1,6 +1,8 @@
 import 'package:libre_location/libre_location.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../l10n/l10n.dart';
+
 /// Thrown when we can't get the user's position, with a German message ready
 /// to show in a SnackBar.
 class LocationException implements Exception {
@@ -25,8 +27,10 @@ class LocationService {
   /// Android 11+ may open the app-permission page for this second step.
   Future<void> ensureBackgroundPermission() async {
     if (!await LibreLocation.isLocationServiceEnabled()) {
-      throw const LocationException(
-        'Standortdienste sind aus. Bitte in den Geräteeinstellungen aktivieren.',
+      throw LocationException(
+        tr(
+          'Standortdienste sind aus. Bitte in den Geräteeinstellungen aktivieren.',
+        ),
       );
     }
 
@@ -35,18 +39,20 @@ class LocationService {
       permission = await LibreLocation.requestPermission();
     }
     if (permission == LocationPermission.deniedForever) {
-      throw const LocationException(
-        'Standortzugriff ist dauerhaft abgelehnt. Erlaube in den '
-        'App-Einstellungen „Immer“ bzw. „Jederzeit“.',
+      throw LocationException(
+        tr(
+          'Standortzugriff ist dauerhaft abgelehnt. Erlaube in den App-Einstellungen „Immer“ bzw. „Jederzeit“.',
+        ),
       );
     }
     if (permission == LocationPermission.whileInUse) {
       permission = await LibreLocation.requestAlwaysPermission();
     }
     if (permission != LocationPermission.always) {
-      throw const LocationException(
-        'Für den Hintergrundalarm bitte den Standortzugriff „Immer“ bzw. '
-        '„Jederzeit“ erlauben und den Schalter danach erneut aktivieren.',
+      throw LocationException(
+        tr(
+          'Für den Hintergrundalarm bitte den Standortzugriff „Immer“ bzw. „Jederzeit“ erlauben und den Schalter danach erneut aktivieren.',
+        ),
       );
     }
   }
@@ -55,8 +61,10 @@ class LocationService {
   /// Throws [LocationException] with a user-facing German message on failure.
   Future<UserFix> currentFix() async {
     if (!await LibreLocation.isLocationServiceEnabled()) {
-      throw const LocationException(
-        'Standortdienste sind aus. Bitte in den Geräteeinstellungen aktivieren.',
+      throw LocationException(
+        tr(
+          'Standortdienste sind aus. Bitte in den Geräteeinstellungen aktivieren.',
+        ),
       );
     }
 
@@ -65,14 +73,15 @@ class LocationService {
       permission = await LibreLocation.requestPermission();
     }
     if (permission == LocationPermission.denied) {
-      throw const LocationException(
-        'Standortzugriff abgelehnt. Tippe erneut, um zu erlauben.',
+      throw LocationException(
+        tr('Standortzugriff abgelehnt. Tippe erneut, um zu erlauben.'),
       );
     }
     if (permission == LocationPermission.deniedForever) {
-      throw const LocationException(
-        'Standortzugriff dauerhaft abgelehnt. Bitte in den App-Einstellungen '
-        'erlauben.',
+      throw LocationException(
+        tr(
+          'Standortzugriff dauerhaft abgelehnt. Bitte in den App-Einstellungen erlauben.',
+        ),
       );
     }
 
@@ -82,9 +91,10 @@ class LocationService {
       );
       return UserFix(LatLng(pos.latitude, pos.longitude), pos.accuracy);
     } catch (_) {
-      throw const LocationException(
-        'Standort konnte nicht ermittelt werden. Bitte im Freien erneut '
-        'versuchen.',
+      throw LocationException(
+        tr(
+          'Standort konnte nicht ermittelt werden. Bitte im Freien erneut versuchen.',
+        ),
       );
     }
   }

@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_log.dart';
 import '../core/constants.dart';
 import '../core/request_coalescer.dart';
+import '../l10n/l10n.dart';
 import '../models/bahnbonus.dart';
 import '../models/db_account.dart';
 import '../models/db_ticket.dart';
@@ -35,8 +36,8 @@ class DbAccountException implements Exception {
 /// granted this installation a BahnBonus token. The two public OAuth clients
 /// are intentionally separate at DB.
 class DbBahnBonusAuthorizationRequired extends DbAccountException {
-  const DbBahnBonusAuthorizationRequired()
-    : super('BahnBonus muss einmalig verknüpft werden', 403);
+  DbBahnBonusAuthorizationRequired()
+    : super(tr('BahnBonus muss einmalig verknüpft werden'), 403);
 }
 
 /// Komfort-Check-in failed. [message] is ready for the user: DB sends its own
@@ -73,12 +74,13 @@ class DbKciException implements Exception {
     final message = (text != null && text.trim().isNotEmpty)
         ? text.trim()
         : switch (code) {
-            'TOKEN' || 'EKTOKEN' => 'Anmeldung für den Check-in abgelaufen.',
-            'VALIDIERUNG' => 'Die Angaben passen nicht zum Ticket.',
-            'RETRY' => 'Gerade zu viele Anfragen. Bitte gleich nochmal.',
-            _ =>
-              'Komfort-Check-in nicht möglich (HTTP ${res.statusCode}'
-                  '${typ != null ? ', $typ' : ''}).',
+            'TOKEN' ||
+            'EKTOKEN' => tr('Anmeldung für den Check-in abgelaufen.'),
+            'VALIDIERUNG' => tr('Die Angaben passen nicht zum Ticket.'),
+            'RETRY' => tr('Gerade zu viele Anfragen. Bitte gleich nochmal.'),
+            _ => tr('Komfort-Check-in nicht möglich (HTTP {code}).', {
+              'code': '${res.statusCode}${typ != null ? ', $typ' : ''}',
+            }),
           };
     return DbKciException(
       message,
@@ -115,21 +117,30 @@ class DbManualOrderException implements Exception {
       }
     } catch (_) {}
     final message = switch (typ) {
-      'AUFTRAG_NICHT_GEFUNDEN' || 'AUFTRAG_NOT_FOUND' =>
+      'AUFTRAG_NICHT_GEFUNDEN' || 'AUFTRAG_NOT_FOUND' => tr(
         'Kein Ticket gefunden. Prüfe Auftragsnummer und Nachnamen.',
-      'AUFTRAG_LOGIN_REQUIRED' =>
-        'Dieses Ticket lässt sich nur mit dem DB-Konto laden, mit dem es '
-            'gebucht wurde.',
-      'AUFTRAG_KEIN_ANONYMES_LADEN_ERLAUBT' =>
+      ),
+      'AUFTRAG_LOGIN_REQUIRED' => tr(
+        'Dieses Ticket lässt sich nur mit dem DB-Konto laden, mit dem es gebucht wurde.',
+      ),
+      'AUFTRAG_KEIN_ANONYMES_LADEN_ERLAUBT' => tr(
         'Dieses Ticket darf die Bahn nicht ohne Anmeldung herausgeben.',
-      'AUFTRAG_NOT_SUPPORTED' => 'Diese Ticketart kann die App nicht laden.',
-      'AUFTRAG_KEIN_FOLGEAUFTRAG' =>
+      ),
+      'AUFTRAG_NOT_SUPPORTED' => tr(
+        'Diese Ticketart kann die App nicht laden.',
+      ),
+      'AUFTRAG_KEIN_FOLGEAUFTRAG' => tr(
         'Dieser Auftrag lässt sich nicht hinzufügen.',
-      _ when code == 'VALIDIERUNG' || res.statusCode == 400 =>
+      ),
+      _ when code == 'VALIDIERUNG' || res.statusCode == 400 => tr(
         'Die Auftragsnummer ist ungültig.',
-      _ when res.statusCode == 429 =>
+      ),
+      _ when res.statusCode == 429 => tr(
         'Zu viele Anfragen. Bitte in ein paar Minuten erneut versuchen.',
-      _ => 'Ticket konnte nicht geladen werden (HTTP ${res.statusCode}).',
+      ),
+      _ => tr('Ticket konnte nicht geladen werden (HTTP {code}).', {
+        'code': res.statusCode,
+      }),
     };
     return DbManualOrderException(message, status: res.statusCode, typ: typ);
   }
@@ -299,11 +310,11 @@ class DbAccountService {
       final err =
           returned.queryParameters['error_description'] ??
           returned.queryParameters['error'] ??
-          'Kein Autorisierungscode erhalten';
+          tr('Kein Autorisierungscode erhalten');
       throw DbAccountException(err);
     }
     if (returnedState != state) {
-      throw const DbAccountException('State stimmt nicht überein (Abbruch)');
+      throw DbAccountException(tr('State stimmt nicht überein (Abbruch)'));
     }
 
     final token = await _exchangeCode(code, verifier);
@@ -330,7 +341,7 @@ class DbAccountService {
         .timeout(_timeout);
     if (res.statusCode != 200) {
       throw DbAccountException(
-        'Anmeldung fehlgeschlagen: ${res.body}',
+        tr('Anmeldung fehlgeschlagen: {body}', {'body': res.body}),
         res.statusCode,
       );
     }
@@ -429,7 +440,7 @@ class DbAccountService {
     final refresh = token['refresh_token'] as String?;
     final expiresIn = (token['expires_in'] as num?)?.toInt();
     if (access == null) {
-      throw const DbAccountException('Token-Antwort ohne access_token');
+      throw DbAccountException(tr('Token-Antwort ohne access_token'));
     }
     _accessToken = access;
     _expiresAt = expiresIn != null
@@ -469,9 +480,7 @@ class DbAccountService {
     final refresh = token['refresh_token'] as String?;
     final expiresIn = (token['expires_in'] as num?)?.toInt();
     if (access == null) {
-      throw const DbAccountException(
-        'BahnBonus-Token-Antwort ohne access_token',
-      );
+      throw DbAccountException(tr('BahnBonus-Token-Antwort ohne access_token'));
     }
     _bahnBonusAccessToken = access;
     _bahnBonusExpiresAt = expiresIn != null
@@ -556,15 +565,15 @@ class DbAccountService {
     final returned = Uri.parse(result);
     final code = returned.queryParameters['code'];
     if (returned.queryParameters['state'] != state) {
-      throw const DbAccountException(
-        'BahnBonus-Autorisierung: State stimmt nicht überein',
+      throw DbAccountException(
+        tr('BahnBonus-Autorisierung: State stimmt nicht überein'),
       );
     }
     if (code == null) {
       final message =
           returned.queryParameters['error_description'] ??
           returned.queryParameters['error'] ??
-          'BahnBonus-Autorisierung abgebrochen';
+          tr('BahnBonus-Autorisierung abgebrochen');
       throw DbAccountException(message);
     }
     final res = await _client
@@ -582,7 +591,7 @@ class DbAccountService {
         .timeout(_timeout);
     if (res.statusCode != 200) {
       throw DbAccountException(
-        'BahnBonus-Autorisierung fehlgeschlagen',
+        tr('BahnBonus-Autorisierung fehlgeschlagen'),
         res.statusCode,
       );
     }
@@ -601,9 +610,9 @@ class DbAccountService {
     final refresh = await _refreshBahnBonus();
     if (refresh == _RefreshOutcome.success) return;
     if (refresh == _RefreshOutcome.transient) {
-      throw const DbAccountException('BahnBonus ist temporär nicht erreichbar');
+      throw DbAccountException(tr('BahnBonus ist temporär nicht erreichbar'));
     }
-    if (!connect) throw const DbBahnBonusAuthorizationRequired();
+    if (!connect) throw DbBahnBonusAuthorizationRequired();
     await _authorizeBahnBonus();
   }
 
@@ -828,11 +837,11 @@ class DbAccountService {
         final r = await _refresh();
         if (r == _RefreshOutcome.rejected) {
           await logout();
-          throw const DbAccountException('Sitzung abgelaufen', 401);
+          throw DbAccountException(tr('Sitzung abgelaufen'), 401);
         }
         if (r == _RefreshOutcome.transient) {
-          throw const DbAccountException(
-            'Anmeldung temporär nicht erreichbar',
+          throw DbAccountException(
+            tr('Anmeldung temporär nicht erreichbar'),
             null,
           );
         }
@@ -877,8 +886,8 @@ class DbAccountService {
           throw DbAccountException('Unbekannte Methode $method');
       }
     } on TimeoutException {
-      throw const DbAccountException(
-        'Zeitüberschreitung – die Bahn antwortet nicht.',
+      throw DbAccountException(
+        tr('Zeitüberschreitung – die Bahn antwortet nicht.'),
       );
     }
 
@@ -932,10 +941,10 @@ class DbAccountService {
       // start. Now transient errors keep the tokens for the next try.
       if (r == _RefreshOutcome.rejected) {
         await logout();
-        throw const DbAccountException('Sitzung abgelaufen', 401);
+        throw DbAccountException(tr('Sitzung abgelaufen'), 401);
       }
-      throw const DbAccountException(
-        'Sitzung temporär nicht erreichbar — bitte erneut versuchen',
+      throw DbAccountException(
+        tr('Sitzung temporär nicht erreichbar — bitte erneut versuchen'),
         null,
       );
     }
@@ -1111,12 +1120,10 @@ class DbAccountService {
         );
       }
       if (refresh == _RefreshOutcome.transient) {
-        throw const DbAccountException(
-          'BahnBonus ist temporär nicht erreichbar',
-        );
+        throw DbAccountException(tr('BahnBonus ist temporär nicht erreichbar'));
       }
       await _clearBahnBonusTokens();
-      throw const DbBahnBonusAuthorizationRequired();
+      throw DbBahnBonusAuthorizationRequired();
     }
     return res;
   }
@@ -1228,7 +1235,8 @@ class DbAccountService {
       }
     } catch (_) {}
     throw DbAccountException(
-      msg ?? 'Einlösen fehlgeschlagen (HTTP ${res.statusCode})',
+      msg ??
+          tr('Einlösen fehlgeschlagen (HTTP {code})', {'code': res.statusCode}),
       res.statusCode,
     );
   }
@@ -1507,8 +1515,8 @@ class DbAccountService {
             )
             .timeout(_timeout);
       } on TimeoutException {
-        throw const DbManualOrderException(
-          'Zeitüberschreitung – die Bahn antwortet nicht.',
+        throw DbManualOrderException(
+          tr('Zeitüberschreitung – die Bahn antwortet nicht.'),
         );
       }
       if (res.statusCode != 200) {
@@ -1532,8 +1540,8 @@ class DbAccountService {
         tag: 'db-account',
       );
       if (tickets.isEmpty) {
-        throw const DbManualOrderException(
-          'Die Bahn hat zu diesem Auftrag kein Ticket geliefert.',
+        throw DbManualOrderException(
+          tr('Die Bahn hat zu diesem Auftrag kein Ticket geliefert.'),
         );
       }
       return (tickets: tickets, accessToken: token);
@@ -1597,8 +1605,8 @@ class DbAccountService {
                 .post(uri, headers: headers, body: bytes)
                 .timeout(_timeout);
     } on TimeoutException {
-      throw const DbKciException(
-        'Zeitüberschreitung – die Bahn antwortet nicht.',
+      throw DbKciException(
+        tr('Zeitüberschreitung – die Bahn antwortet nicht.'),
       );
     }
   }

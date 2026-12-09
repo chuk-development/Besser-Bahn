@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/constants.dart';
 import '../core/user_agent_client.dart';
+import '../l10n/l10n.dart';
 import '../models/traewelling_models.dart';
 import 'oauth_browser.dart';
 
@@ -148,7 +149,7 @@ class TraewellingService {
     // answer to tell a healthy session from a powerless one.
     final granted = (token['scope'] as String?)?.trim();
     if (access == null) {
-      throw const TraewellingException('Token-Antwort ohne access_token');
+      throw TraewellingException(tr('Token-Antwort ohne access_token'));
     }
     _accessToken = access;
     _expiresAt = expiresIn != null
@@ -222,18 +223,18 @@ class TraewellingService {
       final err =
           returned.queryParameters['error_description'] ??
           returned.queryParameters['error'] ??
-          'Kein Autorisierungscode erhalten';
+          tr('Kein Autorisierungscode erhalten');
       throw TraewellingException(err);
     }
     if (returnedState != state) {
-      throw const TraewellingException('State stimmt nicht überein (Abbruch)');
+      throw TraewellingException(tr('State stimmt nicht überein (Abbruch)'));
     }
 
     final token = await _exchangeCode(code, verifier);
     await _storeTokens(token);
     final user = await currentUser();
     if (user == null) {
-      throw const TraewellingException('Profil konnte nicht geladen werden');
+      throw TraewellingException(tr('Profil konnte nicht geladen werden'));
     }
     return user;
   }
@@ -257,7 +258,7 @@ class TraewellingService {
         .timeout(_kTimeout);
     if (res.statusCode != 200) {
       throw TraewellingException(
-        'Token-Tausch fehlgeschlagen: ${res.body}',
+        tr('Token-Tausch fehlgeschlagen: {body}', {'body': res.body}),
         res.statusCode,
       );
     }
@@ -326,7 +327,7 @@ class TraewellingService {
   }) async {
     if (_accessToken == null) await _loadTokens();
     if (_accessToken == null) {
-      throw const TraewellingException('Nicht angemeldet', 401);
+      throw TraewellingException(tr('Nicht angemeldet'), 401);
     }
 
     final uri = Uri.parse(
@@ -360,8 +361,10 @@ class TraewellingService {
           throw TraewellingException('Unbekannte Methode $method');
       }
     } on TimeoutException {
-      throw const TraewellingException(
-        'Zeitüberschreitung – Träwelling antwortet nicht. Erneut versuchen.',
+      throw TraewellingException(
+        tr(
+          'Zeitüberschreitung – Träwelling antwortet nicht. Erneut versuchen.',
+        ),
       );
     }
 
@@ -378,12 +381,12 @@ class TraewellingService {
         case _TrwlRefresh.transient:
           // Keep the session: we don't know it's dead, only that we couldn't
           // ask right now (#39).
-          throw const TraewellingException(
-            'Träwelling ist gerade nicht erreichbar. Erneut versuchen.',
+          throw TraewellingException(
+            tr('Träwelling ist gerade nicht erreichbar. Erneut versuchen.'),
           );
         case _TrwlRefresh.rejected:
           await _clearTokens();
-          throw const TraewellingException('Sitzung abgelaufen', 401);
+          throw TraewellingException(tr('Sitzung abgelaufen'), 401);
       }
     }
     if (res.statusCode == 403 && _isMissingScope(res)) {
@@ -393,9 +396,10 @@ class TraewellingService {
       // Drop it: the Träwelling card falls back to "verbinden" and the next
       // login asks for the explicit scopes.
       await _clearTokens();
-      throw const TraewellingException(
-        'Träwelling hat der App keine Berechtigungen erteilt. '
-        'Bitte in den Einstellungen neu mit Träwelling verbinden.',
+      throw TraewellingException(
+        tr(
+          'Träwelling hat der App keine Berechtigungen erteilt. Bitte in den Einstellungen neu mit Träwelling verbinden.',
+        ),
         403,
       );
     }
@@ -427,7 +431,7 @@ class TraewellingService {
       final j = json.decode(res.body);
       if (j is Map && j['message'] is String) return j['message'] as String;
     } catch (_) {}
-    return 'Fehler ${res.statusCode}';
+    return tr('Fehler {code}', {'code': res.statusCode});
   }
 
   // --- User / profile -------------------------------------------------------
@@ -585,8 +589,8 @@ class TraewellingService {
       },
     );
     if (res.statusCode == 409) {
-      throw const CheckinCollisionException(
-        'Du bist bereits für eine überlappende Fahrt eingecheckt.',
+      throw CheckinCollisionException(
+        tr('Du bist bereits für eine überlappende Fahrt eingecheckt.'),
       );
     }
     final data = _data(res);
@@ -620,7 +624,9 @@ class TraewellingService {
     final stations = await searchStations(boardingName);
     if (stations.isEmpty) {
       throw TraewellingException(
-        'Bahnhof „$boardingName" bei Träwelling nicht gefunden.',
+        tr('Bahnhof „{station}" bei Träwelling nicht gefunden.', {
+          'station': boardingName,
+        }),
       );
     }
 
@@ -643,7 +649,9 @@ class TraewellingService {
     }
     if (found == null || match == null) {
       throw TraewellingException(
-        'Abfahrt „$lineName" um diese Zeit nicht gefunden.',
+        tr('Abfahrt „{line}" um diese Zeit nicht gefunden.', {
+          'line': lineName,
+        }),
       );
     }
     final station = found;
@@ -661,7 +669,9 @@ class TraewellingService {
       orElse: () => after.isNotEmpty
           ? after.last
           : (throw TraewellingException(
-              'Ziel „$alightingName" nicht im Laufweg.',
+              tr('Ziel „{station}" nicht im Laufweg.', {
+                'station': alightingName,
+              }),
             )),
     );
 
@@ -673,7 +683,7 @@ class TraewellingService {
     final arrTime =
         dest.arrivalPlanned ?? dest.arrivalReal ?? dest.departurePlanned;
     if (arrTime == null) {
-      throw const TraewellingException('Ankunftszeit am Ziel fehlt.');
+      throw TraewellingException(tr('Ankunftszeit am Ziel fehlt.'));
     }
 
     return checkin(

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../core/app_log.dart';
+import '../l10n/l10n.dart';
 import '../router/app_router.dart';
 import '../screens/auth/oauth_webview_screen.dart';
 
@@ -69,11 +70,12 @@ class OAuthBrowser {
   static Future<String> authenticate({
     required String url,
     required String callbackUrlScheme,
-    String title = 'Anmeldung',
+    String? title,
   }) async {
+    final heading = title ?? tr('Anmeldung');
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
-        final result = await showWebView(url, callbackUrlScheme, title);
+        final result = await showWebView(url, callbackUrlScheme, heading);
         if (result == null) throw const OAuthCanceled();
         return result;
       } on OAuthCanceled {
