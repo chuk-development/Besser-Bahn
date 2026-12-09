@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/trip_progress.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 /// Compact on-board progress strip meant to live INSIDE another card (e.g. the
@@ -55,8 +56,11 @@ class _TripProgressInlineState extends State<TripProgressInline> {
             Expanded(
               child: Text(
                 p.minutesToArrival <= 0
-                    ? 'Ankunft jetzt'
-                    : 'Noch ${_dur(p.minutesToArrival)} bis ${p.destinationName}',
+                    ? tr('Ankunft jetzt')
+                    : tr('Noch {time} bis {station}', {
+                        'time': _dur(p.minutesToArrival),
+                        'station': p.destinationName,
+                      }),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -83,8 +87,14 @@ class _TripProgressInlineState extends State<TripProgressInline> {
         if (p.nextTransferStation != null) ...[
           const SizedBox(height: 6),
           Text(
-            'Umstieg in ${p.nextTransferStation}'
-            '${p.minutesToTransfer != null ? ' · in ${_dur(p.minutesToTransfer!)}' : ''}',
+            p.minutesToTransfer != null
+                ? tr('Umstieg in {station} · in {time}', {
+                    'station': p.nextTransferStation,
+                    'time': _dur(p.minutesToTransfer!),
+                  })
+                : tr('Umstieg in {station}', {
+                    'station': p.nextTransferStation,
+                  }),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -95,8 +105,8 @@ class _TripProgressInlineState extends State<TripProgressInline> {
   }
 
   String _dur(int minutes) {
-    if (minutes < 60) return '$minutes Min';
+    if (minutes < 60) return tr('{n} Min', {'n': minutes});
     final h = minutes ~/ 60, m = minutes % 60;
-    return m == 0 ? '$h h' : '$h h $m Min';
+    return m == 0 ? '$h h' : tr('{h} h {m} Min', {'h': h, 'm': m});
   }
 }

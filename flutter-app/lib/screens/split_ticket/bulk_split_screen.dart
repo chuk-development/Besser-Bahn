@@ -8,6 +8,7 @@ import '../../providers/split_ticket_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/dticket_optimizer.dart';
 import '../../widgets/app_nav_bar.dart';
+import '../../l10n/l10n.dart';
 
 /// Bulk price comparison: take the connections from one search and show, for
 /// each departure, the direct fare vs the cheapest split — so the rider can
@@ -103,11 +104,11 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(dMode ? 'D-Ticket-Optimierer' : 'Preisvergleich'),
+        title: Text(dMode ? tr('D-Ticket-Optimierer') : tr('Preisvergleich')),
         actions: [
           if (state.running)
             IconButton(
-              tooltip: 'Abbrechen',
+              tooltip: tr('Abbrechen'),
               icon: const Icon(Icons.stop_circle_outlined),
               onPressed: () => ref.read(bulkSplitProvider.notifier).cancel(),
             ),
@@ -120,16 +121,19 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
-                    label: Text('Gesamtpreis'),
-                    icon: Icon(Icons.euro, size: 16),
+                    label: Text(tr('Gesamtpreis')),
+                    icon: const Icon(Icons.euro, size: 16),
                   ),
                   ButtonSegment(
                     value: true,
-                    label: Text('Zuzahlung'),
-                    icon: Icon(Icons.confirmation_number_outlined, size: 16),
+                    label: Text(tr('Zuzahlung')),
+                    icon: const Icon(
+                      Icons.confirmation_number_outlined,
+                      size: 16,
+                    ),
                   ),
                 ],
                 selected: {dMode},
@@ -146,9 +150,18 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
                 children: [
                   Text(
                     state.running
-                        ? '${dMode ? 'Prüfe Zuzahlung' : 'Prüfe Split-Tickets'} '
-                              '… ${state.doneCount}/${state.total}'
-                        : 'Fertig — ${state.total} Verbindungen verglichen',
+                        ? dMode
+                              ? tr('Prüfe Zuzahlung … {done}/{total}', {
+                                  'done': state.doneCount,
+                                  'total': state.total,
+                                })
+                              : tr('Prüfe Split-Tickets … {done}/{total}', {
+                                  'done': state.doneCount,
+                                  'total': state.total,
+                                })
+                        : tr('Fertig — {n} Verbindungen verglichen', {
+                            'n': state.total,
+                          }),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -183,8 +196,8 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
                         children: [
                           Text(
                             dMode
-                                ? 'Geringste Zuzahlung'
-                                : 'Günstigste Abfahrt',
+                                ? tr('Geringste Zuzahlung')
+                                : tr('Günstigste Abfahrt'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onPrimaryContainer
                                   .withAlpha(190),
@@ -193,7 +206,7 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
                           Text(
                             dMode
                                 ? '${best.label}  ·  '
-                                      '${bestQuote!.fullyCovered ? 'D-Ticket reicht' : '+${bestQuote.surchargeFormatted}'}'
+                                      '${bestQuote!.fullyCovered ? tr('D-Ticket reicht') : '+${bestQuote.surchargeFormatted}'}'
                                 : '${best.label}  ·  '
                                       '${best.bestPrice!.toStringAsFixed(2)} €'
                                       '${best.splitWins ? ' (Split)' : ''}',
@@ -216,11 +229,12 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text(
               dMode
-                  ? 'Zuzahlung = was zusätzlich zum Deutschlandticket zu '
-                        'kaufen ist. Split-Tickets haben kein Anschluss-Recht — '
-                        'bei Verspätung liegt das Risiko beim Fahrgast.'
-                  : 'Split-Tickets haben kein Anschluss-Recht — bei Verspätung '
-                        'liegt das Risiko beim Fahrgast.',
+                  ? tr(
+                      'Zuzahlung = was zusätzlich zum Deutschlandticket zu kaufen ist. Split-Tickets haben kein Anschluss-Recht — bei Verspätung liegt das Risiko beim Fahrgast.',
+                    )
+                  : tr(
+                      'Split-Tickets haben kein Anschluss-Recht — bei Verspätung liegt das Risiko beim Fahrgast.',
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -273,7 +287,7 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             Text(
-              dMode ? 'Zuzahlung n/v' : 'Split n/v',
+              dMode ? tr('Zuzahlung n/v') : tr('Split n/v'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
@@ -286,7 +300,7 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
         // printing a 0 that would sort straight to the top.
         if (quote == null) {
           return Text(
-            'Zuzahlung unklar',
+            tr('Zuzahlung unklar'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -344,22 +358,24 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
       if (row.status != BulkRowStatus.done) return ('', false);
       if (dMode) {
         if (quote == null) return ('', false);
-        if (quote.fullyCovered) return ('D-Ticket reicht', true);
+        if (quote.fullyCovered) return (tr('D-Ticket reicht'), true);
         if (quote.savesMoney) {
           return (
-            'D-Ticket spart −${quote.saving!.toStringAsFixed(2)} €',
+            tr('D-Ticket spart −{amount} €', {
+              'amount': quote.saving!.toStringAsFixed(2),
+            }),
             true,
           );
         }
         // Pure long-distance: the ticket is worth nothing here. Better said out
         // loud than dressed up as a saving.
-        return ('D-Ticket bringt hier nichts', false);
+        return (tr('D-Ticket bringt hier nichts'), false);
       }
       if (splitWins) {
         final save = (row.directPrice! - row.splitPrice!).toStringAsFixed(2);
         return ('Split −$save €', true);
       }
-      return ('Direkt am günstigsten', false);
+      return (tr('Direkt am günstigsten'), false);
     }
 
     final (verdictText, verdictWin) = verdict();
@@ -390,7 +406,7 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${_dur(row.duration)} · '
-                          '${row.transfers == 0 ? 'direkt' : '${row.transfers}× umst.'} · '
+                          '${row.transfers == 0 ? tr('direkt') : tr('{n}× umst.', {'n': row.transfers})} · '
                           '${row.trains}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -452,9 +468,9 @@ class _BulkSplitScreenState extends ConsumerState<BulkSplitScreen> {
     if (row.status == BulkRowStatus.pending ||
         row.status == BulkRowStatus.running) {
       messenger.showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
-          content: Text('Diese Verbindung wird noch geprüft.'),
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(tr('Diese Verbindung wird noch geprüft.')),
         ),
       );
       return;

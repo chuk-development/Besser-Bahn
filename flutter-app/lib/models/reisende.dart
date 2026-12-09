@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
 import 'split_ticket.dart';
 
 /// Traveller / discount models for the DB Vendo journey search
@@ -26,17 +27,23 @@ enum TravelerType {
   hund('HUND', 'Hund', '', null, false);
 
   final String vendoKey;
-  final String label;
-  final String ageBand;
+  final String labelDe;
+  final String ageBandDe;
   final int? defaultAge;
   final bool discountable;
   const TravelerType(
     this.vendoKey,
-    this.label,
-    this.ageBand,
+    this.labelDe,
+    this.ageBandDe,
     this.defaultAge,
     this.discountable,
   );
+
+  /// A real person (has an age band) vs. a bike/dog slot.
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
+
+  String get ageBand => tr(ageBandDe);
 
   /// A real person (has an age band) vs. a bike/dog slot.
   bool get isPerson => defaultAge != null;
@@ -100,9 +107,12 @@ enum Reduction {
   klimaAt('KLIMATICKET_OE KLASSE_2', 'KlimaTicket (AT)', false);
 
   final String vendoKey;
-  final String label;
+  final String labelDe;
   final bool isBahnCard;
-  const Reduction(this.vendoKey, this.label, this.isBahnCard);
+  const Reduction(this.vendoKey, this.labelDe, this.isBahnCard);
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 
   static Reduction byKey(String key) =>
       values.firstWhere((r) => r.vendoKey == key, orElse: () => none);
@@ -151,8 +161,11 @@ enum SbaOption {
   );
 
   final String vendoKey;
-  final String label;
-  const SbaOption(this.vendoKey, this.label);
+  final String labelDe;
+  const SbaOption(this.vendoKey, this.labelDe);
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 
   static SbaOption byKey(String key) =>
       values.firstWhere((s) => s.vendoKey == key, orElse: () => none);
@@ -291,12 +304,16 @@ class SearchParty {
   String get summary {
     final parts = <String>[];
     if (personCount > 0) {
-      parts.add(personCount == 1 ? '1 Reisende·r' : '$personCount Reisende');
+      parts.add(
+        personCount == 1
+            ? tr('1 Reisende·r')
+            : tr('{n} Reisende', {'n': personCount}),
+      );
     }
     if (hasBike) parts.add('🚲');
     if (hasDog) parts.add('🐶');
-    if (parts.isEmpty) parts.add('0 Reisende');
-    final klasse = firstClass ? '1. Kl.' : '2. Kl.';
+    if (parts.isEmpty) parts.add(tr('{n} Reisende', {'n': 0}));
+    final klasse = firstClass ? tr('1. Kl.') : tr('2. Kl.');
     return '${parts.join(', ')} · $klasse';
   }
 

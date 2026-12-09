@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../providers/prediction_provider.dart';
 
@@ -34,9 +35,14 @@ class PredictionBadge extends ConsumerWidget {
         if (p == null || !p.hasAny) return const SizedBox.shrink();
         final pills = <Widget>[
           if (p.verbindungsscore != null)
-            _pill(context, Icons.alt_route, 'Anschluss', p.verbindungsscore!),
+            _pill(
+              context,
+              Icons.alt_route,
+              tr('Anschluss'),
+              p.verbindungsscore!,
+            ),
           if (p.puenktlichkeit != null)
-            _pill(context, Icons.schedule, 'Pünktlich', p.puenktlichkeit!),
+            _pill(context, Icons.schedule, tr('Pünktlich'), p.puenktlichkeit!),
         ];
         if (pills.isEmpty) return const SizedBox.shrink();
         return axis == Axis.vertical
@@ -190,13 +196,13 @@ class LegPredictionBadge extends ConsumerWidget {
       if (pair?.verbindungsscore != null)
         PredictionPill(
           icon: Icons.alt_route,
-          label: 'Anschluss',
+          label: tr('Anschluss'),
           score: pair!.verbindungsscore!,
         ),
       if (self?.puenktlichkeit != null)
         PredictionPill(
           icon: Icons.schedule,
-          label: 'Pünktlich',
+          label: tr('Pünktlich'),
           score: self!.puenktlichkeit!,
         ),
     ];

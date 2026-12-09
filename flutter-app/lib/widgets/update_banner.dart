@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/l10n.dart';
 import '../providers/settings_provider.dart';
 import '../services/update_check_service.dart';
 
@@ -54,7 +55,9 @@ class UpdateBanner extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Version ${info.latestVersion} ist da — tippen zum Laden',
+                    tr('Version {version} ist da — tippen zum Laden', {
+                      'version': info.latestVersion,
+                    }),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                       fontWeight: FontWeight.w600,
@@ -62,7 +65,7 @@ class UpdateBanner extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Nicht mehr anzeigen',
+                  tooltip: tr('Nicht mehr anzeigen'),
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
                     Icons.close,
@@ -101,16 +104,19 @@ class UpdateBanner extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Version ${info.latestVersion} ist da',
+                        tr('Version {version} ist da', {
+                          'version': info.latestVersion,
+                        }),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
                       ),
                       Text(
-                        'Du hast ${info.currentVersion}. Das Update lädst du '
-                        'auf GitHub herunter und installierst es über die alte '
-                        'Version — deine Daten bleiben.',
+                        tr(
+                          'Du hast {version}. Das Update lädst du auf GitHub herunter und installierst es über die alte Version — deine Daten bleiben.',
+                          {'version': info.currentVersion},
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
@@ -125,14 +131,14 @@ class UpdateBanner extends ConsumerWidget {
               children: [
                 TextButton(
                   onPressed: () => UpdateCheckService.skip(info.latestVersion),
-                  child: const Text('Überspringen'),
+                  child: Text(tr('Überspringen')),
                 ),
                 const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: () =>
                       _open(context, info.apkUrl ?? info.releasePageUrl),
                   icon: const Icon(Icons.download, size: 18),
-                  label: const Text('Herunterladen'),
+                  label: Text(tr('Herunterladen')),
                 ),
               ],
             ),
@@ -155,7 +161,7 @@ class UpdateBanner extends ConsumerWidget {
     }
     if (!ok) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Konnte den Link nicht öffnen.')),
+        SnackBar(content: Text(tr('Konnte den Link nicht öffnen.'))),
       );
     }
   }

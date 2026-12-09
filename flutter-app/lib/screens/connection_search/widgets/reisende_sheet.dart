@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../models/reisende.dart';
 
 /// Bottom sheet to edit the "Reisende & Klasse" selection — class, the
@@ -87,10 +88,13 @@ class _ReisendeSheetState extends State<_ReisendeSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
               child: Row(
                 children: [
-                  Text('Reisende & Klasse', style: theme.textTheme.titleLarge),
+                  Text(
+                    tr('Reisende & Klasse'),
+                    style: theme.textTheme.titleLarge,
+                  ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Schließen',
+                    tooltip: tr('Schließen'),
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -104,9 +108,9 @@ class _ReisendeSheetState extends State<_ReisendeSheet> {
                 children: [
                   // Class
                   SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('2. Klasse')),
-                      ButtonSegment(value: true, label: Text('1. Klasse')),
+                    segments: [
+                      ButtonSegment(value: false, label: Text(tr('2. Klasse'))),
+                      ButtonSegment(value: true, label: Text(tr('1. Klasse'))),
                     ],
                     selected: {_firstClass},
                     onSelectionChanged: (v) =>
@@ -117,7 +121,7 @@ class _ReisendeSheetState extends State<_ReisendeSheet> {
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.confirmation_number_outlined),
                     title: const Text('Deutschland-Ticket'),
-                    subtitle: const Text('Regionalverkehr inklusive'),
+                    subtitle: Text(tr('Regionalverkehr inklusive')),
                     value: _dTicket,
                     onChanged: (v) => setState(() => _dTicket = v),
                   ),
@@ -140,17 +144,17 @@ class _ReisendeSheetState extends State<_ReisendeSheet> {
                     children: [
                       ActionChip(
                         avatar: const Icon(Icons.person_add_alt, size: 18),
-                        label: const Text('Person'),
+                        label: Text(tr('Person')),
                         onPressed: _addPerson,
                       ),
                       ActionChip(
                         avatar: const Icon(Icons.directions_bike, size: 18),
-                        label: const Text('Fahrrad'),
+                        label: Text(tr('Fahrrad')),
                         onPressed: _addBike,
                       ),
                       ActionChip(
                         avatar: const Icon(Icons.pets, size: 18),
-                        label: const Text('Hund'),
+                        label: Text(tr('Hund')),
                         onPressed: _addDog,
                       ),
                     ],
@@ -164,7 +168,7 @@ class _ReisendeSheetState extends State<_ReisendeSheet> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _apply,
-                  child: const Text('Übernehmen'),
+                  child: Text(tr('Übernehmen')),
                 ),
               ),
             ),
@@ -202,7 +206,7 @@ class _TravelerTile extends StatelessWidget {
           title: Text(t.typ.label),
           trailing: IconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: 'Entfernen',
+            tooltip: tr('Entfernen'),
             onPressed: onRemove,
           ),
         ),
@@ -256,7 +260,7 @@ class _TravelerTile extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Entfernen',
+                  tooltip: tr('Entfernen'),
                   onPressed: canRemove ? onRemove : null,
                 ),
               ],
@@ -265,10 +269,13 @@ class _TravelerTile extends StatelessWidget {
             Row(
               children: [
                 const SizedBox(width: 28),
-                Text('Alter', style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                  tr('Alter'),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Alter verringern',
+                  tooltip: tr('Alter verringern'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.remove_circle_outline),
                   onPressed: age > minAge
@@ -284,7 +291,7 @@ class _TravelerTile extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Alter erhöhen',
+                  tooltip: tr('Alter erhöhen'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.add_circle_outline),
                   onPressed: age < maxAge
@@ -317,7 +324,7 @@ class _TravelerTile extends StatelessWidget {
               // Schwerbehindertenausweis.
               _LabeledDropdown<SbaOption>(
                 icon: Icons.accessible,
-                label: 'Schwerbehindertenausweis',
+                label: tr('Schwerbehindertenausweis'),
                 value: t.sba,
                 items: [
                   for (final s in SbaOption.values)
@@ -336,7 +343,7 @@ class _TravelerTile extends StatelessWidget {
               // Weitere Ermäßigungen — foreign railcards (CH/AT/NL).
               _LabeledDropdown<Reduction>(
                 icon: Icons.card_membership,
-                label: 'Weitere Ermäßigungen',
+                label: tr('Weitere Ermäßigungen'),
                 value: t.weitere,
                 items: [
                   for (final r in Reduction.weitereOptions)

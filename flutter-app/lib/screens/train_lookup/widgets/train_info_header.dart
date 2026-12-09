@@ -6,6 +6,7 @@ import '../../../utils/train_operator.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/product_badge.dart';
 import 'train_map_view.dart';
+import '../../../l10n/l10n.dart';
 
 class TrainInfoHeader extends StatelessWidget {
   final Trip trip;
@@ -76,15 +77,29 @@ class TrainInfoHeader extends StatelessWidget {
         // Train name and direction
         Row(
           children: [
-            ProductBadge(label: trip.line.productBadge),
+            // The badge and the number read as one header, "RE 70 (11281)"
+            // — not "RE" and "70 (11281)" as two stops — and TalkBack's
+            // heading navigation jumps from train to train (#74).
+            ExcludeSemantics(
+              child: ProductBadge(label: trip.line.productBadge),
+            ),
             const SizedBox(width: 8),
             Expanded(
               // Product lives in the badge; show the line number plus the
               // train number in parentheses after it (no repeated "RE").
-              child: Text(
-                trip.line.lineNumberWithFahrt,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              child: Semantics(
+                container: true,
+                header: true,
+                label: tr('{train}, Richtung {dest}', {
+                  'train': trip.line.titleWithNumber,
+                  'dest': trip.direction,
+                }),
+                excludeSemantics: true,
+                child: Text(
+                  trip.line.lineNumberWithFahrt,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -92,8 +107,7 @@ class TrainInfoHeader extends StatelessWidget {
             if (trip.stopovers.any((s) => s.stop.hasLocation))
               IconButton(
                 icon: const Icon(Icons.map_outlined),
-                tooltip: 'Streckenverlauf',
-                visualDensity: VisualDensity.compact,
+                tooltip: tr('Streckenverlauf'),
                 onPressed: () => openTrainMap(
                   context,
                   trip,
@@ -106,10 +120,13 @@ class TrainInfoHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          '→ ${trip.direction}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        // Spoken with the train name in the header node above.
+        ExcludeSemantics(
+          child: Text(
+            '→ ${trip.direction}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
 
@@ -148,7 +165,7 @@ class TrainInfoHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Betrieben von $label',
+                  tr('Betrieben von {operator}', {'operator': label}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
@@ -168,7 +185,7 @@ class TrainInfoHeader extends StatelessWidget {
           const SizedBox(height: 8),
           _infoChip(
             Icons.location_on,
-            'Nächst: ${trip.currentStop!.stop.name}',
+            tr('Nächst: {stop}', {'stop': trip.currentStop!.stop.name}),
           ),
         ],
 

@@ -7,6 +7,7 @@ import '../../providers/traewelling_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/traewelling_logo.dart';
 import '../../widgets/trwl_status_card.dart';
+import '../../l10n/l10n.dart';
 
 /// The Träwelling hub: a connect prompt when logged out, or the user's own
 /// profile + navigation to feed / check-in / friends when logged in.
@@ -44,7 +45,7 @@ class _ConnectPrompt extends ConsumerWidget {
             const TraewellingLogo(size: 84),
             const SizedBox(height: 16),
             Text(
-              'Mit Träwelling verbinden',
+              tr('Mit Träwelling verbinden'),
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -52,9 +53,9 @@ class _ConnectPrompt extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Checke in deine Züge ein, teile deine Fahrten mit Freund:innen '
-              'und folge anderen. Träwelling ist ein kostenloser, '
-              'gemeinnütziger Check-in-Dienst für den ÖPNV.',
+              tr(
+                'Checke in deine Züge ein, teile deine Fahrten mit Freund:innen und folge anderen. Träwelling ist ein kostenloser, gemeinnütziger Check-in-Dienst für den ÖPNV.',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -90,11 +91,11 @@ class _ConnectPrompt extends ConsumerWidget {
                       ),
                     )
                   : const Icon(Icons.login),
-              label: Text(auth.isLoading ? 'Verbinde…' : 'Anmelden'),
+              label: Text(auth.isLoading ? tr('Verbinde…') : tr('Anmelden')),
             ),
             const SizedBox(height: 12),
             Text(
-              'Du wirst zu traewelling.de weitergeleitet.',
+              tr('Du wirst zu traewelling.de weitergeleitet.'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.outline,
               ),
@@ -170,8 +171,8 @@ class _Profile extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _stat(theme, user.distanceKm.toStringAsFixed(0), 'km'),
-              _stat(theme, _hours(user.totalDuration), 'unterwegs'),
-              _stat(theme, '${user.points}', 'Punkte'),
+              _stat(theme, _hours(user.totalDuration), tr('unterwegs')),
+              _stat(theme, '${user.points}', tr('Punkte')),
             ],
           ),
           const SizedBox(height: 8),
@@ -179,36 +180,37 @@ class _Profile extends ConsumerWidget {
           _action(
             context,
             Icons.dynamic_feed,
-            'Feed',
-            'Fahrten von Leuten, denen du folgst',
+            tr('Feed'),
+            tr('Fahrten von Leuten, denen du folgst'),
             () => context.push('/trawelling/feed'),
           ),
           _action(
             context,
             Icons.people,
-            'Freunde',
-            'Follower, Following & Anfragen',
+            tr('Freunde'),
+            tr('Follower, Following & Anfragen'),
             () => context.push('/trawelling/friends'),
           ),
           ListTile(
             leading: Icon(Icons.info_outline, color: theme.colorScheme.outline),
-            title: const Text('Einchecken'),
-            subtitle: const Text(
-              'Tippe in der Zugansicht auf das Träwelling-Symbol – '
-              'die Fahrt wird automatisch übernommen.',
+            title: Text(tr('Einchecken')),
+            subtitle: Text(
+              tr(
+                'Tippe in der Zugansicht auf das Träwelling-Symbol – die Fahrt wird automatisch übernommen.',
+              ),
             ),
           ),
           const Divider(height: 24),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: const Text('Abmelden'),
+            title: Text(tr('Abmelden')),
             onTap: () => ref.read(traewellingAuthProvider.notifier).logout(),
           ),
           const Divider(height: 24),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
-              'Meine letzten Fahrten',
+              tr('Meine letzten Fahrten'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -222,7 +224,7 @@ class _Profile extends ConsumerWidget {
             error: (e, _) => Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
-                'Fahrten konnten nicht geladen werden.',
+                tr('Fahrten konnten nicht geladen werden.'),
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
@@ -230,7 +232,7 @@ class _Profile extends ConsumerWidget {
                 ? Padding(
                     padding: const EdgeInsets.all(20),
                     child: Text(
-                      'Noch keine Fahrten.',
+                      tr('Noch keine Fahrten.'),
                       style: TextStyle(color: theme.colorScheme.outline),
                     ),
                   )

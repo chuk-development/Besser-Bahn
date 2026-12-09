@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// What a search hit actually is. DB's location search answers with stops
 /// (`ST`), house addresses (`ADR`) and points of interest (`POI`) — the journey
 /// API takes all three as origin/destination and fills in the footpath, but
@@ -21,9 +23,9 @@ enum LocationKind {
 
   /// German label for the suggestion list.
   String get label => switch (this) {
-    LocationKind.station => 'Haltestelle',
-    LocationKind.address => 'Adresse',
-    LocationKind.poi => 'Ort',
+    LocationKind.station => tr('Haltestelle'),
+    LocationKind.address => tr('Adresse'),
+    LocationKind.poi => tr('Ort'),
   };
 }
 

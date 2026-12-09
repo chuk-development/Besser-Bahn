@@ -11,6 +11,7 @@
 /// returned — no extra request, and nothing here decides *what* to fetch.
 library;
 
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 /// Below this many minutes a connection counts as tight even when the rider set
@@ -76,8 +77,8 @@ String formatBuffer(Duration buffer) {
 
 /// The badge's text: slack in front of the appointment, or how late it is.
 String bufferLabel(Duration buffer) => buffer.isNegative
-    ? '${formatBuffer(buffer)} zu spät'
-    : '${formatBuffer(buffer)} Puffer';
+    ? tr('{buffer} zu spät', {'buffer': formatBuffer(buffer)})
+    : tr('{buffer} Puffer', {'buffer': formatBuffer(buffer)});
 
 /// Connections leaving at least [minMinutes] of slack before [deadline].
 ///

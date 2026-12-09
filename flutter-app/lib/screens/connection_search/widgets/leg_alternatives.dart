@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/extensions.dart';
+import '../../../l10n/l10n.dart';
 import '../../../models/journey.dart';
 import '../../../providers/service_providers.dart';
 import '../../../services/vendo_service.dart';
@@ -44,7 +45,7 @@ class WeitereAbfahrtenButton extends StatelessWidget {
     return IconButton(
       onPressed: onTap,
       icon: const Icon(Icons.swap_horiz),
-      tooltip: 'Weitere Abfahrten',
+      tooltip: tr('Weitere Abfahrten'),
       visualDensity: VisualDensity.compact,
       color: theme.colorScheme.primary,
     );
@@ -86,7 +87,7 @@ class _WeitereAbfahrtenSheetState
     final to = leg.destination.vendoLocationId;
     final an = leg.plannedArrival ?? leg.arrival;
     if (an == null || from.isEmpty || to.isEmpty) {
-      setState(() => _error = 'Nicht verfügbar.');
+      setState(() => _error = tr('Nicht verfügbar.'));
       return;
     }
     setState(() {
@@ -119,7 +120,7 @@ class _WeitereAbfahrtenSheetState
         _laterRef = res.laterRef;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Konnte nicht laden.');
+      if (mounted) setState(() => _error = tr('Konnte nicht laden.'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -140,14 +141,14 @@ class _WeitereAbfahrtenSheetState
             if (canReplace)
               ListTile(
                 leading: const Icon(Icons.swap_horiz),
-                title: const Text('Fahrt ersetzen'),
-                subtitle: const Text('Diese Abfahrt in die Reise übernehmen'),
+                title: Text(tr('Fahrt ersetzen')),
+                subtitle: Text(tr('Diese Abfahrt in die Reise übernehmen')),
                 onTap: () => Navigator.pop(sheetCtx, 'replace'),
               ),
             ListTile(
               leading: const Icon(Icons.info_outline),
-              title: const Text('Zugdetails öffnen'),
-              subtitle: const Text('Fahrtverlauf, Karte, Wagenreihung'),
+              title: Text(tr('Zugdetails öffnen')),
+              subtitle: Text(tr('Fahrtverlauf, Karte, Wagenreihung')),
               onTap: () => Navigator.pop(sheetCtx, 'details'),
             ),
           ],
@@ -188,7 +189,7 @@ class _WeitereAbfahrtenSheetState
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Weitere Abfahrten',
+                      tr('Weitere Abfahrten'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -230,9 +231,9 @@ class _WeitereAbfahrtenSheetState
       );
     }
     if (_alts.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: Text('Keine weiteren Abfahrten.')),
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: Text(tr('Keine weiteren Abfahrten.'))),
       );
     }
     return ListView.separated(
@@ -263,7 +264,7 @@ class _WeitereAbfahrtenSheetState
                     ),
                   const SizedBox(width: 8),
                   Text(
-                    'Mehr anzeigen',
+                    tr('Mehr anzeigen'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.primary,
                       fontWeight: FontWeight.w600,
@@ -372,7 +373,7 @@ class _WeitereAbfahrtenSheetState
               Padding(
                 padding: const EdgeInsets.only(top: 1),
                 child: Text(
-                  'Gl. $platform',
+                  tr('Gl. {platform}', {'platform': platform}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

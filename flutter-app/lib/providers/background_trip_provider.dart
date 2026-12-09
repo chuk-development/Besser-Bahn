@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:libre_location/libre_location.dart';
 
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../models/library_models.dart';
 import '../services/background_trip_tracking.dart';
@@ -84,10 +85,12 @@ class BackgroundTripController extends Notifier<bool> {
       if (!await LibreLocation.isTracking) {
         await LibreLocation.start(
           preset: TrackingPreset.balanced,
-          config: const LocationConfig(
+          config: LocationConfig(
             notification: NotificationConfig(
-              title: 'Live-Reisebegleitung aktiv',
-              text: 'Ausstieg und Reiseverlauf werden im Hintergrund erkannt.',
+              title: tr('Live-Reisebegleitung aktiv'),
+              text: tr(
+                'Ausstieg und Reiseverlauf werden im Hintergrund erkannt.',
+              ),
             ),
             stopOnTerminate: false,
             startOnBoot: true,

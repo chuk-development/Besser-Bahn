@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/a11y_labels.dart';
 import '../core/trip_progress.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 /// Live "Reisefortschritt" card for an upcoming or in-progress journey, driven
@@ -61,14 +63,21 @@ class _TripProgressCardState extends State<TripProgressCard> {
     }
     if (widget.activeOnly && !p.isActive()) return const SizedBox.shrink();
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      color: theme.colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: p.phase == TripPhase.upcoming
-            ? _beforeDeparture(theme, p)
-            : _onBoard(theme, p),
+    // One node, one sentence (#74): "→", "%" and a bare progress bar read as
+    // symbol names and "75 percent" of nothing in particular.
+    return Semantics(
+      container: true,
+      label: tripProgressLabel(p),
+      excludeSemantics: true,
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        color: theme.colorScheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: p.phase == TripPhase.upcoming
+              ? _beforeDeparture(theme, p)
+              : _onBoard(theme, p),
+        ),
       ),
     );
   }
@@ -84,14 +93,19 @@ class _TripProgressCardState extends State<TripProgressCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                mins <= 0 ? 'Fährt jetzt ab' : 'Abfahrt in ${_dur(mins)}',
+                mins <= 0
+                    ? tr('Fährt jetzt ab')
+                    : tr('Abfahrt in {time}', {'time': _dur(mins)}),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.onSecondaryContainer,
                 ),
               ),
               Text(
-                'ab ${p.originName} → ${p.destinationName}',
+                tr('ab {from} → {to}', {
+                  'from': p.originName,
+                  'to': p.destinationName,
+                }),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSecondaryContainer.withValues(
                     alpha: 0.8,
@@ -116,8 +130,11 @@ class _TripProgressCardState extends State<TripProgressCard> {
             Expanded(
               child: Text(
                 p.minutesToArrival <= 0
-                    ? 'Ankunft jetzt'
-                    : 'Noch ${_dur(p.minutesToArrival)} bis ${p.destinationName}',
+                    ? tr('Ankunft jetzt')
+                    : tr('Noch {time} bis {station}', {
+                        'time': _dur(p.minutesToArrival),
+                        'station': p.destinationName,
+                      }),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.onSecondaryContainer,
@@ -147,8 +164,14 @@ class _TripProgressCardState extends State<TripProgressCard> {
         if (p.nextTransferStation != null) ...[
           const SizedBox(height: 10),
           Text(
-            'Umstieg in ${p.nextTransferStation}'
-            '${p.minutesToTransfer != null ? ' · in ${_dur(p.minutesToTransfer!)}' : ''}',
+            p.minutesToTransfer != null
+                ? tr('Umstieg in {station} · in {time}', {
+                    'station': p.nextTransferStation,
+                    'time': _dur(p.minutesToTransfer!),
+                  })
+                : tr('Umstieg in {station}', {
+                    'station': p.nextTransferStation,
+                  }),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSecondaryContainer.withValues(
                 alpha: 0.85,
@@ -161,8 +184,8 @@ class _TripProgressCardState extends State<TripProgressCard> {
   }
 
   String _dur(int minutes) {
-    if (minutes < 60) return '$minutes Min';
+    if (minutes < 60) return tr('{n} Min', {'n': minutes});
     final h = minutes ~/ 60, m = minutes % 60;
-    return m == 0 ? '$h h' : '$h h $m Min';
+    return m == 0 ? '$h h' : tr('{h} h {m} Min', {'h': h, 'm': m});
   }
 }

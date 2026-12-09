@@ -9,6 +9,7 @@ import 'seat_map_view.dart' show SeatPlanBody;
 import 'stop_timeline.dart';
 import 'train_info_header.dart';
 import 'wagenreihung_screen.dart';
+import '../../../l10n/l10n.dart';
 
 /// The full detail of one train: header, live map and stop timeline. Used
 /// standalone on the train screen and stacked per leg in the connection view.
@@ -124,10 +125,12 @@ class _TrainDetailViewState extends ConsumerState<TrainDetailView> {
   /// The single entry point to the Wagenreihung + seat plan: tap → fullscreen.
   Widget _wagenreihungTile(BuildContext context, {required bool hasCoach}) {
     final theme = Theme.of(context);
-    final title = hasCoach ? 'Wagenreihung & Sitzplätze' : 'Freie Sitzplätze';
+    final title = hasCoach
+        ? tr('Wagenreihung & Sitzplätze')
+        : tr('Freie Sitzplätze');
     final subtitle = hasCoach
-        ? 'Wagen, Abschnitte & freie Plätze ansehen'
-        : 'Sitzplan & freie Plätze ansehen';
+        ? tr('Wagen, Abschnitte & freie Plätze ansehen')
+        : tr('Sitzplan & freie Plätze ansehen');
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Material(
@@ -214,10 +217,10 @@ class _TrainDetailViewState extends ConsumerState<TrainDetailView> {
     if (cs != null) {
       final coaches = cs.allCoaches;
       if (coaches.any((c) => c.hasFamilyZone)) {
-        add(Icons.family_restroom, 'Familienbereich');
+        add(Icons.family_restroom, tr('Familienbereich'));
       }
       if (coaches.any((c) => c.hasQuietZone)) {
-        add(Icons.volume_off, 'Ruhebereich');
+        add(Icons.volume_off, tr('Ruhebereich'));
       }
     }
     return out;

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../l10n/l10n.dart';
+
 /// Encrypted local backup of everything the app keeps on device (#72).
 ///
 /// The point is a device change without a server: the library, the statistics
@@ -163,8 +165,12 @@ class Backup {
 
 /// A backup that cannot be written or read, with a sentence fit to show.
 class BackupError implements Exception {
-  final String message;
-  const BackupError(this.message);
+  /// German text, translated when read (the keys are in
+  /// `l10n/en/core.dart`).
+  final String _de;
+  const BackupError(this._de);
+
+  String get message => tr(_de);
   @override
   String toString() => message;
 }

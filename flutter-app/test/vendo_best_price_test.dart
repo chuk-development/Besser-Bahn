@@ -139,9 +139,41 @@ void main() {
         expect(
           best.isBest,
           isTrue,
-          reason: 'istBestpreis is read, not recomputed',
+          reason: 'the cheapest full-trip slot is the Bestpreis',
         );
         expect(best.price, 29.99);
+      },
+    );
+
+    test(
+      'a part-trip price never wins the Bestpreis, even when DB flags it (#127)',
+      () async {
+        // Live 2026-12-09, Köln→Berlin: DB flagged the 35.99 Teilpreis slot,
+        // the cheapest full trip cost 37.99.
+        final day = await _fetch([
+          _interval(
+            ab: '2026-12-15T16:00:00+01:00',
+            bis: '2026-12-15T19:00:00+01:00',
+            betrag: 37.99,
+          ),
+          _interval(
+            ab: '2026-12-15T13:00:00+01:00',
+            bis: '2026-12-15T16:00:00+01:00',
+            betrag: 51.99,
+          ),
+          _interval(
+            ab: '2026-12-15T19:00:00+01:00',
+            bis: '2026-12-16T00:00:00+01:00',
+            betrag: 35.99,
+            istBestpreis: true,
+            istTeilpreis: true,
+          ),
+        ]);
+        expect(day.intervals[0].isBest, isTrue);
+        expect(day.intervals[1].isBest, isFalse);
+        expect(day.intervals[2].isBest, isFalse);
+        expect(day.intervals[2].isPartialPrice, isTrue);
+        expect(day.cheapest, 37.99);
       },
     );
 

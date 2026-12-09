@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,17 +9,21 @@ import 'package:share_plus/share_plus.dart';
 import '../../../models/journey.dart';
 import '../../../models/trip.dart';
 import '../../../providers/group_savings_provider.dart';
+import '../../../providers/prediction_provider.dart';
 import '../../../providers/journey_search_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/arrival_buffer.dart';
 import '../../../utils/journey_highlights.dart';
+import '../../../core/a11y_labels.dart';
 import '../../../core/extensions.dart';
 import '../../../core/share_text.dart';
+import '../../../l10n/l10n.dart';
 import '../../../providers/service_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/delay_badge.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/prediction_badge.dart';
+import '../best_price_calendar_screen.dart' show formatEuroCents;
 
 class JourneyCard extends ConsumerWidget {
   final Journey journey;
@@ -33,11 +38,17 @@ class JourneyCard extends ConsumerWidget {
   /// same card standing in for a saved trip or a booked ticket.
   final bool fromResults;
 
+  /// Removes this trip from its list. The Reisen tab deletes by swiping, which
+  /// TalkBack cannot do; this puts the same thing in the card's actions menu
+  /// ("Reise entfernen", #74).
+  final VoidCallback? onRemove;
+
   const JourneyCard({
     super.key,
     required this.journey,
     this.onTap,
     this.fromResults = false,
+    this.onRemove,
   });
 
   @override
@@ -69,6 +80,32 @@ class JourneyCard extends ConsumerWidget {
         : (null, null);
     final buffer = deadline == null ? null : journeyBuffer(journey, deadline);
 
+    final bikeLabel = ref.watch(settingsProvider).searchParty.hasBike
+        ? journey.bike.label
+        : null;
+    final saving = fromResults
+        ? groupSavingFor(
+            ref.watch(groupSavingsProvider).asData?.value ?? const [],
+            journey,
+          )
+        : null;
+
+    // The whole card is one screen-reader node with one sentence (#74): read
+    // piece by piece, it came out as "Kiel Hbf, Hamburg Hbf, 10:04, plus 5, …"
+    // in tree order. The prediction is read from the same cached provider the
+    // strip on the left watches, so it costs no extra request.
+    final semanticLabel = journeyCardLabel(
+      journey,
+      highlights: [for (final h in highlights) h.label],
+      bufferText: buffer == null ? null : bufferLabel(buffer),
+      prediction: ref
+          .watch(journeyPredictionProvider(PredictionRequest(journey)))
+          .asData
+          ?.value,
+      bikeLabel: bikeLabel,
+      groupSaving: saving?.savings,
+    );
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
@@ -85,180 +122,178 @@ class JourneyCard extends ConsumerWidget {
         // Long-press shares the official bahn.de "Reise teilen" link to this
         // exact connection — no need to open the detail screen first.
         onLongPress: () => _share(context, ref),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Prediction strip (Anschluss / Pünktlichkeit) on the left.
-                  PredictionBadge(journey: journey),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        // Bike rules (#68) — a separate line from the highlight chips on
-                        // purpose: those answer "which one should I take?", this is a
-                        // condition of taking it at all. Only for riders with a bike in
-                        // the search, and only when DB said something.
-                        if (ref
-                            .watch(settingsProvider)
-                            .searchParty
-                            .hasBike) ...[
-                          if (journey.bike.label case final label?) ...[
+        child: Semantics(
+          label: semanticLabel,
+          button: true,
+          onLongPressHint: tr('Reise teilen'),
+          customSemanticsActions: {
+            CustomSemanticsAction(label: tr('Reise entfernen')): ?onRemove,
+          },
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Prediction strip (Anschluss / Pünktlichkeit) on the left.
+                    PredictionBadge(journey: journey),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          // Bike rules (#68) — a separate line from the highlight chips on
+                          // purpose: those answer "which one should I take?", this is a
+                          // condition of taking it at all. Only for riders with a bike in
+                          // the search, and only when DB said something.
+                          if (bikeLabel != null) ...[
                             _BikeChip(
-                              label: label,
+                              label: bikeLabel,
                               urgent: journey.bike.reservationRequired,
                             ),
                             const SizedBox(height: 6),
                           ],
-                        ],
-                        // "Einzeln buchen spart 12,00 €" (#67) — only in a result list,
-                        // where the comparison search actually ran, and only when the
-                        // difference is worth a booking split.
-                        if (fromResults) ...[
-                          if (groupSavingFor(
-                                ref.watch(groupSavingsProvider).asData?.value ??
-                                    const [],
-                                journey,
-                              )
-                              case final saving?) ...[
+                          // "Einzeln buchen spart 12,00 €" (#67) — only in a result list,
+                          // where the comparison search actually ran, and only when the
+                          // difference is worth a booking split.
+                          if (saving != null) ...[
                             _GroupSavingChip(saving: saving),
                             const SizedBox(height: 6),
                           ],
-                        ],
-                        // Cancellation banner — full width, red, above everything else so
-                        // a dead connection can't be mistaken for a normal one.
-                        if (journey.hasCancelledLeg ||
-                            journey.hasPartialCancellation) ...[
-                          _CancelBanner(partial: !journey.hasCancelledLeg),
-                          const SizedBox(height: 6),
-                        ],
-                        // Route row: origin (left) and destination (right), with
-                        // the "Günstigste / Sicherste" highlight centred BETWEEN
-                        // the two stations (#11.9) — not as a header up top.
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                journey.origin?.name ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                          // Cancellation banner — full width, red, above everything else so
+                          // a dead connection can't be mistaken for a normal one.
+                          if (journey.hasCancelledLeg ||
+                              journey.hasPartialCancellation) ...[
+                            _CancelBanner(partial: !journey.hasCancelledLeg),
+                            const SizedBox(height: 6),
+                          ],
+                          // Route row: origin (left) and destination (right), with
+                          // the "Günstigste / Sicherste" highlight centred BETWEEN
+                          // the two stations (#11.9) — not as a header up top.
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  journey.origin?.name ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (highlights.isNotEmpty) ...[
+                              if (highlights.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    children: [
+                                      for (final h in highlights)
+                                        _HighlightChip(highlight: h),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               const SizedBox(width: 8),
-                              Flexible(
-                                child: Wrap(
-                                  alignment: WrapAlignment.center,
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  children: [
-                                    for (final h in highlights)
-                                      _HighlightChip(highlight: h),
-                                  ],
+                              Expanded(
+                                child: Text(
+                                  journey.destination?.name ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                journey.destination?.name ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                          ),
+                          const SizedBox(height: 4),
+
+                          // Time row
+                          Row(
+                            children: [
+                              // Departure
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _timeWithDelay(
+                                    context,
+                                    journey.plannedDeparture,
+                                    journey.legs.firstOrNull?.departureDelay,
+                                  ),
+                                ],
+                              ),
+
+                              // Duration — bigger; the transfer count is obvious from the
+                              // train pills below, so no "N Umstiege" text here.
+                              Expanded(
+                                child: Center(
+                                  child: Text(
+                                    journey.durationString,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 18,
+                                        ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
 
-                        // Time row
-                        Row(
-                          children: [
-                            // Departure
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _timeWithDelay(
-                                  context,
-                                  journey.plannedDeparture,
-                                  journey.legs.firstOrNull?.departureDelay,
-                                ),
-                              ],
-                            ),
+                              // Arrival — with the slack before the appointment under it,
+                              // where the number it is measured against already stands.
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  _timeWithDelay(
+                                    context,
+                                    journey.plannedArrival,
+                                    journey.legs.lastOrNull?.arrivalDelay,
+                                  ),
+                                  if (buffer != null)
+                                    _BufferChip(
+                                      buffer: buffer,
+                                      minMinutes: minBuffer,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
 
-                            // Duration — bigger; the transfer count is obvious from the
-                            // train pills below, so no "N Umstiege" text here.
-                            Expanded(
-                              child: Center(
-                                child: Text(
-                                  journey.durationString,
+                          const SizedBox(height: 6),
+
+                          // Per-train length comparison (one row each) on the left; price
+                          // pinned top-right with the rows free to extend below it.
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: _LegLengthBar(legs: transitLegs)),
+                              if (journey.price != null) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  journey.price!.formatted,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 18,
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ),
-                              ),
-                            ),
-
-                            // Arrival — with the slack before the appointment under it,
-                            // where the number it is measured against already stands.
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                _timeWithDelay(
-                                  context,
-                                  journey.plannedArrival,
-                                  journey.legs.lastOrNull?.arrivalDelay,
-                                ),
-                                if (buffer != null)
-                                  _BufferChip(
-                                    buffer: buffer,
-                                    minMinutes: minBuffer,
-                                  ),
                               ],
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // Per-train length comparison (one row each) on the left; price
-                        // pinned top-right with the rows free to extend below it.
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _LegLengthBar(legs: transitLegs)),
-                            if (journey.price != null) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                journey.price!.formatted,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
                             ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -275,7 +310,7 @@ class JourneyCard extends ConsumerWidget {
     }
     if (link == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Reise lässt sich nicht teilen.')),
+        SnackBar(content: Text(tr('Reise lässt sich nicht teilen.'))),
       );
       return;
     }
@@ -292,7 +327,7 @@ class JourneyCard extends ConsumerWidget {
     await SharePlus.instance.share(
       ShareParams(
         text: journeyShareText(journey, link, live: live),
-        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : 'Bahn-Reise',
+        subject: o.isNotEmpty && d.isNotEmpty ? '$o → $d' : tr('Bahn-Reise'),
       ),
     );
   }
@@ -456,8 +491,9 @@ class _GroupSavingChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'Einzeln buchen spart '
-        '${saving.savings.toStringAsFixed(2).replaceAll('.', ',')} €',
+        tr('Einzeln buchen spart {price}', {
+          'price': formatEuroCents(saving.savings),
+        }),
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
@@ -475,7 +511,7 @@ class _CancelBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = partial ? AppColors.warning : AppColors.dbRed;
-    final label = partial ? 'Teilausfall — Halt entfällt' : 'Fällt aus';
+    final label = partial ? tr('Teilausfall — Halt entfällt') : tr('Fällt aus');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

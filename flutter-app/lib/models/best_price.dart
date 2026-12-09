@@ -17,8 +17,9 @@ class BestPriceInterval {
   final double? price;
   final String currency;
 
-  /// DB's own flag for the cheapest slot of the day (`istBestpreis`) — read
-  /// rather than recomputed, so we mark what DB would mark.
+  /// Cheapest full-trip slot of the day. Starts as DB's own `istBestpreis`,
+  /// then [BestPriceDay.markBest] settles it: since 2026-12-08 DB also flags
+  /// a part-trip price (`istTeilpreis`), which isn't comparable (#127).
   final bool isBest;
 
   /// The price covers only part of the trip (`istTeilpreis`), so it can't be
@@ -39,6 +40,16 @@ class BestPriceInterval {
     this.journeys = const [],
   });
 
+  BestPriceInterval withBest(bool best) => BestPriceInterval(
+    from: from,
+    to: to,
+    price: price,
+    currency: currency,
+    isBest: best,
+    isPartialPrice: isPartialPrice,
+    journeys: journeys,
+  );
+
   String? get formattedPrice =>
       price == null ? null : '${price!.toStringAsFixed(2)} €';
 }
@@ -49,6 +60,30 @@ class BestPriceDay {
   final List<BestPriceInterval> intervals;
 
   const BestPriceDay({required this.date, this.intervals = const []});
+
+  /// The day with "Bestpreis" on every full-trip slot at the lowest full-trip
+  /// price (ties included, like DB). DB's flag is kept when it agrees; a flag
+  /// on a part-trip price is dropped, because 35.99 for half the trip is not
+  /// cheaper than 37.99 for all of it (#127). No full price → no mark.
+  factory BestPriceDay.markBest({
+    required DateTime date,
+    required List<BestPriceInterval> intervals,
+  }) {
+    final raw = BestPriceDay(date: date, intervals: intervals);
+    final low = raw.cheapest;
+    return BestPriceDay(
+      date: date,
+      intervals: [
+        for (final i in intervals)
+          i.withBest(
+            !i.isPartialPrice &&
+                i.price != null &&
+                low != null &&
+                i.price == low,
+          ),
+      ],
+    );
+  }
 
   /// Cheapest full-trip price of the day, ignoring part-trip prices (they
   /// aren't comparable) — used to scale the bars.

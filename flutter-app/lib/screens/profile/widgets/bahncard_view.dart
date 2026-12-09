@@ -13,6 +13,7 @@ import '../../../core/bahncard_webview_cache.dart';
 import '../../../models/db_account.dart';
 import '../../../providers/account_provider.dart';
 import '../../../core/berlin_time.dart';
+import '../../../l10n/l10n.dart';
 
 /// True when the platform has a [WebViewWidget] implementation. Linux /
 /// Windows / web don't — fall back to a native card there.
@@ -127,7 +128,7 @@ class BahnCardView extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  card.firstClass ? '1. Klasse' : '2. Klasse',
+                  card.firstClass ? tr('1. Klasse') : tr('2. Klasse'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 13,
@@ -135,7 +136,7 @@ class BahnCardView extends StatelessWidget {
                 ),
                 if (card.gueltigBis != null)
                   Text(
-                    'gültig bis ${_d(card.gueltigBis!)}',
+                    tr('gültig bis {date}', {'date': _d(card.gueltigBis!)}),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 13,
@@ -249,13 +250,13 @@ Future<void> openFirstBahnCardControl(
   }
   if (cards != null && cards.isEmpty) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('Keine BahnCard im Konto.')),
+      SnackBar(content: Text(tr('Keine BahnCard im Konto.'))),
     );
     return;
   }
   // Loading or error — kick a fresh fetch and report.
   messenger.showSnackBar(
-    const SnackBar(content: Text('BahnCard wird geladen …')),
+    SnackBar(content: Text(tr('BahnCard wird geladen …'))),
   );
   ref.invalidate(bahncardsProvider);
   try {
@@ -263,7 +264,7 @@ Future<void> openFirstBahnCardControl(
     if (!context.mounted) return;
     if (fresh.isEmpty) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Keine BahnCard im Konto.')),
+        SnackBar(content: Text(tr('Keine BahnCard im Konto.'))),
       );
       return;
     }
@@ -271,7 +272,9 @@ Future<void> openFirstBahnCardControl(
   } catch (e) {
     if (!context.mounted) return;
     messenger.showSnackBar(
-      SnackBar(content: Text('BahnCard nicht ladbar: $e')),
+      SnackBar(
+        content: Text(tr('BahnCard nicht ladbar: {error}', {'error': e})),
+      ),
     );
   }
 }
@@ -300,7 +303,7 @@ class _BahnCardControlScreen extends StatelessWidget {
     final html = card.kontrollSichtHtml;
     final title = card.produktBezeichnung.isNotEmpty
         ? card.produktBezeichnung
-        : 'BahnCard · Kontrolle';
+        : tr('BahnCard · Kontrolle');
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ColoredBox(
@@ -312,10 +315,10 @@ class _BahnCardControlScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 20),
           child: (_webViewSupported && html != null)
               ? _BahnCardHtml(cacheKey: 'kontrolle:${card.nummer}', html: html)
-              : const Center(
+              : Center(
                   child: Text(
-                    'Keine Kontrollansicht verfügbar.',
-                    style: TextStyle(color: Colors.black54),
+                    tr('Keine Kontrollansicht verfügbar.'),
+                    style: const TextStyle(color: Colors.black54),
                   ),
                 ),
         ),

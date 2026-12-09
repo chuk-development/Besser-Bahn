@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/lift_outage_transfer.dart';
+import '../../l10n/l10n.dart';
 import '../../models/library_models.dart';
 import '../../providers/journey_search_provider.dart';
 import '../../providers/library_provider.dart';
@@ -17,6 +20,7 @@ import '../../widgets/station_search_field.dart';
 import '../../widgets/app_menu_button.dart';
 import '../home/home_screen.dart' show HomeScreen;
 import 'best_price_screen.dart' show BestPriceArgs;
+import 'bike_filter_text.dart';
 import 'widgets/journey_card.dart';
 import 'widgets/reisende_sheet.dart';
 import 'widgets/search_options_sheet.dart';
@@ -128,7 +132,7 @@ class _ConnectionSearchScreenState
       // jump. Form stays anchored under the AppBar.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: const Text('Verbindungen'),
+        title: Text(tr('Verbindungen')),
         actions: [
           const AppMenuButton(),
           if (state.from != null && state.to != null)
@@ -139,7 +143,9 @@ class _ConnectionSearchScreenState
                     .isRouteSaved(state.from!.id, state.to!.id);
                 return IconButton(
                   icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
-                  tooltip: saved ? 'Route entfernen' : 'Route speichern',
+                  tooltip: saved
+                      ? tr('Route entfernen')
+                      : tr('Route speichern'),
                   onPressed: () {
                     ref
                         .read(libraryProvider.notifier)
@@ -148,7 +154,9 @@ class _ConnectionSearchScreenState
                       SnackBar(
                         duration: const Duration(seconds: 2),
                         content: Text(
-                          saved ? 'Route entfernt' : 'Route gespeichert',
+                          saved
+                              ? tr('Route entfernt')
+                              : tr('Route gespeichert'),
                         ),
                       ),
                     );
@@ -161,7 +169,7 @@ class _ConnectionSearchScreenState
           if (state.from != null && state.to != null)
             IconButton(
               icon: const Icon(Icons.savings_outlined),
-              tooltip: 'Bestpreis über den Tag',
+              tooltip: tr('Bestpreis über den Tag'),
               onPressed: () => context.push(
                 '/best-price',
                 extra: BestPriceArgs(
@@ -174,7 +182,7 @@ class _ConnectionSearchScreenState
           if (state.result != null && state.sortedJourneys.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.price_check),
-              tooltip: 'Preise vergleichen (Split-Ticket für alle)',
+              tooltip: tr('Preise vergleichen (Split-Ticket für alle)'),
               onPressed: () =>
                   context.push('/split-compare', extra: state.sortedJourneys),
             ),
@@ -186,7 +194,7 @@ class _ConnectionSearchScreenState
               ref.watch(settingsProvider).hasDeutschlandTicket)
             IconButton(
               icon: const Icon(Icons.confirmation_number_outlined),
-              tooltip: 'D-Ticket-Optimierer (nach Zuzahlung)',
+              tooltip: tr('D-Ticket-Optimierer (nach Zuzahlung)'),
               onPressed: () => context.push(
                 '/split-compare?dticket=1',
                 extra: state.sortedJourneys,
@@ -195,20 +203,32 @@ class _ConnectionSearchScreenState
           if (state.result != null)
             PopupMenuButton<JourneySortMode>(
               icon: const Icon(Icons.sort),
-              tooltip: 'Sortierung',
+              tooltip: tr('Sortierung'),
               onSelected: notifier.setSortMode,
               itemBuilder: (_) => [
-                _sortItem(JourneySortMode.departure, 'Abfahrt', state.sortMode),
-                _sortItem(JourneySortMode.arrival, 'Ankunft', state.sortMode),
-                _sortItem(JourneySortMode.duration, 'Dauer', state.sortMode),
+                _sortItem(
+                  JourneySortMode.departure,
+                  tr('Abfahrt'),
+                  state.sortMode,
+                ),
+                _sortItem(
+                  JourneySortMode.arrival,
+                  tr('Ankunft'),
+                  state.sortMode,
+                ),
+                _sortItem(
+                  JourneySortMode.duration,
+                  tr('Dauer'),
+                  state.sortMode,
+                ),
                 _sortItem(
                   JourneySortMode.transfers,
-                  'Umstiege',
+                  tr('Umstiege'),
                   state.sortMode,
                 ),
                 _sortItem(
                   JourneySortMode.reliability,
-                  'Zuverlässigkeit',
+                  tr('Zuverlässigkeit'),
                   state.sortMode,
                 ),
                 // Ranking by slack needs something to have slack before — only
@@ -216,7 +236,7 @@ class _ConnectionSearchScreenState
                 if (state.deadline != null)
                   _sortItem(
                     JourneySortMode.buffer,
-                    'Puffer vor Termin',
+                    tr('Puffer vor Termin'),
                     state.sortMode,
                   ),
               ],
@@ -301,6 +321,10 @@ class _ConnectionSearchScreenState
         // list looks the way it does.
         if (state.result != null) ...[
           _productFilterBar(context, state, notifier),
+          if (state.hiddenByBikeCount > 0 && state.sortedJourneys.isNotEmpty)
+            _bikeHiddenNotice(context, state, notifier),
+          if (state.avoidTransferAt != null)
+            _avoidNotice(context, state, notifier),
           if (state.transferProfileRelaxed) _relaxedNotice(context),
           if (state.sortMode == JourneySortMode.reliability)
             _reliabilityNotice(context),
@@ -328,7 +352,7 @@ class _ConnectionSearchScreenState
                 child: Column(
                   children: [
                     StationSearchField(
-                      hint: 'Von — Bahnhof, Adresse oder Ort',
+                      hint: tr('Von — Bahnhof, Adresse oder Ort'),
                       prefixIcon: Icons.trip_origin,
                       initialStation: state.from,
                       controller: _fromController,
@@ -342,7 +366,7 @@ class _ConnectionSearchScreenState
                     ),
                     const SizedBox(height: 4),
                     StationSearchField(
-                      hint: 'Nach — Bahnhof, Adresse oder Ort',
+                      hint: tr('Nach — Bahnhof, Adresse oder Ort'),
                       prefixIcon: Icons.location_on,
                       initialStation: state.to,
                       controller: _toController,
@@ -359,7 +383,7 @@ class _ConnectionSearchScreenState
               IconButton.filledTonal(
                 icon: const Icon(Icons.swap_vert, size: 24),
                 iconSize: 24,
-                tooltip: 'Tauschen',
+                tooltip: tr('Tauschen'),
                 onPressed: () {
                   notifier.swapStations();
                   final tmp = _fromController.text;
@@ -420,46 +444,70 @@ class _ConnectionSearchScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: InkWell(
-                    onTap: () => _pickDateTime(context, ref),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        prefixIcon: Icon(Icons.access_time, size: 18),
-                        prefixIconConstraints: BoxConstraints(
-                          minWidth: 34,
-                          minHeight: 34,
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              state.dateTime != null
-                                  ? DateFormat(
-                                      'dd.MM. HH:mm',
-                                    ).format(state.dateTime!)
-                                  : 'Jetzt',
-                              style: theme.textTheme.bodyMedium,
-                            ),
+                  child: Semantics(
+                    button: true,
+                    label: state.dateTime != null
+                        ? _whenSemantics(state.isArrival, state.dateTime!)
+                        : tr('Abfahrt jetzt'),
+                    hint: tr('Zeit wählen'),
+                    customSemanticsActions: {
+                      if (state.dateTime != null)
+                        CustomSemanticsAction(
+                          label: tr('Auf Jetzt zurücksetzen'),
+                        ): notifier.resetToNow,
+                    },
+                    excludeSemantics: true,
+                    child: InkWell(
+                      onTap: () => _pickDateTime(context, ref),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          prefixIcon: Icon(Icons.access_time, size: 18),
+                          prefixIconConstraints: BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
                           ),
-                          // Once a time is picked, offer a quick way
-                          // back to "Jetzt" (which also drops An→Ab).
-                          if (state.dateTime != null)
-                            InkWell(
-                              onTap: notifier.resetToNow,
-                              borderRadius: BorderRadius.circular(12),
-                              child: const Padding(
-                                padding: EdgeInsets.all(2),
-                                child: Icon(Icons.close, size: 18),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                state.dateTime != null
+                                    ? (L10n.isEnglish
+                                              ? DateFormat(
+                                                  'd MMM HH:mm',
+                                                  L10n.intlLocale,
+                                                )
+                                              : DateFormat('dd.MM. HH:mm'))
+                                          .format(state.dateTime!)
+                                    : tr('Jetzt'),
+                                style: theme.textTheme.bodyMedium,
                               ),
                             ),
-                        ],
+                            // Once a time is picked, offer a quick way
+                            // back to "Jetzt" (which also drops An→Ab).
+                            // The 22 dp "x" is too small to be its own
+                            // screen-reader target in this tight row; for
+                            // TalkBack it is an action of the time field
+                            // instead ("Auf Jetzt zurücksetzen", #74).
+                            if (state.dateTime != null)
+                              ExcludeSemantics(
+                                child: InkWell(
+                                  onTap: notifier.resetToNow,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(2),
+                                    child: Icon(Icons.close, size: 18),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -482,7 +530,10 @@ class _ConnectionSearchScreenState
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     // Give it real width so it reads as a proper button,
                     // not a squeezed icon chip.
-                    minimumSize: const Size(64, 0),
+                    // 48 high: the row stretches every control to the
+                    // tallest one, so this sets the whole row's touch
+                    // height (#74).
+                    minimumSize: const Size(64, kMinInteractiveDimension),
                     // Match the time field's rounding instead of the
                     // default stadium pill, which looked oddly clipped
                     // squeezed into this stretched row.
@@ -501,7 +552,11 @@ class _ConnectionSearchScreenState
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.search, size: 24),
+                      : Icon(
+                          Icons.search,
+                          size: 24,
+                          semanticLabel: tr('Verbindungen suchen'),
+                        ),
                 ),
               ],
             ),
@@ -524,11 +579,12 @@ class _ConnectionSearchScreenState
     final routes = ref.watch(libraryProvider).routes;
     if (routes.isEmpty) return const SizedBox.shrink();
     final scheme = theme.colorScheme;
+    // 48 high, the touch-target minimum (#74); the buttons stay visually
+    // compact inside it.
     return SizedBox(
-      height: 38,
+      height: kMinInteractiveDimension,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(top: 6),
         itemCount: routes.length,
         separatorBuilder: (_, _) => const SizedBox(width: 2),
         itemBuilder: (context, i) {
@@ -536,13 +592,18 @@ class _ConnectionSearchScreenState
           return TextButton.icon(
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(kMinInteractiveDimension, 40),
+              tapTargetSize: MaterialTapTargetSize.padded,
               foregroundColor: scheme.onSurfaceVariant,
             ),
             icon: Icon(Icons.bookmark, size: 16, color: scheme.primary),
             label: Text(
               '${route.from.name} → ${route.to.name}',
+              // "→" is read as a symbol name.
+              semanticsLabel: tr('Gespeicherte Strecke {from} nach {to}', {
+                'from': route.from.name,
+                'to': route.to.name,
+              }),
               style: theme.textTheme.labelLarge,
             ),
             onPressed: () => _applyRoute(route),
@@ -572,7 +633,7 @@ class _ConnectionSearchScreenState
     final scheme = theme.colorScheme;
 
     return Tooltip(
-      message: 'Suche ändern',
+      message: tr('Suche ändern'),
       child: InkWell(
         onTap: () => _setCollapsed(false),
         borderRadius: BorderRadius.circular(12),
@@ -631,9 +692,21 @@ class _ConnectionSearchScreenState
   /// When the search is for, as the folded line says it: "Jetzt", or
   /// "Ab/An Heute 14:05". The Ab/An prefix carries the arrival toggle, which
   /// is otherwise invisible while folded.
+  /// "Abfahrt 5.1., 14:05 Uhr" for TalkBack.
+  String _whenSemantics(bool arrival, DateTime dt) {
+    final when =
+        (L10n.isEnglish
+                ? DateFormat('d MMMM, HH:mm', L10n.intlLocale)
+                : DateFormat("d.M., HH:mm 'Uhr'"))
+            .format(dt);
+    return arrival
+        ? tr('Ankunft {when}', {'when': when})
+        : tr('Abfahrt {when}', {'when': when});
+  }
+
   String _whenLabel(JourneySearchState state) {
     final dt = state.dateTime;
-    if (dt == null) return 'Jetzt';
+    if (dt == null) return tr('Jetzt');
     final now = DateTime.now();
     final days = DateTime(
       dt.year,
@@ -641,12 +714,16 @@ class _ConnectionSearchScreenState
       dt.day,
     ).difference(DateTime(now.year, now.month, now.day)).inDays;
     final day = switch (days) {
-      0 => 'Heute',
-      1 => 'Morgen',
-      -1 => 'Gestern',
-      _ => DateFormat('dd.MM.').format(dt),
+      0 => tr('Heute'),
+      1 => tr('Morgen'),
+      -1 => tr('Gestern'),
+      _ =>
+        (L10n.isEnglish
+                ? DateFormat('d MMM', L10n.intlLocale)
+                : DateFormat('dd.MM.'))
+            .format(dt),
     };
-    final prefix = state.useArrival ? 'An' : 'Ab';
+    final prefix = state.useArrival ? tr('An') : tr('Ab');
     return '$prefix $day ${DateFormat('HH:mm').format(dt)}';
   }
 
@@ -668,10 +745,18 @@ class _ConnectionSearchScreenState
         backgroundColor: count > 0 ? scheme.primaryContainer : null,
       ),
       onPressed: _editOptions,
-      child: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: const Icon(Icons.tune, size: 20),
+      // The tune glyph and a tinted fill said nothing to TalkBack; the count
+      // of active options is spoken, not only coloured (#74).
+      child: Semantics(
+        label: count > 0
+            ? tr('Suchoptionen, {n} aktiv', {'n': count})
+            : tr('Suchoptionen'),
+        excludeSemantics: true,
+        child: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: const Icon(Icons.tune, size: 20),
+        ),
       ),
     );
   }
@@ -714,10 +799,10 @@ class _ConnectionSearchScreenState
 
     if (state.result == null) {
       return below(
-        const Padding(
-          padding: EdgeInsets.all(32),
+        Padding(
+          padding: const EdgeInsets.all(32),
           child: Text(
-            'Start und Ziel eingeben, um Verbindungen zu suchen.',
+            tr('Start und Ziel eingeben, um Verbindungen zu suchen.'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -727,6 +812,66 @@ class _ConnectionSearchScreenState
     // Same list as state.sortedJourneys, except in reliability mode where the
     // prediction model re-orders it as scores arrive.
     final journeys = ref.watch(reliabilitySortedJourneysProvider);
+    if (journeys.isEmpty &&
+        state.avoidTransferAt != null &&
+        state.hiddenByAvoidCount > 0) {
+      // Every connection in the window changes at the station the rider wants
+      // to avoid (#73). Say so, and offer the two ways on.
+      return below(
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                LiftOutageText.allAvoided(state.avoidTransferAt!.name),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (state.result?.laterRef != null)
+                    OutlinedButton.icon(
+                      onPressed: state.isLoading ? null : notifier.loadLater,
+                      icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                      label: Text(tr('Später suchen')),
+                    ),
+                  OutlinedButton(
+                    onPressed: notifier.clearAvoidTransferAt,
+                    child: Text(LiftOutageText.avoidClear),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (journeys.isEmpty && state.hiddenByBikeCount > 0) {
+      // The bike filter took every connection (#68) — say so and offer the
+      // way back; "Keine Verbindungen" would hide trains that exist.
+      return below(
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                BikeFilterText.allHidden(state.hiddenByBikeCount),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => notifier.setHideBikeRefused(false),
+                child: Text(BikeFilterText.showAnyway),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (journeys.isEmpty) {
       // The buffer filter emptied a list that has connections in it — say that,
       // and say which tap widens it. "Keine Verbindungen" would be a lie, and
@@ -739,11 +884,14 @@ class _ConnectionSearchScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Keine Verbindung mit mindestens '
-                  '${state.minBufferMinutes} min Puffer vor '
-                  '${DateFormat('HH:mm').format(state.deadline!)} — '
-                  '${state.hiddenByBufferCount} knappere gibt es. '
-                  'Kleineren Puffer wählen, oder weiter zurück suchen.',
+                  tr(
+                    'Keine Verbindung mit mindestens {min} min Puffer vor {time} — {n} knappere gibt es. Kleineren Puffer wählen, oder weiter zurück suchen.',
+                    {
+                      'min': state.minBufferMinutes,
+                      'time': DateFormat('HH:mm').format(state.deadline!),
+                      'n': state.hiddenByBufferCount,
+                    },
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 // The list is gone, and with it the "Früher" button at its top —
@@ -753,7 +901,7 @@ class _ConnectionSearchScreenState
                   OutlinedButton.icon(
                     onPressed: state.isLoading ? null : notifier.loadEarlier,
                     icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-                    label: const Text('Früher suchen'),
+                    label: Text(tr('Früher suchen')),
                   ),
                 ],
               ],
@@ -766,10 +914,12 @@ class _ConnectionSearchScreenState
           padding: const EdgeInsets.all(24),
           child: Text(
             state.options.isDefault
-                ? 'Keine Verbindungen — ggf. einen '
-                      'Verkehrsmittel-Filter lockern.'
-                : 'Keine Verbindung passt zu deinen Suchoptionen '
-                      '— tippe oben auf Optionen und lockere sie.',
+                ? tr(
+                    'Keine Verbindungen — ggf. einen Verkehrsmittel-Filter lockern.',
+                  )
+                : tr(
+                    'Keine Verbindung passt zu deinen Suchoptionen — tippe oben auf Optionen und lockere sie.',
+                  ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -791,7 +941,7 @@ class _ConnectionSearchScreenState
         if (index == 0) {
           return _paginationButton(
             context,
-            'Früher',
+            tr('Früher'),
             Icons.keyboard_arrow_up,
             state.result?.earlierRef != null ? notifier.loadEarlier : null,
           );
@@ -799,7 +949,7 @@ class _ConnectionSearchScreenState
         if (index == journeys.length + 1) {
           return _paginationButton(
             context,
-            'Später',
+            tr('Später'),
             Icons.keyboard_arrow_down,
             state.result?.laterRef != null ? notifier.loadLater : null,
           );
@@ -821,10 +971,79 @@ class _ConnectionSearchScreenState
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Sortiert nach Prognose: Anschluss erreicht & pünktlich an. '
-            'Ohne Prognose stehen unten.',
+            tr(
+              'Sortiert nach Prognose: Anschluss erreicht & pünktlich an. Ohne Prognose stehen unten.',
+            ),
             style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// "N Verbindungen ohne Radmitnahme ausgeblendet · Anzeigen" (#68). The
+  /// filter is on by default, so the rider must see that it hides something
+  /// and get it back in one tap.
+  Widget _bikeHiddenNotice(
+    BuildContext context,
+    JourneySearchState state,
+    JourneySearchNotifier notifier,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return _noticeCard(
+      color: scheme.surfaceContainerHighest,
+      children: [
+        Icon(Icons.pedal_bike, size: 14, color: scheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            BikeFilterText.hidden(state.hiddenByBikeCount),
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: () => notifier.setHideBikeRefused(false),
+          child: Text(BikeFilterText.show),
+        ),
+      ],
+    );
+  }
+
+  /// "Ohne Umstieg in Hamburg Hbf · 3 ausgeblendet · Aufheben" (#73): the
+  /// list is filtered because a lift there is out, and must say so.
+  Widget _avoidNotice(
+    BuildContext context,
+    JourneySearchState state,
+    JourneySearchNotifier notifier,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return _noticeCard(
+      color: scheme.tertiaryContainer,
+      children: [
+        Icon(Icons.alt_route, size: 14, color: scheme.onTertiaryContainer),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            LiftOutageText.avoidNotice(
+              state.avoidTransferAt!.name,
+              state.hiddenByAvoidCount,
+            ),
+            style: TextStyle(fontSize: 11, color: scheme.onTertiaryContainer),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: notifier.clearAvoidTransferAt,
+          child: Text(LiftOutageText.avoidClear),
         ),
       ],
     );
@@ -865,8 +1084,10 @@ class _ConnectionSearchScreenState
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Keine Verbindung mit ${profile.minTransferMinutes} min '
-            'Umstiegszeit (${profile.label}) — hier sind die knapperen.',
+            tr(
+              'Keine Verbindung mit {min} min Umstiegszeit ({profile}) — hier sind die knapperen.',
+              {'min': profile.minTransferMinutes, 'profile': profile.label},
+            ),
             style: TextStyle(fontSize: 11, color: scheme.onTertiaryContainer),
           ),
         ),
@@ -903,8 +1124,9 @@ class _ConnectionSearchScreenState
                   Icon(Icons.event_available, size: 15, color: scheme.primary),
                   const SizedBox(width: 4),
                   Text(
-                    'Da sein um '
-                    '${DateFormat('HH:mm').format(state.deadline!)}',
+                    tr('Da sein um {time}', {
+                      'time': DateFormat('HH:mm').format(state.deadline!),
+                    }),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -917,10 +1139,8 @@ class _ConnectionSearchScreenState
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: ChoiceChip(
-                label: const Text('Puffer egal'),
+                label: Text(tr('Puffer egal')),
                 selected: state.minBufferMinutes == null,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onSelected: (_) => notifier.setMinBufferMinutes(null),
               ),
             ),
@@ -930,8 +1150,6 @@ class _ConnectionSearchScreenState
                 child: ChoiceChip(
                   label: Text(m >= 60 ? '≥ ${m ~/ 60} h' : '≥ $m min'),
                   selected: state.minBufferMinutes == m,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   // Tapping the active one again means "egal" — otherwise the
                   // only way back is hunting for the first chip.
                   onSelected: (sel) =>
@@ -970,16 +1188,28 @@ class _ConnectionSearchScreenState
     JourneySearchNotifier notifier,
   ) {
     return [
+      // "Nur mit Rad" (#68): only while the search carried a bike. Client-side
+      // over the result DB sent, so toggling costs no request.
+      if (state.bikeInParty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: FilterChip(
+            avatar: const Icon(Icons.pedal_bike, size: 15),
+            label: Text(BikeFilterText.chip),
+            selected: state.hideBikeRefused,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onSelected: notifier.setHideBikeRefused,
+          ),
+        ),
       // Only meaningful for someone who holds the ticket, so it follows
       // the Deutschlandticket setting rather than sitting there dead.
       if (ref.watch(settingsProvider).hasDeutschlandTicket)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: FilterChip(
-            label: const Text('Nur D-Ticket'),
+            label: Text(tr('Nur D-Ticket')),
             selected: state.onlyDeutschlandTicket,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             onSelected: (_) => notifier.toggleOnlyDeutschlandTicket(),
           ),
         ),
@@ -995,9 +1225,7 @@ class _ConnectionSearchScreenState
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: ActionChip(
             avatar: const Icon(Icons.clear, size: 15),
-            label: const Text('Alle'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            label: Text(tr('Alle')),
             onPressed: notifier.setAllProducts,
           ),
         ),
@@ -1008,8 +1236,6 @@ class _ConnectionSearchScreenState
             child: FilterChip(
               label: Text(cat.label),
               selected: state.products.contains(cat),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               onSelected: (_) => notifier.toggleProduct(cat),
             ),
           ),
@@ -1029,10 +1255,10 @@ class _ConnectionSearchScreenState
         icon: Icon(icon, size: 18),
         label: Text(label),
         style: OutlinedButton.styleFrom(
-          visualDensity: VisualDensity.compact,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           minimumSize: const Size(0, 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          // The look stays slim; the touch target does not (48 dp, #74).
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
     );
@@ -1137,20 +1363,37 @@ class _AbAnToggle extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        border: Border.all(color: cs.outline),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          segment('Ab', false, true),
-          const SizedBox(width: 2),
-          segment('An', true, arrivalEnabled),
-        ],
+    // For a screen reader the pill is ONE switch that says which way the
+    // time counts (#74). The two segments alone were "Ab" and "An" with the
+    // choice shown only by fill colour, each a 42 dp sliver of a target.
+    final canSwitch = useArrival || arrivalEnabled;
+    return Semantics(
+      button: true,
+      label: useArrival
+          ? tr('Zeit gilt für Ankunft')
+          : tr('Zeit gilt für Abfahrt'),
+      hint: canSwitch
+          ? (useArrival
+                ? tr('Auf Abfahrt umstellen')
+                : tr('Auf Ankunft umstellen'))
+          : tr('Für Ankunft erst eine Zeit wählen'),
+      onTap: canSwitch ? () => onChanged(!useArrival) : null,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          border: Border.all(color: cs.outline),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            segment(tr('Ab'), false, true),
+            const SizedBox(width: 2),
+            segment(tr('An'), true, arrivalEnabled),
+          ],
+        ),
       ),
     );
   }

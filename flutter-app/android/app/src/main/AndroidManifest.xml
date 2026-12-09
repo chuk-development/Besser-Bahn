@@ -57,6 +57,27 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Ticket-Import ohne DB-Konto (#61): "Öffnen mit" / "Teilen an"
+                 Besser Bahn for a DB ticket PDF, and "Teilen" of text (a
+                 booking e-mail, a "Reise teilen" link). Read on the device
+                 only (share_import channel in MainActivity). -->
+            <intent-filter android:label="Ticket importieren">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter android:label="Ticket importieren">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter android:label="In Besser Bahn importieren">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <!-- OAuth callbacks for the Android classic-Custom-Tab bridge:
              - besserbahn:// — Träwelling login (bahn.chuk.dev bounce page).

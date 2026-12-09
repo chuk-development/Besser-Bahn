@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/station.dart';
 import '../models/transfer_profile.dart';
@@ -140,35 +141,36 @@ List<AlightStop> pickEarlierAlightStops({
 /// than stay silent.
 enum AlightTicketNote {
   /// We don't know the fare. Assume it may be bound and say it.
-  mayBeTrainBound(
-    'Ticket kann zugbunden sein',
-    'Sparpreise gelten nur in den gebuchten Zügen. Früher aussteigen kann das '
-        'Ticket entwerten — im Zweifel vorher das Zugpersonal fragen.',
-  ),
+  mayBeTrainBound,
 
   /// The rider travels on the Deutschlandticket and the new route stays on
   /// trains it covers — a flat pass has no Zugbindung, so this is genuinely
   /// free to do.
-  dTicketCovered(
-    'Deutschlandticket gilt',
-    'Keine Zugbindung — du kannst frei früher aussteigen und anders weiter.',
-  ),
+  dTicketCovered,
 
   /// Deutschlandticket rider, but the new route uses trains it doesn't cover.
   /// Not a Zugbindung problem — a "you'd have to buy something" problem.
-  dTicketNotCovered(
-    'Deutschlandticket gilt hier nicht',
-    'Diese Route nutzt Fernverkehr — dafür brauchst du ein zusätzliches '
-        'Ticket.',
-  );
-
-  const AlightTicketNote(this.label, this.detail);
+  dTicketNotCovered;
 
   /// Short headline for the suggestion.
-  final String label;
+  String get label => switch (this) {
+    mayBeTrainBound => tr('Ticket kann zugbunden sein'),
+    dTicketCovered => tr('Deutschlandticket gilt'),
+    dTicketNotCovered => tr('Deutschlandticket gilt hier nicht'),
+  };
 
   /// The full sentence, for the detail line.
-  final String detail;
+  String get detail => switch (this) {
+    mayBeTrainBound => tr(
+      'Sparpreise gelten nur in den gebuchten Zügen. Früher aussteigen kann das Ticket entwerten — im Zweifel vorher das Zugpersonal fragen.',
+    ),
+    dTicketCovered => tr(
+      'Keine Zugbindung — du kannst frei früher aussteigen und anders weiter.',
+    ),
+    dTicketNotCovered => tr(
+      'Diese Route nutzt Fernverkehr — dafür brauchst du ein zusätzliches Ticket.',
+    ),
+  };
 }
 
 /// Judge the ticket risk of leaving [original] early and taking [onward].

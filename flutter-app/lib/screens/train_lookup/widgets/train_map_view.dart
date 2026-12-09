@@ -20,6 +20,7 @@ import '../../../providers/service_providers.dart';
 import '../../../services/station_map_service.dart' show StationMapException;
 import '../../../theme/app_colors.dart';
 import '../../../widgets/app_map.dart';
+import '../../../l10n/l10n.dart';
 
 /// Open the full-screen, fully interactive route map for [trip]. Pass the
 /// [coachSequence] when known so the live train is drawn to its real length,
@@ -126,7 +127,7 @@ class _TrainMapViewState extends ConsumerState<TrainMapView> {
               alightingId: widget.alightingId,
               interactive: true,
             )
-          : const Center(child: Text('Keine Streckendaten verfügbar.')),
+          : Center(child: Text(tr('Keine Streckendaten verfügbar.'))),
     );
   }
 }
@@ -799,11 +800,11 @@ class _EstimatedBadges extends StatelessWidget {
                   color: const Color(0xFFCC8800).withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Text(
-                  'ca. Position',
+                child: Text(
+                  tr('ca. Position'),
                   overflow: TextOverflow.clip,
                   maxLines: 1,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -871,7 +872,8 @@ class _StopLabels extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                'Gleis ${g.name}',
+                tr('Gleis {platform}', {'platform': g.name}),
+
                 overflow: TextOverflow.clip,
                 maxLines: 1,
                 style: const TextStyle(

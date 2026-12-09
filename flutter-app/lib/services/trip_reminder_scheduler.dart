@@ -6,10 +6,11 @@ import 'notification_service.dart';
 
 /// Turns the user's saved upcoming trips into OS-scheduled local reminders —
 /// the offline, infinitely-scaling half of the notification feature. Nothing
-/// here touches the network: every time is read straight from the saved
-/// timetable, so 100k users scheduling their own trips put zero load on DB and
-/// no server in the loop. Live delay-aware alerts are a separate, foreground
-/// concern (see the live-tracking controller).
+/// here touches the network: every time is read from the trip as handed in.
+/// The caller passes the live times when the live tracker has them
+/// (`withLiveTimes`), so a delayed train moves its pings with it — "Gleich
+/// Abfahrt: 17:04" for a train leaving at 17:14 was #129. Without live data
+/// the saved timetable is used, so 100k users put zero load on DB.
 ///
 /// For each trip we plan up to five kinds of pings:
 ///  - **Bereit machen** — [leadMinutes] before departure ("In 30 Min fährt …").
@@ -34,6 +35,12 @@ class TripReminderScheduler {
   static const int _arrivalNoticeMinutes = 10;
   static const int _arrivalAlarmMinutes = 5;
 
+  /// What the last [sync] handed to the OS, per ping ([TripReminder.slot]).
+  /// A ping whose time has passed has fired; when a delay later moves its
+  /// train, it must not ring a second time for the same moment (#129).
+  static final Map<String, DateTime> _lastScheduled = {};
+  static String? _lastSignature;
+
   static Future<void> sync(
     List<SavedJourney> upcoming, {
     required bool enabled,
@@ -41,13 +48,22 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    List<TripReminder> extra = const [],
+    Set<String> ownDepartureKeys = const {},
   }) async {
     // Nothing to schedule from either half → clear everything and stop.
-    if (!enabled && !arrivalAlert) {
+    if (!enabled && !arrivalAlert && extra.isEmpty) {
+      _lastSignature = null;
+      _lastScheduled.clear();
       await NotificationService.cancelReminders();
       return;
     }
 
+    final now = DateTime.now();
+    final fired = {
+      for (final e in _lastScheduled.entries)
+        if (!e.value.isAfter(now)) e.key,
+    };
     final planned = plan(
       upcoming,
       leadMinutes: leadMinutes,
@@ -55,7 +71,22 @@ class TripReminderScheduler {
       transferAlerts: transferAlerts,
       arrivalAlert: arrivalAlert,
       arrivalAlarmSound: arrivalAlarmSound,
+      now: now,
+      alreadyFired: fired,
+      extra: extra,
+      ownDepartureKeys: ownDepartureKeys,
     );
+
+    // The live tracker refreshes every 30 s – 2 min; most refreshes change
+    // nothing. Re-posting 50 pings each time would be wasted work.
+    final signature = planned
+        .map((r) => '${r.slot}@${r.when.millisecondsSinceEpoch}:${r.body}')
+        .join('|');
+    if (signature == _lastSignature) return;
+    _lastSignature = signature;
+    _lastScheduled
+      ..removeWhere((k, _) => !fired.contains(k))
+      ..addAll({for (final r in planned) r.slot: r.when});
 
     await NotificationService.cancelReminders();
     var id = NotificationService.reminderIdBase;
@@ -90,6 +121,11 @@ class TripReminderScheduler {
   /// gate only the live companion, so a trip the rider had switched off — or
   /// abandoned after missing it — kept firing its scheduled pings next to the
   /// replacement connection (#58). One flag, all channels.
+  ///
+  /// [extra] are pings planned elsewhere (recurring trips, #123) that share
+  /// the reserved id range and the cap. Trips in [ownDepartureKeys] get no
+  /// departure/transfer pings here: their recurring trip plans its own with
+  /// its own lead time. Arrival alerts stay.
   static List<TripReminder> plan(
     List<SavedJourney> upcoming, {
     required int leadMinutes,
@@ -97,23 +133,44 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    List<TripReminder> extra = const [],
+    Set<String> ownDepartureKeys = const {},
     DateTime? now,
+    Set<String> alreadyFired = const {},
   }) {
     final current = now ?? DateTime.now();
-    final reminders = <TripReminder>[];
+    // Recurring pings come without a slot; their time is the planned
+    // departure minus the lead, so it is stable enough to name them by.
+    final reminders = <TripReminder>[
+      for (final r in extra)
+        r.slot.isNotEmpty
+            ? r
+            : TripReminder(
+                when: r.when,
+                slot: 'extra|${r.tripKey}|${r.when.millisecondsSinceEpoch}',
+                title: r.title,
+                body: r.body,
+                alarm: r.alarm,
+                tripKey: r.tripKey,
+              ),
+    ];
     for (final saved in upcoming.where((j) => j.watched)) {
+      final departures =
+          departureReminders && !ownDepartureKeys.contains(saved.key);
       final own = _remindersFor(
         saved.journey,
         leadMinutes,
-        departureReminders: departureReminders,
-        transferAlerts: departureReminders && transferAlerts,
+        departureReminders: departures,
+        transferAlerts: departures && transferAlerts,
         arrivalAlert: arrivalAlert,
         arrivalAlarmSound: arrivalAlarmSound,
       );
       reminders.addAll([for (final r in own) r.withTripKey(saved.key)]);
     }
     reminders
-      ..removeWhere((r) => !r.when.isAfter(current))
+      ..removeWhere(
+        (r) => !r.when.isAfter(current) || alreadyFired.contains(r.slot),
+      )
       ..sort((a, b) => a.when.compareTo(b.when));
     return reminders.take(_maxReminders).toList();
   }
@@ -146,8 +203,10 @@ class TripReminderScheduler {
     bool transferAlerts,
   ) {
     final first = transit.first;
-    final dep = first.plannedDeparture ?? first.departure;
+    // Live first: the trip handed in carries the tracker's times (#129).
+    final dep = first.departure ?? first.plannedDeparture;
     if (dep == null) return;
+    final late = _delayNote(first.departureDelay);
     final line = first.line?.displayName ?? 'Zug';
     final origin = first.origin.name;
     final plat = first.departurePlatform ?? first.plannedDeparturePlatform;
@@ -156,9 +215,10 @@ class TripReminderScheduler {
     out.add(
       TripReminder(
         when: dep.subtract(Duration(minutes: leadMinutes)),
+        slot: 'lead',
         title: 'In $leadMinutes Min: $line',
         body:
-            'ab $origin um ${dep.hhmm}'
+            'ab $origin um ${dep.hhmm}$late'
             '${plat != null ? ' · Gleis $plat' : ''} — mach dich bereit.',
       ),
     );
@@ -168,9 +228,10 @@ class TripReminderScheduler {
       out.add(
         TripReminder(
           when: dep.subtract(const Duration(minutes: 5)),
+          slot: 'board',
           title: 'Gleich Abfahrt: $line',
           body:
-              '${dep.hhmm} ab $origin'
+              '${dep.hhmm}$late ab $origin'
               '${plat != null ? ' · Gleis $plat' : ' — zum Gleis'}.',
         ),
       );
@@ -180,22 +241,23 @@ class TripReminderScheduler {
     if (transferAlerts) {
       for (var i = 1; i < transit.length; i++) {
         final next = transit[i];
-        final nextDep = next.plannedDeparture ?? next.departure;
+        final nextDep = next.departure ?? next.plannedDeparture;
         if (nextDep == null) continue;
         final station = next.origin.name;
         final nextLine = next.line?.displayName ?? 'Anschluss';
         final nextPlat =
             next.departurePlatform ?? next.plannedDeparturePlatform;
-        final prevArr = transit[i - 1].plannedArrival ?? transit[i - 1].arrival;
+        final prevArr = transit[i - 1].arrival ?? transit[i - 1].plannedArrival;
         final gap = prevArr != null
             ? nextDep.difference(prevArr).inMinutes
             : null;
         out.add(
           TripReminder(
             when: nextDep.subtract(const Duration(minutes: 5)),
+            slot: 'transfer$i',
             title: 'Umstieg in $station',
             body:
-                '$nextLine um ${nextDep.hhmm}'
+                '$nextLine um ${nextDep.hhmm}${_delayNote(next.departureDelay)}'
                 '${nextPlat != null ? ' · Gleis $nextPlat' : ''}'
                 '${gap != null ? ' · Übergang $gap Min' : ''}.',
           ),
@@ -224,9 +286,10 @@ class TripReminderScheduler {
     out.add(
       TripReminder(
         when: arr.subtract(const Duration(minutes: _arrivalNoticeMinutes)),
+        slot: 'arrive',
         title: 'In $_arrivalNoticeMinutes Minuten bist du da',
         body:
-            'Ankunft $dest um ${arr.hhmm}'
+            'Ankunft $dest um ${arr.hhmm}${_delayNote(last.arrivalDelay)}'
             '${plat != null ? ' · Gleis $plat' : ''}.',
       ),
     );
@@ -234,11 +297,12 @@ class TripReminderScheduler {
     out.add(
       TripReminder(
         when: arr.subtract(const Duration(minutes: _arrivalAlarmMinutes)),
+        slot: 'exit',
         title: alarmSound
             ? 'Aufwachen — $dest in $_arrivalAlarmMinutes Min'
             : 'Gleich aussteigen: $dest',
         body:
-            'Ankunft um ${arr.hhmm}'
+            'Ankunft um ${arr.hhmm}${_delayNote(last.arrivalDelay)}'
             '${plat != null ? ' · Gleis $plat' : ''} — mach dich fertig.',
         alarm: alarmSound,
       ),
@@ -246,8 +310,19 @@ class TripReminderScheduler {
   }
 }
 
+/// " (+10)" for a delay in seconds of at least a minute, else "".
+String _delayNote(int? seconds) {
+  final m = (seconds ?? 0) ~/ 60;
+  return m > 0 ? ' (+$m)' : '';
+}
+
 class TripReminder {
   final DateTime when;
+
+  /// Which ping of which trip this is (`tripKey|board`, `tripKey|transfer2`) —
+  /// stable while the train's time moves, so [TripReminderScheduler.sync] can
+  /// tell "already rang" from "new".
+  final String slot;
   final String title;
   final String body;
 
@@ -264,6 +339,7 @@ class TripReminder {
 
   const TripReminder({
     required this.when,
+    this.slot = '',
     required this.title,
     required this.body,
     this.alarm = false,
@@ -272,6 +348,7 @@ class TripReminder {
 
   TripReminder withTripKey(String key) => TripReminder(
     when: when,
+    slot: '$key|$slot',
     title: title,
     body: body,
     alarm: alarm,

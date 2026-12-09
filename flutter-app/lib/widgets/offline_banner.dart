@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../providers/connectivity_provider.dart';
 
 /// Thin top strip shown app-wide while the device is offline, so the user knows
@@ -37,8 +38,9 @@ class OfflineBanner extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'Offline — gespeicherte Reisen & Karten verfügbar, '
-                          'Live-Suche pausiert.',
+                          tr(
+                            'Offline — gespeicherte Reisen & Karten verfügbar, Live-Suche pausiert.',
+                          ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
                           ),

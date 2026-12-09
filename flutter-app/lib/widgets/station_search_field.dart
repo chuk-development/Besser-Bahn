@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../models/library_models.dart';
 import '../models/station.dart';
 import '../providers/library_provider.dart';
@@ -183,9 +184,13 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
                       return _notice(
                         context,
                         geo == null
-                            ? 'Keine Treffer für „$query". Haltestelle, '
-                                  'Adresse oder Ort eingeben.'
-                            : 'Keine Haltestellen in der Nähe dieser Koordinate.',
+                            ? tr(
+                                'Keine Treffer für „{query}". Haltestelle, Adresse oder Ort eingeben.',
+                                {'query': query},
+                              )
+                            : tr(
+                                'Keine Haltestellen in der Nähe dieser Koordinate.',
+                              ),
                         icon: geo == null
                             ? Icons.search_off
                             : Icons.my_location,
@@ -200,8 +205,12 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
                             _notice(
                               context,
                               geo.label != null
-                                  ? 'Haltestellen nahe „${geo.label}"'
-                                  : 'Haltestellen in der Nähe der Koordinate',
+                                  ? tr('Haltestellen nahe „{place}"', {
+                                      'place': geo.label,
+                                    })
+                                  : tr(
+                                      'Haltestellen in der Nähe der Koordinate',
+                                    ),
                             ),
                           Flexible(
                             child: ListView.builder(
@@ -219,7 +228,9 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
                   loading: _busy,
                   error: (_, _) => _notice(
                     context,
-                    'Suche gerade nicht erreichbar — bitte erneut versuchen.',
+                    tr(
+                      'Suche gerade nicht erreichbar — bitte erneut versuchen.',
+                    ),
                     icon: Icons.cloud_off,
                   ),
                 );
@@ -255,15 +266,15 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
         shrinkWrap: true,
         children: [
           if (routes.isNotEmpty) ...[
-            _sectionHeader('Gespeicherte Strecken'),
+            _sectionHeader(tr('Gespeicherte Strecken')),
             ...routes.map((r) => _routeTile(r as SavedRoute)),
           ],
           if (favorites.isNotEmpty) ...[
-            _sectionHeader('Favoriten'),
+            _sectionHeader(tr('Favoriten')),
             ...favorites.map((s) => _stationTile(ref, s)),
           ],
           if (recents.isNotEmpty) ...[
-            _sectionHeader('Zuletzt gesucht'),
+            _sectionHeader(tr('Zuletzt gesucht')),
             ...recents.map((s) => _stationTile(ref, s)),
           ],
         ],
@@ -391,7 +402,7 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
           size: 20,
           color: isFav ? Colors.amber.shade700 : null,
         ),
-        tooltip: isFav ? 'Favorit entfernen' : 'Als Favorit speichern',
+        tooltip: isFav ? tr('Favorit entfernen') : tr('Als Favorit speichern'),
         onPressed: () {
           _suppressDismiss = true;
           ref.read(libraryProvider.notifier).toggleStationPin(station);
@@ -468,6 +479,11 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
         decoration: InputDecoration(
           hintText: widget.hint,
           isDense: widget.dense,
+          // Dense or not, a field is a touch target: Android wants 48 dp, the
+          // dense one was 36–40 (#74).
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
           // On glass: no fill, no border — the panel is the surface, so the
           // field shouldn't paint its own boxed frame on top.
           filled: widget.bare ? false : null,
@@ -485,9 +501,8 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
               : null,
           suffixIcon: _controller.text.isNotEmpty
               ? IconButton(
-                  tooltip: 'Eingabe löschen',
+                  tooltip: tr('Eingabe löschen'),
                   icon: Icon(Icons.clear, size: widget.dense ? 18 : 20),
-                  visualDensity: widget.dense ? VisualDensity.compact : null,
                   onPressed: () {
                     _controller.clear();
                     ref.read(stationSearchProvider.notifier).clear();
@@ -497,8 +512,13 @@ class _StationSearchFieldState extends ConsumerState<StationSearchField> {
                   },
                 )
               : null,
+          // Full 48 dp for the clear button: next to the text a compact 40 dp
+          // target is easy to miss and fails Android's touch-target check.
           suffixIconConstraints: widget.dense
-              ? const BoxConstraints(minWidth: 36, minHeight: 36)
+              ? const BoxConstraints(
+                  minWidth: kMinInteractiveDimension,
+                  minHeight: kMinInteractiveDimension,
+                )
               : null,
         ),
         onChanged: (value) {

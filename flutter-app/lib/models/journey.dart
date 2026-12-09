@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'departure.dart';
 import 'station.dart';
 
@@ -46,13 +47,30 @@ class Journey {
   /// See #20, point 8.
   final String? serviceDaysNote;
 
+  /// DB's own verdict on the bike in the party (#68), from
+  /// `angebote.fahrradmitnahmeMoeglich`. Only meaningful when the search
+  /// carried a bike; [BikeVerdict.unknown] otherwise.
+  final BikeVerdict bikeVerdict;
+
   const Journey({
     required this.legs,
     this.refreshToken,
     this.price,
     this.disruptions = const [],
     this.serviceDaysNote,
+    this.bikeVerdict = BikeVerdict.unknown,
   });
+
+  /// True only when DB clearly says the bike can NOT come along (#68). An
+  /// unknown verdict ("NICHT_BEWERTBAR", no field, no note) counts as allowed:
+  /// plenty of regional trains carry bikes without saying so.
+  ///
+  /// Falls back to the leg note "Stellplätze nicht reservierbar" when the
+  /// verdict is missing — that is how the same refusal shows on a leg.
+  bool get bikeRefused =>
+      bikeVerdict == BikeVerdict.notPossible ||
+      (bikeVerdict == BikeVerdict.unknown &&
+          legs.any((l) => !l.isWalking && l.bike.noSpaces));
 
   /// The bike rules of the whole connection (#68) — the strictest of every
   /// train on it. One reservation-only leg makes the connection
@@ -64,6 +82,7 @@ class Journey {
       reservationRequired: trains.any((b) => b.reservationRequired),
       limited: trains.any((b) => b.limited),
       restrictedHours: trains.any((b) => b.restrictedHours),
+      noSpaces: trains.any((b) => b.noSpaces),
     );
   }
 
@@ -86,6 +105,7 @@ class Journey {
     'price': price?.toJson(),
     'disruptions': disruptions,
     'serviceDaysNote': serviceDaysNote,
+    'bikeVerdict': bikeVerdict.name,
   };
 
   factory Journey.fromJson(Map<String, dynamic> json) => Journey(
@@ -98,6 +118,10 @@ class Journey {
         .whereType<String>()
         .toList(),
     serviceDaysNote: json['serviceDaysNote'] as String?,
+    bikeVerdict: BikeVerdict.values.firstWhere(
+      (v) => v.name == json['bikeVerdict'],
+      orElse: () => BikeVerdict.unknown,
+    ),
     price: json['price'] is Map<String, dynamic>
         ? JourneyPrice.fromJson(json['price'] as Map<String, dynamic>)
         : null,
@@ -272,6 +296,8 @@ class JourneyLeg {
     DateTime? arrival,
     int? arrivalDelay,
     bool? cancelled,
+    String? departurePlatform,
+    String? arrivalPlatform,
   }) => JourneyLeg(
     tripId: tripId,
     origin: origin,
@@ -279,12 +305,12 @@ class JourneyLeg {
     departure: departure ?? this.departure,
     plannedDeparture: plannedDeparture,
     departureDelay: departureDelay ?? this.departureDelay,
-    departurePlatform: departurePlatform,
+    departurePlatform: departurePlatform ?? this.departurePlatform,
     plannedDeparturePlatform: plannedDeparturePlatform,
     arrival: arrival ?? this.arrival,
     plannedArrival: plannedArrival,
     arrivalDelay: arrivalDelay ?? this.arrivalDelay,
-    arrivalPlatform: arrivalPlatform,
+    arrivalPlatform: arrivalPlatform ?? this.arrivalPlatform,
     plannedArrivalPlatform: plannedArrivalPlatform,
     line: line,
     direction: direction,
@@ -550,15 +576,15 @@ enum OccupancyLevel {
   String get label {
     switch (this) {
       case OccupancyLevel.unknown:
-        return 'Keine Daten';
+        return tr('Keine Daten');
       case OccupancyLevel.low:
-        return 'Gering';
+        return tr('Gering');
       case OccupancyLevel.medium:
-        return 'Mittel';
+        return tr('Mittel');
       case OccupancyLevel.high:
-        return 'Hoch';
+        return tr('Hoch');
       case OccupancyLevel.veryHigh:
-        return 'Sehr hoch';
+        return tr('Sehr hoch');
     }
   }
 
@@ -568,13 +594,13 @@ enum OccupancyLevel {
       case OccupancyLevel.unknown:
         return '';
       case OccupancyLevel.low:
-        return 'Geringe Auslastung erwartet';
+        return tr('Geringe Auslastung erwartet');
       case OccupancyLevel.medium:
-        return 'Mittlere Auslastung erwartet';
+        return tr('Mittlere Auslastung erwartet');
       case OccupancyLevel.high:
-        return 'Hohe Auslastung erwartet';
+        return tr('Hohe Auslastung erwartet');
       case OccupancyLevel.veryHigh:
-        return 'Sehr hohe Auslastung erwartet';
+        return tr('Sehr hohe Auslastung erwartet');
     }
   }
 
@@ -586,7 +612,7 @@ enum OccupancyLevel {
 
   /// Short chip text for [recommendsReservation]. Empty when not recommended.
   String get reservationHint =>
-      recommendsReservation ? 'Sitzplatzreservierung empfohlen' : '';
+      recommendsReservation ? tr('Sitzplatzreservierung empfohlen') : '';
 }
 
 /// Round-trips [OccupancyLevel] through its enum name.
@@ -631,33 +657,46 @@ class BikeCarriage {
   /// `FS` — Bei Fahrradmitnahme Sperrzeiten beachten.
   final bool restrictedHours;
 
+  /// `MDA-REMO-MSG-3006` — "Stellplätze nicht reservierbar": the bike spaces
+  /// on this train are gone. Only sent when the search carried a bike, and the
+  /// connection then comes back without a price (probed 2026-12-09).
+  final bool noSpaces;
+
+  static const noSpacesKey = 'MDA-REMO-MSG-3006';
+
   const BikeCarriage({
     this.reservationRequired = false,
     this.limited = false,
     this.restrictedHours = false,
+    this.noSpaces = false,
   });
 
   static const none = BikeCarriage();
 
-  bool get isEmpty => !reservationRequired && !limited && !restrictedHours;
+  bool get isEmpty =>
+      !reservationRequired && !limited && !restrictedHours && !noSpaces;
 
   /// The short line shown next to a leg, or null when DB said nothing.
   /// Reservation first: it is the one that can end the trip at the door.
   String? get label {
-    if (reservationRequired) return 'Rad: Reservierung nötig';
-    if (limited) return 'Rad: begrenzt möglich';
-    if (restrictedHours) return 'Rad: Sperrzeiten';
+    if (noSpaces) return tr('Rad: keine Stellplätze');
+    if (reservationRequired) return tr('Rad: Reservierung nötig');
+    if (limited) return tr('Rad: begrenzt möglich');
+    if (restrictedHours) return tr('Rad: Sperrzeiten');
     return null;
   }
 
   /// Everything DB said, for the detail line.
   String? get detail {
     final parts = [
-      if (reservationRequired) 'reservierungspflichtig',
-      if (limited) 'begrenzt möglich',
-      if (restrictedHours) 'Sperrzeiten beachten',
+      if (noSpaces) tr('keine Stellplätze frei'),
+      if (reservationRequired) tr('reservierungspflichtig'),
+      if (limited) tr('begrenzt möglich'),
+      if (restrictedHours) tr('Sperrzeiten beachten'),
     ];
-    return parts.isEmpty ? null : 'Fahrradmitnahme: ${parts.join(' · ')}';
+    return parts.isEmpty
+        ? null
+        : tr('Fahrradmitnahme: {details}', {'details': parts.join(' · ')});
   }
 
   /// Build from a leg's `attributNotizen` keys.
@@ -667,8 +706,25 @@ class BikeCarriage {
       reservationRequired: k.contains('FR'),
       limited: k.contains('FB'),
       restrictedHours: k.contains('FS'),
+      noSpaces: k.contains(noSpacesKey),
     );
   }
+}
+
+/// `angebote.fahrradmitnahmeMoeglich` on a search result (#68). Probed
+/// 2026-12-09: `MOEGLICH`, `NICHT_MOEGLICH` (then no price and a
+/// "Stellplätze nicht reservierbar" note on the leg), `NICHT_BEWERTBAR`
+/// (regional trains without a statement).
+enum BikeVerdict {
+  possible,
+  notPossible,
+  unknown;
+
+  static BikeVerdict fromVendo(Object? raw) => switch (raw) {
+    'MOEGLICH' => BikeVerdict.possible,
+    'NICHT_MOEGLICH' => BikeVerdict.notPossible,
+    _ => BikeVerdict.unknown,
+  };
 }
 
 Duration? _seconds(dynamic value) =>

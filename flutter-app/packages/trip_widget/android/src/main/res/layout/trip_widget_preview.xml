@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trip widget (#65) — static preview for the widget picker. RemoteViews: only
+     FrameLayout / LinearLayout / TextView / ImageView. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/trip_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/trip_widget_background"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:id="@+id/trip_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/trip_widget_train" />
+
+            <TextView
+                android:id="@+id/trip_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/trip_widget_text"
+                android:textSize="14sp"
+                android:textStyle="bold"
+            android:text="Köln Hbf → Berlin Hbf" />
+
+            <TextView
+                android:id="@+id/trip_updated"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:textColor="@color/trip_widget_text_secondary"
+                android:textSize="11sp"
+            android:text="Stand 12:21" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/trip_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/trip_widget_text_secondary"
+            android:textSize="12sp"
+            android:text="Abfahrt in" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/trip_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/trip_widget_text"
+                android:textSize="28sp"
+                android:textStyle="bold"
+            android:text="14 Min" />
+
+            <TextView
+                android:id="@+id/trip_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:maxLines="1"
+                android:textColor="@color/trip_widget_text_secondary"
+                android:textSize="14sp"
+            android:text="12:35" />
+
+            <TextView
+                android:id="@+id/trip_delay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/trip_widget_chip_bad"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="1dp"
+                android:textColor="@color/trip_widget_on_chip"
+                android:textSize="12sp"
+                android:textStyle="bold"
+            android:text="+5" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/trip_line"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/trip_widget_text"
+                android:textSize="13sp"
+            android:text="ICE 623 → Hannover Hbf" />
+
+            <TextView
+                android:id="@+id/trip_platform"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/trip_widget_chip"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="1dp"
+                android:textColor="@color/trip_widget_text"
+                android:textSize="12sp"
+                android:textStyle="bold"
+            android:text="Gl. 4" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/trip_next"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/trip_widget_text_secondary"
+            android:textSize="12sp"
+            android:text="Umstieg Hannover Hbf · 9 Min · ICE 1013 Gl. 8" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/trip_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/trip_widget_train" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/trip_widget_empty"
+            android:textColor="@color/trip_widget_text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/trip_widget_empty_hint"
+            android:textColor="@color/trip_widget_text_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

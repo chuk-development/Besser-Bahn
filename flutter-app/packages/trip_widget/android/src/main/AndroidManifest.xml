@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Home-screen widget: next or running saved trip (#65). -->
+        <receiver
+            android:name="dev.chuk.betterbahn.tripwidget.TripWidgetProvider"
+            android:exported="false"
+            android:label="@string/trip_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="dev.chuk.betterbahn.tripwidget.TICK" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/trip_widget_info" />
+        </receiver>
+    </application>
+</manifest>

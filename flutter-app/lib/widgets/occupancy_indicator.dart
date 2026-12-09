@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 
 class OccupancyIndicator extends StatelessWidget {
@@ -22,7 +23,7 @@ class OccupancyIndicator extends StatelessWidget {
     // filled — neither of which reaches a screenreader, and the colour alone
     // fails anyone who can't tell green from red (#74). The label spells it out.
     return Semantics(
-      label: 'Auslastung: ${level.label}',
+      label: tr('Auslastung: {level}', {'level': level.label}),
       excludeSemantics: true,
       child: Tooltip(
         message: level.label,

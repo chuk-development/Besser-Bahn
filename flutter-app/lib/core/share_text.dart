@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import 'extensions.dart';
 import '../models/station.dart';
@@ -5,6 +6,16 @@ import '../models/trip.dart';
 
 /// German short weekday names (Mon=1 … Sun=7), as DB writes them ("Fr.").
 const _weekdayDe = ['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.'];
+const _weekdayEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "Fr. 29.05.2026" / "Fri 29/05/2026".
+String _shareDate(DateTime dep) {
+  final dd = dep.day.toString().padLeft(2, '0');
+  final mm = dep.month.toString().padLeft(2, '0');
+  return L10n.isEnglish
+      ? '${_weekdayEn[dep.weekday - 1]} $dd/$mm/${dep.year}'
+      : '${_weekdayDe[dep.weekday - 1]} $dd.$mm.${dep.year}';
+}
 
 /// Stopover in [trip] for [station] — match by id, fall back to name. Mirrors
 /// the connection detail's matcher so a shared journey reads the SAME realtime
@@ -66,7 +77,7 @@ String _hhmm(DateTime? t) => t?.hhmm ?? '';
 String _lineLabel(JourneyLeg leg) {
   final name = leg.line?.name.trim() ?? '';
   final nr = leg.line?.fahrtNr.trim() ?? '';
-  if (name.isEmpty) return leg.line?.displayName ?? 'Zug';
+  if (name.isEmpty) return leg.line?.displayName ?? tr('Zug');
   if (nr.isEmpty || name.contains(nr)) return name;
   // Line carries its own number (RE7, RB33, S1) → "name (nr)"; pure category
   // (ICE, IC, EC) → "name nr".
@@ -103,35 +114,43 @@ String journeyShareText(
 
   final b = StringBuffer()..writeln('$o → $d');
   if (dep != null) {
-    b.writeln(
-      '${_weekdayDe[dep.weekday - 1]} '
-      '${dep.day.toString().padLeft(2, '0')}.'
-      '${dep.month.toString().padLeft(2, '0')}.${dep.year}',
-    );
+    b.writeln(_shareDate(dep));
   }
 
   for (final leg in journey.legs.where((l) => !l.isWalking)) {
     b.writeln();
     b.writeln(_lineLabel(leg));
     final dir = leg.direction?.trim();
-    if (dir != null && dir.isNotEmpty) b.writeln('Nach $dir');
+    if (dir != null && dir.isNotEmpty) {
+      b.writeln(tr('Nach {direction}', {'direction': dir}));
+    }
     final depPlat = _livePlatform(leg, live, arrival: false);
     final arrPlat = _livePlatform(leg, live, arrival: true);
-    final abG = depPlat != null ? ', Gleis $depPlat' : '';
-    final anG = arrPlat != null ? ', Gleis $arrPlat' : '';
+    final abG = depPlat != null
+        ? tr(', Gleis {platform}', {'platform': depPlat})
+        : '';
+    final anG = arrPlat != null
+        ? tr(', Gleis {platform}', {'platform': arrPlat})
+        : '';
     b.writeln(
-      'Ab ${_hhmm(_liveTime(leg, live, arrival: false))} '
-      '${leg.origin.name}$abG',
+      tr('Ab {time} {station}', {
+            'time': _hhmm(_liveTime(leg, live, arrival: false)),
+            'station': leg.origin.name,
+          }) +
+          abG,
     );
     b.writeln(
-      'An ${_hhmm(_liveTime(leg, live, arrival: true))} '
-      '${leg.destination.name}$anG',
+      tr('An {time} {station}', {
+            'time': _hhmm(_liveTime(leg, live, arrival: true)),
+            'station': leg.destination.name,
+          }) +
+          anG,
     );
   }
 
   b
     ..writeln()
-    ..write('Verbindung ansehen: $link');
+    ..write(tr('Verbindung ansehen: {link}', {'link': link}));
   return b.toString();
 }
 
@@ -144,7 +163,7 @@ String journeyShareText(
 ///   +6 Min später als geplant
 ///   Live verfolgen: https://www.bahn.de/buchung/start?vbid=…
 String etaShareText(Journey journey, String link, {Map<String, Trip>? live}) {
-  final d = journey.destination?.name ?? 'Ziel';
+  final d = journey.destination?.name ?? tr('Ziel');
   final transit = journey.legs.where((l) => !l.isWalking).toList();
   final last = transit.isEmpty ? null : transit.last;
   final arr = last == null ? null : _liveTime(last, live, arrival: true);
@@ -152,15 +171,18 @@ String etaShareText(Journey journey, String link, {Map<String, Trip>? live}) {
   final line = last?.line?.displayName;
   final delay = last?.arrivalDelayMinutes ?? 0;
 
-  final b = StringBuffer()..writeln('🚆 Ich komme nach $d');
+  final b = StringBuffer()
+    ..writeln(tr('🚆 Ich komme nach {destination}', {'destination': d}));
   if (arr != null) {
     b.writeln(
-      'Ankunft ~${_hhmm(arr)}'
-      '${plat != null ? ', Gleis $plat' : ''}'
-      '${line != null ? ' ($line)' : ''}',
+      tr('Ankunft ~{time}', {'time': _hhmm(arr)}) +
+          (plat != null ? tr(', Gleis {platform}', {'platform': plat}) : '') +
+          (line != null ? ' ($line)' : ''),
     );
   }
-  if (delay > 0) b.writeln('+$delay Min später als geplant');
-  b.write('Live verfolgen: $link');
+  if (delay > 0) {
+    b.writeln(tr('+{n} Min später als geplant', {'n': delay}));
+  }
+  b.write(tr('Live verfolgen: {link}', {'link': link}));
   return b.toString();
 }

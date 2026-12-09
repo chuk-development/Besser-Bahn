@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 
 class DelayBadge extends StatelessWidget {
@@ -15,7 +16,7 @@ class DelayBadge extends StatelessWidget {
     // as tight as it has to be.
     if (cancelled) {
       return Semantics(
-        label: 'Fällt aus',
+        label: tr('Fällt aus'),
         excludeSemantics: true,
         child: _cancelledBadge(),
       );
@@ -24,7 +25,7 @@ class DelayBadge extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Semantics(
-      label: '${delaySeconds! ~/ 60} Minuten Verspätung',
+      label: tr('{n} Minuten Verspätung', {'n': delaySeconds! ~/ 60}),
       excludeSemantics: true,
       child: _delayBadge(),
     );
@@ -36,9 +37,9 @@ class DelayBadge extends StatelessWidget {
       color: AppColors.cancelled,
       borderRadius: BorderRadius.circular(4),
     ),
-    child: const Text(
-      'Ausfall',
-      style: TextStyle(
+    child: Text(
+      tr('Ausfall'),
+      style: const TextStyle(
         color: Colors.white,
         fontSize: 11,
         fontWeight: FontWeight.bold,

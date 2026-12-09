@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/platform_train.dart'
     show ExitSide, exitSideOf, resolveIsland, normalizeGleis;
+import '../../../l10n/l10n.dart';
 import '../../../models/station.dart';
 import '../../../models/station_map.dart';
 import '../../../providers/service_providers.dart';
@@ -127,25 +128,33 @@ class _ExitSideArrowState extends ConsumerState<ExitSideArrow> {
     final arrow = right
         ? Icons.arrow_forward_rounded
         : Icons.arrow_back_rounded;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withAlpha(28),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(arrow, size: 18, color: color),
-          const SizedBox(width: 2),
-          Text(
-            right ? 'rechts' : 'links',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: color,
+    // Said in words (#74): on screen only the colour tells Einstieg (green)
+    // from Ausstieg (red).
+    return Semantics(
+      label: widget.boarding
+          ? (right ? tr('Einstieg rechts') : tr('Einstieg links'))
+          : (right ? tr('Ausstieg rechts') : tr('Ausstieg links')),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withAlpha(28),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(arrow, size: 18, color: color),
+            const SizedBox(width: 2),
+            Text(
+              right ? tr('rechts') : tr('links'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

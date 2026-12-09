@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/backup.dart';
 import '../../core/constants.dart';
 import '../../core/offline_package.dart';
+import '../../l10n/l10n.dart';
+import '../../providers/language_provider.dart';
 import '../../models/reisende.dart';
 import '../../models/split_ticket.dart';
 import '../../models/transfer_profile.dart';
@@ -34,7 +36,7 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
+      appBar: AppBar(title: Text(tr('Einstellungen'))),
       body: ListView(
         padding: EdgeInsets.only(bottom: 32 + AppNavBar.insetOf(context)),
         children: [
@@ -80,14 +82,14 @@ class SettingsScreen extends ConsumerWidget {
 
           const UpdateBanner(),
 
-          _sectionHeader(context, 'Erscheinungsbild'),
+          _sectionHeader(context, tr('Erscheinungsbild')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             child: ListTile(
               leading: const Icon(Icons.palette_outlined),
-              title: const Text('Design'),
-              subtitle: const Text('Farbschema der App'),
+              title: Text(tr('Design')),
+              subtitle: Text(tr('Farbschema der App')),
               trailing: DropdownButton<AppThemeMode>(
                 value: settings.themeMode,
                 dropdownColor: theme.colorScheme.surfaceContainerHigh,
@@ -100,7 +102,12 @@ class SettingsScreen extends ConsumerWidget {
                       (m) => DropdownMenuItem(
                         value: m,
                         child: Text(
-                          m.label,
+                          switch (m) {
+                            AppThemeMode.system => tr('System'),
+                            AppThemeMode.light => tr('Hell'),
+                            AppThemeMode.dark => tr('Dunkel'),
+                            AppThemeMode.amoled => 'AMOLED',
+                          },
                           style: const TextStyle(fontSize: 14),
                         ),
                       ),
@@ -110,7 +117,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Benachrichtigungen'),
+          _sectionHeader(context, tr('Benachrichtigungen')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -118,10 +125,11 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('Reise-Erinnerungen'),
-                  subtitle: const Text(
-                    'Vor Abfahrt & Umstieg erinnern — offline geplant, '
-                    'für deine gespeicherten Reisen.',
+                  title: Text(tr('Reise-Erinnerungen')),
+                  subtitle: Text(
+                    tr(
+                      'Vor Abfahrt & Umstieg erinnern — offline geplant, für deine gespeicherten Reisen.',
+                    ),
                   ),
                   value: settings.remindersEnabled,
                   onChanged: (v) {
@@ -133,8 +141,8 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.timer_outlined),
-                    title: const Text('Vorlaufzeit'),
-                    subtitle: const Text('Wie früh vor Abfahrt erinnern'),
+                    title: Text(tr('Vorlaufzeit')),
+                    subtitle: Text(tr('Wie früh vor Abfahrt erinnern')),
                     trailing: DropdownButton<int>(
                       value: settings.reminderLeadMinutes,
                       underline: const SizedBox.shrink(),
@@ -142,7 +150,7 @@ class SettingsScreen extends ConsumerWidget {
                           .map(
                             (m) => DropdownMenuItem(
                               value: m,
-                              child: Text('$m Min'),
+                              child: Text(tr('{m} Min', {'m': m})),
                             ),
                           )
                           .toList(),
@@ -154,9 +162,11 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.transfer_within_a_station),
-                    title: const Text('Umstiegs-Hinweise'),
-                    subtitle: const Text(
-                      'Kurz bevor dein Anschluss abfährt — mit Gleis & Übergang.',
+                    title: Text(tr('Umstiegs-Hinweise')),
+                    subtitle: Text(
+                      tr(
+                        'Kurz bevor dein Anschluss abfährt — mit Gleis & Übergang.',
+                      ),
                     ),
                     value: settings.transferAlerts,
                     onChanged: (v) => notifier.setTransferAlerts(v),
@@ -165,10 +175,11 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.pin_drop_outlined),
-                  title: const Text('Ankunfts-Wecker'),
-                  subtitle: const Text(
-                    '10 Min und 5 Min vor Ankunft erinnern (vibriert) — '
-                    'damit du deinen Halt nicht verschläfst.',
+                  title: Text(tr('Ankunfts-Wecker')),
+                  subtitle: Text(
+                    tr(
+                      '10 Min und 5 Min vor Ankunft erinnern (vibriert) — damit du deinen Halt nicht verschläfst.',
+                    ),
                   ),
                   value: settings.arrivalAlertEnabled,
                   onChanged: (v) {
@@ -181,10 +192,11 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.alarm),
-                    title: const Text('Laut klingeln'),
-                    subtitle: const Text(
-                      'Ankunfts- und GPS-Hinweis als echten Wecker klingeln '
-                      'lassen, bis du ihn stoppst.',
+                    title: Text(tr('Laut klingeln')),
+                    subtitle: Text(
+                      tr(
+                        'Ankunfts- und GPS-Hinweis als echten Wecker klingeln lassen, bis du ihn stoppst.',
+                      ),
                     ),
                     value: settings.arrivalAlarmSound,
                     onChanged: (v) {
@@ -196,10 +208,11 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.my_location),
-                  title: const Text('GPS-Ausstiegsalarm'),
-                  subtitle: const Text(
-                    'Läuft im Hintergrund: warnt am Ziel und erkennt per '
-                    'Fahrplan + Position mögliche ungemeldete Verspätung.',
+                  title: Text(tr('GPS-Ausstiegsalarm')),
+                  subtitle: Text(
+                    tr(
+                      'Läuft im Hintergrund: warnt am Ziel und erkennt per Fahrplan + Position mögliche ungemeldete Verspätung.',
+                    ),
                   ),
                   value: settings.exitAlarmEnabled,
                   onChanged: (v) async {
@@ -219,11 +232,11 @@ class SettingsScreen extends ConsumerWidget {
                       if (!canNotify) {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
-                              'Ohne Benachrichtigungen kann der Ausstiegsalarm '
-                              'dich nicht warnen — bitte in den Systemeinstellungen '
-                              'erlauben.',
+                              tr(
+                                'Ohne Benachrichtigungen kann der Ausstiegsalarm dich nicht warnen — bitte in den Systemeinstellungen erlauben.',
+                              ),
                             ),
                           ),
                         );
@@ -241,10 +254,11 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.tag),
-                  title: const Text('Live-Chip: Stationen statt Zeit'),
-                  subtitle: const Text(
-                    'Der kleine Status-Indikator (auch Samsung Now Bar) zeigt '
-                    'die Anzahl Halte bis zum Ausstieg statt der Restzeit.',
+                  title: Text(tr('Live-Chip: Stationen statt Zeit')),
+                  subtitle: Text(
+                    tr(
+                      'Der kleine Status-Indikator (auch Samsung Now Bar) zeigt die Anzahl Halte bis zum Ausstieg statt der Restzeit.',
+                    ),
                   ),
                   value: settings.liveChipStops,
                   onChanged: (v) => notifier.setLiveChipStops(v),
@@ -252,11 +266,11 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.directions_walk),
-                  title: const Text('Umsteigeprofil'),
+                  title: Text(tr('Umsteigeprofil')),
                   subtitle: Text(
                     '${settings.transferProfile.emoji} '
-                    '${settings.transferProfile.label} — '
-                    '${settings.transferProfile.hint}',
+                    '${tr(settings.transferProfile.label)} — '
+                    '${tr(settings.transferProfile.hint)}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _pickTransferProfile(context, ref, settings),
@@ -292,8 +306,10 @@ class SettingsScreen extends ConsumerWidget {
                       title: Text(loggedIn ? user.displayName : 'Träwelling'),
                       subtitle: Text(
                         loggedIn
-                            ? '@${user.username} · angemeldet'
-                            : 'Nicht angemeldet · zum Einloggen tippen',
+                            ? tr('@{user} · angemeldet', {
+                                'user': user.username,
+                              })
+                            : tr('Nicht angemeldet · zum Einloggen tippen'),
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push('/trawelling'),
@@ -303,10 +319,11 @@ class SettingsScreen extends ConsumerWidget {
                       const Divider(height: 1),
                       SwitchListTile(
                         secondary: const Icon(Icons.bolt),
-                        title: const Text('Automatisch einchecken'),
-                        subtitle: const Text(
-                          'Ein Tipp auf das Träwelling-Symbol im Zug checkt '
-                          'sofort ein – ohne Nachfrage.',
+                        title: Text(tr('Automatisch einchecken')),
+                        subtitle: Text(
+                          tr(
+                            'Ein Tipp auf das Träwelling-Symbol im Zug checkt sofort ein – ohne Nachfrage.',
+                          ),
                         ),
                         value: settings.trwlAutoCheckin,
                         onChanged: notifier.setTrwlAutoCheckin,
@@ -314,8 +331,8 @@ class SettingsScreen extends ConsumerWidget {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.visibility_outlined),
-                        title: const Text('Sichtbarkeit'),
-                        subtitle: const Text('Standard für App-Check-ins'),
+                        title: Text(tr('Sichtbarkeit')),
+                        subtitle: Text(tr('Standard für App-Check-ins')),
                         trailing: DropdownButton<int>(
                           value: settings.trwlVisibility,
                           underline: const SizedBox(),
@@ -325,7 +342,7 @@ class SettingsScreen extends ConsumerWidget {
                                 (v) => DropdownMenuItem(
                                   value: v.value,
                                   child: Text(
-                                    v.label,
+                                    tr(v.label),
                                     style: const TextStyle(fontSize: 14),
                                   ),
                                 ),
@@ -340,7 +357,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
 
-          _sectionHeader(context, 'Profil'),
+          _sectionHeader(context, tr('Profil')),
 
           // BahnCard
           Card(
@@ -358,7 +375,7 @@ class SettingsScreen extends ConsumerWidget {
                       return DropdownMenuItem(
                         value: bc,
                         child: Text(
-                          bc.label,
+                          tr(bc.label),
                           style: const TextStyle(fontSize: 14),
                         ),
                       );
@@ -378,8 +395,8 @@ class SettingsScreen extends ConsumerWidget {
                         );
                     return ListTile(
                       leading: const Icon(Icons.discount_outlined),
-                      title: const Text('Weitere Ermäßigung'),
-                      subtitle: const Text('Halbtax, Vorteilscard, NL-40 etc.'),
+                      title: Text(tr('Weitere Ermäßigung')),
+                      subtitle: Text(tr('Halbtax, Vorteilscard, NL-40 etc.')),
                       trailing: DropdownButton<Reduction>(
                         value: primaryTraveler.weitere,
                         underline: const SizedBox(),
@@ -392,7 +409,7 @@ class SettingsScreen extends ConsumerWidget {
                           return DropdownMenuItem(
                             value: r,
                             child: Text(
-                              r.label,
+                              tr(r.label),
                               style: const TextStyle(fontSize: 14),
                             ),
                           );
@@ -407,7 +424,7 @@ class SettingsScreen extends ConsumerWidget {
                 SwitchListTile(
                   secondary: const Icon(Icons.confirmation_number),
                   title: const Text('Deutschland-Ticket'),
-                  subtitle: const Text('Nahverkehr automatisch abziehen'),
+                  subtitle: Text(tr('Nahverkehr automatisch abziehen')),
                   value: settings.hasDeutschlandTicket,
                   onChanged: notifier.setDeutschlandTicket,
                 ),
@@ -415,15 +432,19 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Barrierefreiheit'),
+          _sectionHeader(context, tr('Sprache')),
+
+          const _LanguageCard(),
+
+          _sectionHeader(context, tr('Barrierefreiheit')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             child: SwitchListTile(
               secondary: const Icon(Icons.subject),
-              title: const Text('Einfache Sprache'),
-              subtitle: const Text(
-                'Störungshinweise in einfacheren Worten anzeigen',
+              title: Text(tr('Einfache Sprache')),
+              subtitle: Text(
+                tr('Störungshinweise in einfacheren Worten anzeigen'),
               ),
               value: settings.plainLanguage,
               onChanged: (v) => notifier.setPlainLanguage(v),
@@ -434,7 +455,7 @@ class SettingsScreen extends ConsumerWidget {
 
           const _OfflineStorageCard(),
 
-          _sectionHeader(context, 'Erweitert'),
+          _sectionHeader(context, tr('Erweitert')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -442,8 +463,10 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.speed),
-                  title: const Text('API-Verzögerung'),
-                  subtitle: Text('${settings.apiDelayMs}ms zwischen Anfragen'),
+                  title: Text(tr('API-Verzögerung')),
+                  subtitle: Text(
+                    tr('{ms}ms zwischen Anfragen', {'ms': settings.apiDelayMs}),
+                  ),
                   trailing: SizedBox(
                     width: 150,
                     child: Slider(
@@ -460,7 +483,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Sicherung'),
+          _sectionHeader(context, tr('Sicherung')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -468,20 +491,22 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.lock_outline),
-                  title: const Text('Verschlüsselte Sicherung erstellen'),
-                  subtitle: const Text(
-                    'Bibliothek, Statistik und Einstellungen in eine Datei — '
-                    'mit Passwort, nur von dir lesbar. Ohne Konto, ohne Server.',
+                  title: Text(tr('Verschlüsselte Sicherung erstellen')),
+                  subtitle: Text(
+                    tr(
+                      'Bibliothek, Statistik und Einstellungen in eine Datei — mit Passwort, nur von dir lesbar. Ohne Konto, ohne Server.',
+                    ),
                   ),
                   onTap: () => _createBackup(context),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.settings_backup_restore),
-                  title: const Text('Sicherung einspielen'),
-                  subtitle: const Text(
-                    'Auf einem neuen Gerät: Datei wählen, Passwort eingeben. '
-                    'Zugänge zum DB-Konto sind nie Teil der Sicherung.',
+                  title: Text(tr('Sicherung einspielen')),
+                  subtitle: Text(
+                    tr(
+                      'Auf einem neuen Gerät: Datei wählen, Passwort eingeben. Zugänge zum DB-Konto sind nie Teil der Sicherung.',
+                    ),
                   ),
                   onTap: () => _restoreBackup(context),
                 ),
@@ -489,32 +514,33 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Datenschutz'),
+          _sectionHeader(context, tr('Datenschutz')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                const ListTile(
-                  leading: Icon(Icons.shield_outlined),
-                  title: Text('Keine Daten an Dritte'),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined),
+                  title: Text(tr('Keine Daten an Dritte')),
                   subtitle: Text(
-                    'Kein Firebase, kein Google Analytics, kein Tracking. '
-                    'Alle Daten bleiben auf deinem Gerät.',
+                    tr(
+                      'Kein Firebase, kein Google Analytics, kein Tracking. Alle Daten bleiben auf deinem Gerät.',
+                    ),
                   ),
                 ),
                 const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.storage_outlined),
-                  title: Text('Hosting'),
+                ListTile(
+                  leading: const Icon(Icons.storage_outlined),
+                  title: const Text('Hosting'),
                   subtitle: Text(
-                    'Backend auf Hetzner Deutschland (DSGVO-konform)',
+                    tr('Backend auf Hetzner Deutschland (DSGVO-konform)'),
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.description_outlined),
-                  title: const Text('Datenschutzerklärung'),
+                  title: Text(tr('Datenschutzerklärung')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
                   onTap: () => _openUrl(
                     context,
@@ -526,7 +552,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Über'),
+          _sectionHeader(context, tr('Über')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -535,7 +561,7 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.code),
                   title: const Text('Open Source'),
-                  subtitle: const Text('Quellcode auf GitHub'),
+                  subtitle: Text(tr('Quellcode auf GitHub')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
                   onTap: () => _openUrl(
                     context,
@@ -545,10 +571,11 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.system_update_outlined),
-                  title: const Text('Nach Updates suchen'),
-                  subtitle: const Text(
-                    'Fragt einmal am Tag bei GitHub nach einer neueren '
-                    'Version. Es wird nichts über dich übertragen.',
+                  title: Text(tr('Nach Updates suchen')),
+                  subtitle: Text(
+                    tr(
+                      'Fragt einmal am Tag bei GitHub nach einer neueren Version. Es wird nichts über dich übertragen.',
+                    ),
                   ),
                   value: settings.updateCheckEnabled,
                   onChanged: (v) {
@@ -560,7 +587,7 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.favorite_outline),
                   title: const Text('Feedback'),
-                  subtitle: const Text('Bugs melden oder Features vorschlagen'),
+                  subtitle: Text(tr('Bugs melden oder Features vorschlagen')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
                   onTap: () => _openUrl(
                     context,
@@ -571,7 +598,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          _sectionHeader(context, 'Entwickler'),
+          _sectionHeader(context, tr('Entwickler')),
 
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -580,17 +607,18 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.bug_report_outlined),
                   title: const Text('Debug-Log'),
-                  subtitle: const Text('Live-API-Aufrufe (vendo / bahn.de)'),
+                  subtitle: Text(tr('Live-API-Aufrufe (vendo / bahn.de)')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/debug-log'),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.system_update_outlined),
-                  title: const Text('Update-Hinweis jetzt prüfen'),
-                  subtitle: const Text(
-                    'Fragt GitHub sofort. Langes Drücken zeigt den Hinweis '
-                    'mit einer erfundenen Version, um ihn anzusehen.',
+                  title: Text(tr('Update-Hinweis jetzt prüfen')),
+                  subtitle: Text(
+                    tr(
+                      'Fragt GitHub sofort. Langes Drücken zeigt den Hinweis mit einer erfundenen Version, um ihn anzusehen.',
+                    ),
                   ),
                   onTap: () async {
                     final messenger = ScaffoldMessenger.of(context);
@@ -600,9 +628,13 @@ class SettingsScreen extends ConsumerWidget {
                       SnackBar(
                         content: Text(
                           info == null
-                              ? 'Kein Update: ${AppConstants.appVersion} ist '
-                                    'die neueste Version.'
-                              : 'Version ${info.latestVersion} verfügbar.',
+                              ? tr(
+                                  'Kein Update: {version} ist die neueste Version.',
+                                  {'version': AppConstants.appVersion},
+                                )
+                              : tr('Version {version} verfügbar.', {
+                                  'version': info.latestVersion,
+                                }),
                         ),
                       ),
                     );
@@ -624,7 +656,7 @@ class SettingsScreen extends ConsumerWidget {
           // Privacy tagline
           Center(
             child: Text(
-              'Die Bahn-App die nicht schnüffelt.',
+              tr('Die Bahn-App die nicht schnüffelt.'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontStyle: FontStyle.italic,
@@ -655,16 +687,16 @@ class SettingsScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text(
-                'Umsteigeprofil',
+                tr('Umsteigeprofil'),
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Text(
-                'Wie schnell du umsteigst. Beeinflusst, ab wann die App einen '
-                'Anschluss als knapp warnt — die Fahrplanzeiten selbst ändert '
-                'es nicht. Bleibt auf dem Gerät.',
+                tr(
+                  'Wie schnell du umsteigst. Beeinflusst, ab wann die App einen Anschluss als knapp warnt — die Fahrplanzeiten selbst ändert es nicht. Bleibt auf dem Gerät.',
+                ),
                 style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                 ),
@@ -686,8 +718,8 @@ class SettingsScreen extends ConsumerWidget {
                   for (final p in TransferProfile.values)
                     RadioListTile<TransferProfile>(
                       value: p,
-                      title: Text('${p.emoji}  ${p.label}'),
-                      subtitle: Text(p.hint),
+                      title: Text('${p.emoji}  ${tr(p.label)}'),
+                      subtitle: Text(tr(p.hint)),
                     ),
                 ],
               ),
@@ -734,18 +766,18 @@ class _OfflineStorageCard extends ConsumerWidget {
         children: [
           ListTile(
             leading: const Icon(Icons.offline_pin_outlined),
-            title: const Text('Offline-Reisepakete'),
+            title: Text(tr('Offline-Reisepakete')),
             subtitle: Text(
               count == 0
-                  ? 'Nichts gespeichert. In „Reisen" pro Reise speichern.'
-                  : '$count ${count == 1 ? 'Reise' : 'Reisen'} · '
+                  ? tr('Nichts gespeichert. In „Reisen" pro Reise speichern.')
+                  : '${count == 1 ? tr('1 Reise') : tr('{n} Reisen', {'n': count})} · '
                         '${offlineSizeLabel(bytes)}',
             ),
             trailing: count == 0
                 ? null
                 : TextButton(
                     onPressed: () => _confirmClear(context, ref, count),
-                    child: const Text('Löschen'),
+                    child: Text(tr('Löschen')),
                   ),
           ),
         ],
@@ -761,20 +793,25 @@ class _OfflineStorageCard extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Alle Offline-Pakete löschen?'),
+        title: Text(tr('Alle Offline-Pakete löschen?')),
         content: Text(
-          '$count gespeicherte ${count == 1 ? 'Reise' : 'Reisen'} '
-          'werden entfernt. Die Reisen selbst bleiben — nur die offline '
-          'verfügbaren Daten sind dann weg.',
+          count == 1
+              ? tr(
+                  '1 gespeicherte Reise wird entfernt. Die Reise selbst bleibt — nur die offline verfügbaren Daten sind dann weg.',
+                )
+              : tr(
+                  '{n} gespeicherte Reisen werden entfernt. Die Reisen selbst bleiben — nur die offline verfügbaren Daten sind dann weg.',
+                  {'n': count},
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Löschen'),
+            child: Text(tr('Löschen')),
           ),
         ],
       ),
@@ -798,7 +835,9 @@ Future<String?> _askPassword(BuildContext context, {required bool confirm}) {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: Text(confirm ? 'Passwort festlegen' : 'Passwort der Sicherung'),
+        title: Text(
+          confirm ? tr('Passwort festlegen') : tr('Passwort der Sicherung'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -806,13 +845,13 @@ Future<String?> _askPassword(BuildContext context, {required bool confirm}) {
               controller: first,
               obscureText: true,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Passwort'),
+              decoration: InputDecoration(labelText: tr('Passwort')),
             ),
             if (confirm)
               TextField(
                 controller: second,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Wiederholen'),
+                decoration: InputDecoration(labelText: tr('Wiederholen')),
               ),
             if (error != null) ...[
               const SizedBox(height: 8),
@@ -823,10 +862,11 @@ Future<String?> _askPassword(BuildContext context, {required bool confirm}) {
             ],
             if (confirm) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Ohne dieses Passwort lässt sich die Datei nicht mehr öffnen. '
-                'Es gibt keinen Weg zurück.',
-                style: TextStyle(fontSize: 12),
+              Text(
+                tr(
+                  'Ohne dieses Passwort lässt sich die Datei nicht mehr öffnen. Es gibt keinen Weg zurück.',
+                ),
+                style: const TextStyle(fontSize: 12),
               ),
             ],
           ],
@@ -834,21 +874,21 @@ Future<String?> _askPassword(BuildContext context, {required bool confirm}) {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () {
               if (first.text.isEmpty) {
-                setState(() => error = 'Bitte ein Passwort eingeben.');
+                setState(() => error = tr('Bitte ein Passwort eingeben.'));
                 return;
               }
               if (confirm && first.text != second.text) {
-                setState(() => error = 'Die beiden stimmen nicht überein.');
+                setState(() => error = tr('Die beiden stimmen nicht überein.'));
                 return;
               }
               Navigator.pop(ctx, first.text);
             },
-            child: const Text('Weiter'),
+            child: Text(tr('Weiter')),
           ),
         ],
       ),
@@ -864,13 +904,18 @@ Future<void> _createBackup(BuildContext context) async {
   try {
     final file = await BackupService().writeBackup(password);
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], subject: 'Besser-Bahn Sicherung'),
+      ShareParams(
+        files: [XFile(file.path)],
+        subject: tr('Besser-Bahn Sicherung'),
+      ),
     );
   } on BackupError catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Sicherung fehlgeschlagen: $e')),
+      SnackBar(
+        content: Text(tr('Sicherung fehlgeschlagen: {error}', {'error': e})),
+      ),
     );
   }
 }
@@ -894,8 +939,10 @@ Future<void> _restoreBackup(BuildContext context) async {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          '$n Einträge wiederhergestellt — bitte die App neu '
-          'starten, damit alles geladen wird.',
+          tr(
+            '{n} Einträge wiederhergestellt — bitte die App neu starten, damit alles geladen wird.',
+            {'n': n},
+          ),
         ),
         duration: const Duration(seconds: 6),
       ),
@@ -904,7 +951,11 @@ Future<void> _restoreBackup(BuildContext context) async {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Wiederherstellen fehlgeschlagen: $e')),
+      SnackBar(
+        content: Text(
+          tr('Wiederherstellen fehlgeschlagen: {error}', {'error': e}),
+        ),
+      ),
     );
   }
 }
@@ -919,7 +970,49 @@ Future<void> _openUrl(BuildContext context, String url) async {
   }
   if (!ok) {
     messenger.showSnackBar(
-      const SnackBar(content: Text("Konnte den Link nicht öffnen.")),
+      SnackBar(content: Text(tr('Konnte den Link nicht öffnen.'))),
+    );
+  }
+}
+
+/// Language choice (#125). Changing it rebuilds the whole app in the new
+/// language (see `app.dart`).
+class _LanguageCard extends ConsumerWidget {
+  const _LanguageCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(languageProvider);
+    String label(AppLanguage l) => switch (l) {
+      AppLanguage.system => tr('Wie das Telefon'),
+      // Each language names itself, so a rider who can't read the current one
+      // still finds theirs.
+      AppLanguage.de => 'Deutsch',
+      AppLanguage.en => 'English',
+    };
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.translate),
+            const SizedBox(width: 16),
+            Expanded(
+              child: SegmentedButton<AppLanguage>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final l in AppLanguage.values)
+                    ButtonSegment(value: l, label: Text(label(l))),
+                ],
+                selected: {current},
+                onSelectionChanged: (s) =>
+                    ref.read(languageProvider.notifier).set(s.first),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

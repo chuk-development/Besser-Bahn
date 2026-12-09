@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/l10n.dart';
 import '../models/traewelling_models.dart';
 import '../theme/app_colors.dart';
 
@@ -146,11 +147,11 @@ class TrwlStatusCard extends StatelessWidget {
 
   static String _relative(DateTime dt) {
     final d = DateTime.now().difference(dt);
-    if (d.inMinutes < 1) return 'jetzt';
-    if (d.inMinutes < 60) return 'vor ${d.inMinutes} min';
-    if (d.inHours < 24) return 'vor ${d.inHours} h';
-    if (d.inDays < 7) return 'vor ${d.inDays} d';
-    return DateFormat('dd.MM.yy').format(dt);
+    if (d.inMinutes < 1) return tr('jetzt');
+    if (d.inMinutes < 60) return tr('vor {n} min', {'n': d.inMinutes});
+    if (d.inHours < 24) return tr('vor {n} h', {'n': d.inHours});
+    if (d.inDays < 7) return tr('vor {n} d', {'n': d.inDays});
+    return DateFormat(L10n.isEnglish ? 'dd/MM/yy' : 'dd.MM.yy').format(dt);
   }
 }
 

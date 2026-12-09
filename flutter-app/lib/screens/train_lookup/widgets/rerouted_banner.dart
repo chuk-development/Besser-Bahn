@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/trip.dart';
+import '../../../l10n/l10n.dart';
 
 /// "Umleitung / geänderter Zuglauf" — shown above a train block whose run
 /// deviates from the timetable.
@@ -33,9 +34,13 @@ class ReroutedBanner extends StatelessWidget {
 
     final details = <String>[
       if (added.isNotEmpty)
-        'Zusätzliche Halte: ${added.map((s) => s.stop.name).join(', ')}',
+        tr('Zusätzliche Halte: {stops}', {
+          'stops': added.map((s) => s.stop.name).join(', '),
+        }),
       if (dropped.isNotEmpty)
-        'Halt entfällt: ${dropped.map((s) => s.stop.name).join(', ')}',
+        tr('Halt entfällt: {stops}', {
+          'stops': dropped.map((s) => s.stop.name).join(', '),
+        }),
     ];
 
     return Container(
@@ -56,7 +61,7 @@ class ReroutedBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Umleitung / geänderter Zuglauf',
+                  tr('Umleitung / geänderter Zuglauf'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -65,8 +70,10 @@ class ReroutedBanner extends StatelessWidget {
                 Text(
                   cause.isNotEmpty
                       ? cause
-                      : 'Dieser Zug weicht vom planmäßigen Laufweg ab. '
-                            'Halte und Zeiten können abweichen.',
+                      : tr(
+                          'Dieser Zug weicht vom planmäßigen Laufweg ab. Halte und Zeiten können abweichen.',
+                        ),
+
                   style: theme.textTheme.bodySmall,
                 ),
                 for (final d in details) ...[

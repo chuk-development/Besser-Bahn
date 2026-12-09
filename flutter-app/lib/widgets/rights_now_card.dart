@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/disruption_rights.dart';
 import '../core/passenger_rights.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../providers/account_provider.dart';
 import '../providers/live_trip_provider.dart';
@@ -56,9 +57,11 @@ class RightsNowCard extends ConsumerWidget {
         child: ExpansionTile(
           initiallyExpanded: cancelled,
           leading: const Icon(Icons.gavel, color: AppColors.warning),
-          title: const Text('Was darf ich jetzt?'),
+          title: Text(tr('Was darf ich jetzt?')),
           subtitle: Text(
-            cancelled ? 'Ein Zug fällt aus' : '+$delay Min am Ziel erwartet',
+            cancelled
+                ? tr('Ein Zug fällt aus')
+                : tr('+{min} Min am Ziel erwartet', {'min': delay}),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +106,7 @@ class RightsNowCard extends ConsumerWidget {
                     Uri.parse(DisruptionRights.generalUrl),
                     mode: LaunchMode.externalApplication,
                   ),
-                  child: const Text('Regeln auf bahn.de'),
+                  child: Text(tr('Regeln auf bahn.de')),
                 ),
                 if (ticket == RightsTicket.deutschlandTicket ||
                     ticket == RightsTicket.unbekannt)

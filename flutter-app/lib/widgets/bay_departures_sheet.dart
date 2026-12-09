@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/departure.dart';
 import '../models/station_map.dart';
 import '../providers/nearby_tab_provider.dart';
@@ -56,17 +57,17 @@ Set<String> bayModeProducts(String poiType) {
 String bayModeLabel(String poiType) {
   switch (poiType) {
     case 'BUS':
-      return 'Bus';
+      return tr('Bus');
     case 'RAIL_REPLACEMENT_TRANSPORT':
-      return 'SEV';
+      return tr('SEV');
     case 'TRAM':
-      return 'Tram';
+      return tr('Tram');
     case 'SUBWAY':
-      return 'U-Bahn';
+      return tr('U-Bahn');
     case 'CITY_TRAIN':
-      return 'S-Bahn';
+      return tr('S-Bahn');
     case 'PLATFORM':
-      return 'Zug';
+      return tr('Zug');
     default:
       return '';
   }
@@ -218,7 +219,7 @@ class _BayDeparturesSheetState extends ConsumerState<BayDeparturesSheet> {
   @override
   Widget build(BuildContext context) {
     final bayLabel = widget.poi.isPlatform
-        ? 'Gleis ${widget.poi.name}'
+        ? tr('Gleis {name}', {'name': widget.poi.name})
         : (widget.poi.detail ?? widget.poi.name);
     return DraggableScrollableSheet(
       expand: false,
@@ -234,8 +235,10 @@ class _BayDeparturesSheetState extends ConsumerState<BayDeparturesSheet> {
             final res = snap.data;
             final deps = res?.deps ?? const <Departure>[];
             final title = (res?.matchedBay ?? true)
-                ? 'Abfahrten $bayLabel'
-                : 'Abfahrten ${widget.poi.name == 'Bus' ? 'Bus' : bayLabel}';
+                ? tr('Abfahrten {bay}', {'bay': bayLabel})
+                : tr('Abfahrten {bay}', {
+                    'bay': widget.poi.name == 'Bus' ? tr('Bus') : bayLabel,
+                  });
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -250,18 +253,23 @@ class _BayDeparturesSheetState extends ConsumerState<BayDeparturesSheet> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: Text(
-                      'Steig „$bayLabel“ ließ sich nicht eindeutig zuordnen – '
-                      'alle ${bayModeLabel(widget.poi.type)}-Abfahrten (Steig je Zeile):',
+                      tr(
+                        'Steig „{bay}“ ließ sich nicht eindeutig zuordnen – alle {mode}-Abfahrten (Steig je Zeile):',
+                        {
+                          'bay': bayLabel,
+                          'mode': bayModeLabel(widget.poi.type),
+                        },
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 Expanded(
                   child: deps.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Padding(
-                            padding: EdgeInsets.all(24),
+                            padding: const EdgeInsets.all(24),
                             child: Text(
-                              'Aktuell keine Abfahrten.',
+                              tr('Aktuell keine Abfahrten.'),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -302,7 +310,8 @@ class _DepartureRow extends StatelessWidget {
     final bay = dep.platform;
     final sub = [
       if (dep.line.displayName.isNotEmpty) dep.line.displayName,
-      if (showBay && bay != null && bay.isNotEmpty) 'Steig $bay',
+      if (showBay && bay != null && bay.isNotEmpty)
+        tr('Steig {bay}', {'bay': bay}),
     ].join('  ·  ');
     return ListTile(
       onTap: onTap,

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
+import '../../../core/a11y_labels.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../models/journey.dart' show OccupancyLevel;
 import '../../../models/trip.dart';
@@ -6,6 +9,7 @@ import '../../../core/extensions.dart';
 import '../../../widgets/occupancy_indicator.dart';
 import '../../../widgets/platform_badge.dart' show TrackIcon;
 import '../../connection_search/widgets/exit_side_arrow.dart';
+import '../../../l10n/l10n.dart';
 
 /// Stop list for a train. When [boardingId]/[alightingId] are given (i.e. the
 /// timeline is shown for one leg of a journey, not a standalone train lookup),
@@ -161,8 +165,13 @@ class _StopTimelineState extends State<StopTimeline> {
           expanded: _expandedBefore,
           count: beforeCount,
           label: _expandedBefore
-              ? 'Halte vorher ausblenden'
-              : '$beforeCount ${beforeCount == 1 ? 'Halt' : 'Halte'} vorher · ab ${stops.first.stop.name}',
+              ? tr('Halte vorher ausblenden')
+              : beforeCount == 1
+              ? tr('1 Halt vorher · ab {stop}', {'stop': stops.first.stop.name})
+              : tr('{n} Halte vorher · ab {stop}', {
+                  'n': beforeCount,
+                  'stop': stops.first.stop.name,
+                }),
           onTap: () => setState(() => _expandedBefore = !_expandedBefore),
         ),
       );
@@ -297,8 +306,13 @@ class _StopTimelineState extends State<StopTimeline> {
           expanded: _expandedAfter,
           count: afterCount,
           label: _expandedAfter
-              ? 'Halte danach ausblenden'
-              : '$afterCount ${afterCount == 1 ? 'Halt' : 'Halte'} danach · bis ${stops.last.stop.name}',
+              ? tr('Halte danach ausblenden')
+              : afterCount == 1
+              ? tr('1 Halt danach · bis {stop}', {'stop': stops.last.stop.name})
+              : tr('{n} Halte danach · bis {stop}', {
+                  'n': afterCount,
+                  'stop': stops.last.stop.name,
+                }),
           onTap: () => setState(() => _expandedAfter = !_expandedAfter),
         ),
       );
@@ -317,7 +331,7 @@ class _StopTimelineState extends State<StopTimeline> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Text(
-              'Halte',
+              tr('Halte'),
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -606,8 +620,7 @@ class _StopTimelineState extends State<StopTimeline> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '$count ${count == 1 ? 'Zwischenhalt' : 'Zwischenhalte'}'
-                              '${expanded ? ' ausblenden' : ' anzeigen'}',
+                              _middleStopsLabel(count, expanded),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: primary,
                                 fontWeight: FontWeight.w600,
@@ -705,8 +718,7 @@ class _StopTimelineState extends State<StopTimeline> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '$middleCount ${middleCount == 1 ? 'Zwischenhalt' : 'Zwischenhalte'}'
-                      '${expanded ? ' ausblenden' : ' anzeigen'}',
+                      _middleStopsLabel(middleCount, expanded),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: primary,
                         fontWeight: FontWeight.w600,
@@ -754,21 +766,32 @@ class _StopTimelineState extends State<StopTimeline> {
             // block (train header + Wagenreihung) — i.e. midway between the
             // board departure above and the alight arrival below, regardless of
             // what's stacked between them.
-            SizedBox(
-              width: _spineWidth(context),
-              child: duration == null
-                  ? const SizedBox.shrink()
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        duration,
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+            // Read AFTER the train (#74): the gutter is left of the header, so
+            // in tree order a screen reader said "1h 16min" before it said
+            // which train this is.
+            Semantics(
+              container: true,
+              sortKey: const OrdinalSortKey(1),
+              label: duration == null
+                  ? null
+                  : tr('Fahrzeit {duration}', {'duration': duration}),
+              excludeSemantics: true,
+              child: SizedBox(
+                width: _spineWidth(context),
+                child: duration == null
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          duration,
+                          textAlign: TextAlign.right,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
             const SizedBox(width: 12),
             // Progress timeline line down the whole block's left side — fills
@@ -777,9 +800,13 @@ class _StopTimelineState extends State<StopTimeline> {
             // No extra gap here: trainPart's left:12 and the Wagenreihung's own
             // inner 12 both land the content at the same column as the stops.
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [trainPart, ?extra],
+              child: Semantics(
+                container: true,
+                sortKey: const OrdinalSortKey(0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [trainPart, ?extra],
+                ),
               ),
             ),
           ],
@@ -884,264 +911,297 @@ class _StopRow extends StatelessWidget {
         ? doneColor
         : theme.colorScheme.primary.withAlpha(90);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Time spine column
-            SizedBox(
-              width: _spineWidth(context),
-              child: _spineTime(
-                context,
-                spinePlanned,
-                spineReal,
-                spineDelay,
-                cancelled,
-                textColor,
-              ),
-            ),
-
-            const SizedBox(width: 12),
-
-            // Timeline line. The dot is pushed down by `topGap` so its centre
-            // lines up with the vertical centre of the (fixed-height) station
-            // name row beside it — same offset on every row, big chip or not,
-            // so the first dot, last dot and every name align identically.
-            Builder(
-              builder: (context) {
-                // The not-yet-reached line must stay clearly visible (a solid
-                // muted track), not a near-invisible tint — otherwise the rail
-                // looks broken between a reached stop and the next.
-                final faint = theme.colorScheme.outlineVariant;
-                final dotSize = emphasize ? 14.0 : 10.0;
-                final topGap =
-                    _nameRowHeight * _rowScale(context) / 2 - dotSize / 2;
-                // The line ABOVE the dot belongs to the segment that arrives here;
-                // it's done once the train has reached this stop.
-                final topDone = reached;
-                // The line BELOW splits into a solid "done" part (belowFill) and a
-                // faint "ahead" part.
-                final fill = muted ? 0.0 : belowFill.clamp(0.0, 1.0);
-                final fillFlex = (fill * 1000).round();
-                return SizedBox(
-                  width: 20,
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: topGap,
-                        child: hasTop
-                            ? Container(
-                                width: topDone ? 4 : 2,
-                                color: topDone ? doneColor : faint,
-                              )
-                            : null,
-                      ),
-                      Container(
-                        width: dotSize,
-                        height: dotSize,
-                        decoration: BoxDecoration(
-                          color: dotColor,
-                          shape: BoxShape.circle,
-                          border: emphasize
-                              ? Border.all(
-                                  color: theme.colorScheme.primary.withAlpha(
-                                    100,
-                                  ),
-                                  width: 2,
-                                )
-                              : null,
-                        ),
-                      ),
-                      if (hasBottom)
-                        Expanded(
-                          child: Column(
-                            children: [
-                              if (fillFlex > 0)
-                                Expanded(
-                                  flex: fillFlex,
-                                  child: Container(width: 4, color: doneColor),
-                                ),
-                              if (fillFlex < 1000)
-                                Expanded(
-                                  flex: 1000 - fillFlex,
-                                  child: Container(width: 2, color: faint),
-                                ),
-                            ],
-                          ),
-                        ),
-                    ],
+    // One sentence per stop for a screen reader (#74); the visual pieces
+    // below are excluded so it is not said twice. The exit-side arrow and the
+    // footer banner keep their own words and are merged in after it. At least
+    // 48 dp high: the row is a touch target (it opens the station map).
+    return Semantics(
+      label: stopRowLabel(
+        stopover,
+        arrivalPrimary: arrivalPrimary,
+        showAnAb: showAnAb,
+        hideOccupancy: hideOccupancy,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Time spine column
+                ExcludeSemantics(
+                  child: SizedBox(
+                    width: _spineWidth(context),
+                    child: _spineTime(
+                      context,
+                      spinePlanned,
+                      spineReal,
+                      spineDelay,
+                      cancelled,
+                      textColor,
+                    ),
                   ),
-                );
-              },
-            ),
-
-            const SizedBox(width: 12),
-
-            // Station info
-            Expanded(
-              child: Padding(
-                // Inter-stop gap below the row — dropped to a minimum on the
-                // last visible stop (no line continues), so there's no dead
-                // space under e.g. the alight station. With a footer (the
-                // wing-train split banner) the train card sits right under it,
-                // so we tighten the gap — no ~1cm of dead space between them.
-                padding: EdgeInsets.only(
-                  bottom: footer != null ? 6 : (hasBottom ? 22 : 4),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Name row: at least [_nameRowHeight] so the taller endpoint
-                    // Gleis chip never shifts the name relative to the timeline
-                    // dot (which targets that same centre) — but free to grow.
-                    // It used to be a hard SizedBox, which cut a two-line
-                    // station name off mid-glyph: the second line was there,
-                    // just clipped to its first pixel row (#57).
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: _nameRowHeight * _rowScale(context),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+
+                const SizedBox(width: 12),
+
+                // Timeline line. The dot is pushed down by `topGap` so its centre
+                // lines up with the vertical centre of the (fixed-height) station
+                // name row beside it — same offset on every row, big chip or not,
+                // so the first dot, last dot and every name align identically.
+                Builder(
+                  builder: (context) {
+                    // The not-yet-reached line must stay clearly visible (a solid
+                    // muted track), not a near-invisible tint — otherwise the rail
+                    // looks broken between a reached stop and the next.
+                    final faint = theme.colorScheme.outlineVariant;
+                    final dotSize = emphasize ? 14.0 : 10.0;
+                    final topGap =
+                        _nameRowHeight * _rowScale(context) / 2 - dotSize / 2;
+                    // The line ABOVE the dot belongs to the segment that arrives here;
+                    // it's done once the train has reached this stop.
+                    final topDone = reached;
+                    // The line BELOW splits into a solid "done" part (belowFill) and a
+                    // faint "ahead" part.
+                    final fill = muted ? 0.0 : belowFill.clamp(0.0, 1.0);
+                    final fillFlex = (fill * 1000).round();
+                    return SizedBox(
+                      width: 20,
+                      child: Column(
                         children: [
-                          Expanded(
-                            child: Text(
-                              stopover.stop.name,
-                              // Two lines is enough for the longest real name
-                              // ("Frankfurt (Main) Flughafen Fernbahnhof");
-                              // past that the row would push the timeline apart.
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: emphasize
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                color: cancelled ? Colors.red : textColor,
-                                decoration: cancelled
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
+                          SizedBox(
+                            height: topGap,
+                            child: hasTop
+                                ? Container(
+                                    width: topDone ? 4 : 2,
+                                    color: topDone ? doneColor : faint,
+                                  )
+                                : null,
+                          ),
+                          Container(
+                            width: dotSize,
+                            height: dotSize,
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                              border: emphasize
+                                  ? Border.all(
+                                      color: theme.colorScheme.primary
+                                          .withAlpha(100),
+                                      width: 2,
+                                    )
+                                  : null,
                             ),
                           ),
-                          // Gleis lives on the right, on the same line as the
-                          // station name: blue-bordered normally, red-bordered
-                          // (with struck-through old platform) when it changed.
-                          if (stopover.platform != null ||
-                              stopover.plannedPlatform != null) ...[
-                            if (gleisLeading != null) ...[
-                              const SizedBox(width: 6),
-                              gleisLeading!,
-                            ],
-                            const SizedBox(width: 8),
-                            _platformChip(context, big: emphasize),
-                          ],
+                          if (hasBottom)
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  if (fillFlex > 0)
+                                    Expanded(
+                                      flex: fillFlex,
+                                      child: Container(
+                                        width: 4,
+                                        color: doneColor,
+                                      ),
+                                    ),
+                                  if (fillFlex < 1000)
+                                    Expanded(
+                                      flex: 1000 - fillFlex,
+                                      child: Container(width: 2, color: faint),
+                                    ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
+                    );
+                  },
+                ),
+
+                const SizedBox(width: 12),
+
+                // Station info
+                Expanded(
+                  child: Padding(
+                    // Inter-stop gap below the row — dropped to a minimum on the
+                    // last visible stop (no line continues), so there's no dead
+                    // space under e.g. the alight station. With a footer (the
+                    // wing-train split banner) the train card sits right under it,
+                    // so we tighten the gap — no ~1cm of dead space between them.
+                    padding: EdgeInsets.only(
+                      bottom: footer != null ? 6 : (hasBottom ? 22 : 4),
                     ),
-
-                    // an HH:MM / ab HH:MM with realtime + red delay.
-                    if (showAnAb)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Wrap(
-                          spacing: 14,
-                          runSpacing: 2,
-                          children: [
-                            _anAb(
-                              context,
-                              'an',
-                              stopover.plannedArrival,
-                              stopover.arrival,
-                              stopover.arrivalDelay,
-                              cancelled,
-                            ),
-                            _anAb(
-                              context,
-                              'ab',
-                              stopover.plannedDeparture,
-                              stopover.departure,
-                              stopover.departureDelay,
-                              cancelled,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (cancelled)
-                          Text(
-                            'Ausfall',
-                            style: TextStyle(
-                              color: theme.colorScheme.error,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        // Name row: at least [_nameRowHeight] so the taller endpoint
+                        // Gleis chip never shifts the name relative to the timeline
+                        // dot (which targets that same centre) — but free to grow.
+                        // It used to be a hard SizedBox, which cut a two-line
+                        // station name off mid-glyph: the second line was there,
+                        // just clipped to its first pixel row (#57).
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: _nameRowHeight * _rowScale(context),
                           ),
-                        // A stop the train picked up that isn't timetabled —
-                        // without this the rider can't tell an extra stop from
-                        // a normal one, which is what makes a diversion
-                        // readable as a route change rather than a delay (#17).
-                        if (stopover.additional)
-                          Text(
-                            'Zusatzhalt',
-                            style: TextStyle(
-                              color: Colors.amber.shade800,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        // The train stops here but won't let you on/off. Looks
-                        // like an ordinary stop otherwise, so anyone planning
-                        // to board or change here would only find out on the
-                        // platform.
-                        if (!cancelled &&
-                            (stopover.noBoarding || stopover.noAlighting))
-                          Text(
-                            stopover.serviceNote ??
-                                (stopover.noBoarding
-                                    ? 'Hält nur zum Aussteigen'
-                                    : 'Hält nur zum Einsteigen'),
-                            style: TextStyle(
-                              color: Colors.amber.shade800,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        if (!hideOccupancy &&
-                            stopover.occupancy != OccupancyLevel.unknown)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              OccupancyIndicator(level: stopover.occupancy),
-                              const SizedBox(width: 4),
-                              Text(
-                                stopover.occupancy.expectedLabel,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                              Expanded(
+                                child: ExcludeSemantics(
+                                  child: Text(
+                                    stopover.stop.name,
+                                    // Two lines is enough for the longest real name
+                                    // ("Frankfurt (Main) Flughafen Fernbahnhof");
+                                    // past that the row would push the timeline apart.
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: emphasize
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      color: cancelled ? Colors.red : textColor,
+                                      decoration: cancelled
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              // Gleis lives on the right, on the same line as the
+                              // station name: blue-bordered normally, red-bordered
+                              // (with struck-through old platform) when it changed.
+                              if (stopover.platform != null ||
+                                  stopover.plannedPlatform != null) ...[
+                                if (gleisLeading != null) ...[
+                                  const SizedBox(width: 6),
+                                  gleisLeading!,
+                                ],
+                                const SizedBox(width: 8),
+                                ExcludeSemantics(
+                                  child: _platformChip(context, big: emphasize),
+                                ),
+                              ],
                             ],
+                          ),
+                        ),
+
+                        // an HH:MM / ab HH:MM with realtime + red delay.
+                        if (showAnAb)
+                          ExcludeSemantics(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Wrap(
+                                spacing: 14,
+                                runSpacing: 2,
+                                children: [
+                                  _anAb(
+                                    context,
+                                    trIn('kurz', 'an'),
+                                    stopover.plannedArrival,
+                                    stopover.arrival,
+                                    stopover.arrivalDelay,
+                                    cancelled,
+                                  ),
+                                  _anAb(
+                                    context,
+                                    trIn('kurz', 'ab'),
+                                    stopover.plannedDeparture,
+                                    stopover.departure,
+                                    stopover.departureDelay,
+                                    cancelled,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                        const SizedBox(height: 4),
+                        ExcludeSemantics(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (cancelled)
+                                Text(
+                                  tr('Ausfall'),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              // A stop the train picked up that isn't timetabled —
+                              // without this the rider can't tell an extra stop from
+                              // a normal one, which is what makes a diversion
+                              // readable as a route change rather than a delay (#17).
+                              if (stopover.additional)
+                                Text(
+                                  tr('Zusatzhalt'),
+                                  style: TextStyle(
+                                    color: Colors.amber.shade800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              // The train stops here but won't let you on/off. Looks
+                              // like an ordinary stop otherwise, so anyone planning
+                              // to board or change here would only find out on the
+                              // platform.
+                              if (!cancelled &&
+                                  (stopover.noBoarding || stopover.noAlighting))
+                                Text(
+                                  stopover.serviceNote ??
+                                      (stopover.noBoarding
+                                          ? tr('Hält nur zum Aussteigen')
+                                          : tr('Hält nur zum Einsteigen')),
+
+                                  style: TextStyle(
+                                    color: Colors.amber.shade800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              if (!hideOccupancy &&
+                                  stopover.occupancy != OccupancyLevel.unknown)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    OccupancyIndicator(
+                                      level: stopover.occupancy,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      stopover.occupancy.expectedLabel,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (footer != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2, right: 4),
+                            child: footer,
                           ),
                       ],
                     ),
-                    if (footer != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, right: 4),
-                        child: footer,
-                      ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1302,4 +1362,17 @@ class _StopRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "3 Zwischenhalte anzeigen" / "… ausblenden" — one key per case, so the
+/// English catalog can word each one whole.
+String _middleStopsLabel(int count, bool expanded) {
+  if (count == 1) {
+    return expanded
+        ? tr('1 Zwischenhalt ausblenden')
+        : tr('1 Zwischenhalt anzeigen');
+  }
+  return expanded
+      ? tr('{n} Zwischenhalte ausblenden', {'n': count})
+      : tr('{n} Zwischenhalte anzeigen', {'n': count});
 }

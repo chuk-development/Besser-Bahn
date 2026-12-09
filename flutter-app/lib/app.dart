@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_update/live_update.dart';
 
+import 'l10n/l10n.dart';
+import 'providers/language_provider.dart';
 import 'core/app_log.dart';
 import 'core/constants.dart';
 import 'core/missed_connection.dart';
@@ -15,9 +18,12 @@ import 'providers/live_trip_provider.dart';
 import 'providers/reminder_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/travel_stats_provider.dart';
+import 'providers/trip_widget_provider.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
+import 'services/share_import_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ticket_import_flow.dart';
 
 class BessereBahnApp extends ConsumerStatefulWidget {
   const BessereBahnApp({super.key});
@@ -29,6 +35,7 @@ class BessereBahnApp extends ConsumerStatefulWidget {
 class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
   StreamSubscription<MissedConnectionRescue>? _missedSubscription;
   StreamSubscription<String>? _tripOpenSubscription;
+  StreamSubscription<SharedImport>? _shareSubscription;
 
   @override
   void initState() {
@@ -39,6 +46,10 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     _tripOpenSubscription = NotificationService.tripOpens.listen((key) {
       unawaited(_openTrip(key, consumePersisted: true));
     });
+    // A ticket PDF / text shared to the app while it runs (#61).
+    _shareSubscription = ShareImportService.shares.listen(
+      (s) => unawaited(_openSharedImport(s)),
+    );
     // A tap on the Live Update while the app runs: open the trip at the train
     // the rider is on right now.
     LiveUpdate.onTripTapped = (key) =>
@@ -55,6 +66,9 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
       if (liveKey != null && mounted) {
         await _openTrip(liveKey, focusCurrentLeg: true);
       }
+      // A ticket PDF / text that started the app ("Öffnen mit").
+      final shared = await ShareImportService.takePending();
+      if (shared != null && mounted) await _openSharedImport(shared);
     });
   }
 
@@ -62,6 +76,7 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
   void dispose() {
     _missedSubscription?.cancel();
     _tripOpenSubscription?.cancel();
+    _shareSubscription?.cancel();
     super.dispose();
   }
 
@@ -96,6 +111,17 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
       focusCurrentLeg ? '/connection?focus=now' : '/connection',
       extra: saved.journey,
     );
+  }
+
+  /// Import a shared ticket PDF / text: on the Reisen tab, where the ticket
+  /// shows up afterwards, with the check dialog on top.
+  Future<void> _openSharedImport(SharedImport shared) async {
+    ref.read(appRouterProvider).go('/journeys');
+    // Let the tab build so the dialog and its snackbars have a Scaffold.
+    await WidgetsBinding.instance.endOfFrame;
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await handleSharedImport(ctx, shared);
   }
 
   /// The saved trip for [key], waiting out the library's async load.
@@ -165,9 +191,21 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     // and folds each completed one into the on-device km/punctuality totals.
     ref.watch(travelStatsProvider);
     final themePref = ref.watch(settingsProvider.select((s) => s.themeMode));
+    // A language switch rebuilds the whole tree below the router (#125): tr()
+    // is a plain global, so a screen built before the switch would keep its
+    // old strings otherwise.
+    ref.watch(languageProvider);
+    final lang = L10n.code;
+    // Keep the home-screen widget's snapshot current (#65).
+    ref.watch(tripWidgetSyncProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
+      locale: Locale(lang),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) =>
+          KeyedSubtree(key: ValueKey(lang), child: child ?? const SizedBox()),
       theme: AppTheme.light(),
       darkTheme: themePref == AppThemeMode.amoled
           ? AppTheme.amoled()

@@ -1,0 +1,26 @@
+name: trip_widget
+description: >
+  Android home-screen widget for the next or running saved trip (#65).
+
+  A local plugin package for the same reason as live_update: a registered
+  Flutter plugin is attached to every engine, so the snapshot can be pushed
+  from wherever the trip data is refreshed. The widget itself is a plain
+  AppWidgetProvider with RemoteViews; it renders the last snapshot and counts
+  the minutes down by itself, so no Dart code has to run for it to stay right.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.chuk.betterbahn.tripwidget
+        pluginClass: TripWidgetPlugin

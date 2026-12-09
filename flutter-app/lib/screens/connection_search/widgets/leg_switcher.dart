@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/extensions.dart';
+import '../../../l10n/l10n.dart';
 import '../../../models/journey.dart';
 import '../../../models/station.dart';
 import '../../../models/transfer_profile.dart';
@@ -216,7 +217,7 @@ class LegAlternativeSwitcherState
     if (from.isEmpty || to.isEmpty || an == null) {
       setState(() {
         _loaded = true;
-        _error = 'Nicht verfügbar.';
+        _error = tr('Nicht verfügbar.');
       });
       return;
     }
@@ -242,7 +243,7 @@ class LegAlternativeSwitcherState
       _saveMemo();
       _prefetchNeighbors();
     } catch (_) {
-      if (mounted) setState(() => _error = 'Konnte nicht laden.');
+      if (mounted) setState(() => _error = tr('Konnte nicht laden.'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -563,10 +564,12 @@ class LegAlternativeSwitcherState
   /// "45 Min" / "1:20 Std" — an hour-plus delay reads as a wall of minutes
   /// otherwise, and that's exactly the case the rider must not misjudge.
   static String _hm(int minutes) {
-    if (minutes < 60) return '$minutes Min';
+    if (minutes < 60) return tr('{min} Min', {'min': minutes});
     final h = minutes ~/ 60;
     final m = minutes % 60;
-    return m == 0 ? '$h Std' : '$h:${m.toString().padLeft(2, '0')} Std';
+    return m == 0
+        ? tr('{h} Std', {'h': h})
+        : tr('{h} Std', {'h': '$h:${m.toString().padLeft(2, '0')}'});
   }
 
   /// Readable-on-the-banner foreground, shared by both rescue offers so they
@@ -578,7 +581,7 @@ class LegAlternativeSwitcherState
     final l = best.legs.firstOrNull;
     final dep = l?.departure ?? l?.plannedDeparture;
     final arr = l?.arrival ?? l?.plannedArrival;
-    final name = l?.line?.titleWithNumber ?? l?.line?.displayName ?? 'Zug';
+    final name = l?.line?.titleWithNumber ?? l?.line?.displayName ?? tr('Zug');
     final fg = _riskFg(theme);
     final station = widget.transferStationName;
     // The PLANNED gap, not the profile-scaled one: that's the number on the
@@ -590,11 +593,21 @@ class LegAlternativeSwitcherState
     // "Knapper Anschluss · 12 min" reads as a bug.
     final byProfile =
         profile != TransferProfile.normal && gap != null && gap > 5 && _tight;
+    final onlyGap = gap != null
+        ? ' · ${tr('nur {min} min', {'min': gap})}'
+        : '';
     final headline = _atRisk
-        ? 'Anschluss${station != null ? ' in $station' : ''} evtl. nicht erreichbar'
-              '${gap != null ? ' · nur $gap min' : ''}'
-        : 'Knapper Anschluss${gap != null ? ' · $gap min' : ''}'
-              '${byProfile ? ' für „${profile.label}"' : ''}';
+        ? (station != null
+                  ? tr('Anschluss in {station} evtl. nicht erreichbar', {
+                      'station': station,
+                    })
+                  : tr('Anschluss evtl. nicht erreichbar')) +
+              onlyGap
+        : tr('Knapper Anschluss') +
+              (gap != null ? ' · $gap min' : '') +
+              (byProfile
+                  ? ' ${tr('für „{profile}"', {'profile': profile.label})}'
+                  : '');
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
@@ -622,8 +635,12 @@ class LegAlternativeSwitcherState
           // worth getting off earlier for.
           if (_fallbackCostMinutes case final cost?) ...[
             Text(
-              'Wenn der Anschluss platzt: ${_hm(cost)} später am Ziel'
-              '${arr != null ? ' (an ${arr.hhmm})' : ''}.',
+              tr('Wenn der Anschluss platzt: {duration} später am Ziel{arr}.', {
+                'duration': _hm(cost),
+                'arr': arr != null
+                    ? ' (${tr('an {time}', {'time': arr.hhmm})})'
+                    : '',
+              }),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w600,
@@ -635,9 +652,13 @@ class LegAlternativeSwitcherState
             children: [
               Expanded(
                 child: Text(
-                  'Nächster erreichbarer Zug: $name'
-                  '${dep != null ? ' · ab ${dep.hhmm}' : ''}'
-                  '${arr != null ? ' → an ${arr.hhmm}' : ''}',
+                  tr('Nächster erreichbarer Zug: {train}', {'train': name}) +
+                      (dep != null
+                          ? ' · ${trIn('kurz', 'ab {time}', {'time': dep.hhmm})}'
+                          : '') +
+                      (arr != null
+                          ? ' → ${tr('an {time}', {'time': arr.hhmm})}'
+                          : ''),
                   style: theme.textTheme.bodySmall?.copyWith(color: fg),
                 ),
               ),
@@ -645,7 +666,7 @@ class LegAlternativeSwitcherState
               FilledButton.icon(
                 onPressed: () => _select(best),
                 icon: const Icon(Icons.swap_horiz, size: 18),
-                label: const Text('Wechseln'),
+                label: Text(tr('Wechseln')),
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -683,8 +704,14 @@ class LegAlternativeSwitcherState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Anschluss${station != null ? ' in $station' : ''} '
-                  'gefährdet${gap != null ? ' · nur $gap min' : ''}',
+                  (station != null
+                          ? tr('Anschluss in {station} gefährdet', {
+                              'station': station,
+                            })
+                          : tr('Anschluss gefährdet')) +
+                      (gap != null
+                          ? ' · ${tr('nur {min} min', {'min': gap})}'
+                          : ''),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: fg,
@@ -710,7 +737,7 @@ class LegAlternativeSwitcherState
             ),
             const SizedBox(width: 8),
             Text(
-              'Suche frühere Ausstiege…',
+              tr('Suche frühere Ausstiege…'),
               style: theme.textTheme.bodySmall?.copyWith(color: fg),
             ),
           ],
@@ -726,7 +753,7 @@ class LegAlternativeSwitcherState
         child: TextButton.icon(
           onPressed: _ensureAlightLoaded,
           icon: const Icon(Icons.logout, size: 16),
-          label: const Text('Früher aussteigen prüfen'),
+          label: Text(tr('Früher aussteigen prüfen')),
           style: TextButton.styleFrom(
             foregroundColor: fg,
             visualDensity: VisualDensity.compact,
@@ -747,7 +774,7 @@ class LegAlternativeSwitcherState
           children: [
             Expanded(
               child: Text(
-                'Frühere Ausstiege konnten nicht geprüft werden.',
+                tr('Frühere Ausstiege konnten nicht geprüft werden.'),
                 style: theme.textTheme.bodySmall?.copyWith(color: fg),
               ),
             ),
@@ -760,7 +787,7 @@ class LegAlternativeSwitcherState
                 foregroundColor: fg,
                 visualDensity: VisualDensity.compact,
               ),
-              child: const Text('Erneut'),
+              child: Text(tr('Erneut')),
             ),
           ],
         ),
@@ -773,8 +800,9 @@ class LegAlternativeSwitcherState
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          'Früher aussteigen bringt hier nichts — keine Route ist schneller '
-          'als der nächste Zug.',
+          tr(
+            'Früher aussteigen bringt hier nichts — keine Route ist schneller als der nächste Zug.',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(color: fg),
         ),
       );
@@ -792,7 +820,7 @@ class LegAlternativeSwitcherState
               Icon(Icons.alt_route, size: 16, color: fg),
               const SizedBox(width: 6),
               Text(
-                'Oder früher aussteigen',
+                tr('Oder früher aussteigen'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: fg,
@@ -814,7 +842,7 @@ class LegAlternativeSwitcherState
     final name =
         first?.line?.titleWithNumber ??
         first?.line?.displayName ??
-        'Weiterfahrt';
+        tr('Weiterfahrt');
     final changes = o.onward.transfers;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -827,7 +855,10 @@ class LegAlternativeSwitcherState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Aussteigen in ${o.stop.station.name} · an ${o.alightArrival.hhmm}',
+            tr('Aussteigen in {station} · an {time}', {
+              'station': o.stop.station.name,
+              'time': o.alightArrival.hhmm,
+            }),
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w700,
               color: fg,
@@ -835,16 +866,18 @@ class LegAlternativeSwitcherState
           ),
           const SizedBox(height: 2),
           Text(
-            'Weiter mit $name · ${_hm(o.waitMinutes)} Umstieg · '
-            '${changes <= 0 ? 'direkt' : '$changes× umsteigen'}',
+            '${tr('Weiter mit {train} · {duration} Umstieg', {'train': name, 'duration': _hm(o.waitMinutes)})} · '
+            '${changes <= 0 ? tr('direkt') : tr('{n}× umsteigen', {'n': changes})}',
             style: theme.textTheme.bodySmall?.copyWith(color: fg),
           ),
           const SizedBox(height: 2),
           // The number the whole feature exists for: what it saves against
           // riding on and missing the connection.
           Text(
-            'Am Ziel ${o.arrival.hhmm} — ${_hm(o.gainMinutes)} früher als der '
-            'nächste Zug',
+            tr('Am Ziel {time} — {duration} früher als der nächste Zug', {
+              'time': o.arrival.hhmm,
+              'duration': _hm(o.gainMinutes),
+            }),
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w700,
               color: fg,
@@ -879,7 +912,7 @@ class LegAlternativeSwitcherState
             child: FilledButton.icon(
               onPressed: () => widget.earlierAlight?.onApply(o),
               icon: const Icon(Icons.alt_route, size: 16),
-              label: const Text('Route übernehmen'),
+              label: Text(tr('Route übernehmen')),
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -904,7 +937,12 @@ class LegAlternativeSwitcherState
     }
     return Row(
       children: [
-        _navBtn(theme, Icons.chevron_left, 'Frühere Abfahrt', () => _step(-1)),
+        _navBtn(
+          theme,
+          Icons.chevron_left,
+          tr('Frühere Abfahrt'),
+          () => _step(-1),
+        ),
         Expanded(
           child: Center(
             child: _loading && !_loaded
@@ -916,13 +954,16 @@ class LegAlternativeSwitcherState
                 : LayoutBuilder(
                     builder: (context, constraints) {
                       final base =
-                          'Diese Abfahrt'
-                          '${dep != null ? ' · ab ${dep.hhmm}' : ''}$position';
+                          tr('Diese Abfahrt') +
+                          (dep != null
+                              ? ' · ${trIn('kurz', 'ab {time}', {'time': dep.hhmm})}'
+                              : '') +
+                          position;
                       // The "Block wischen für andere" hint is a nice-to-have;
                       // on a narrow screen (e.g. the Fold7 cover display, #76)
                       // it only got ellipsised away and clipped the essentials
                       // with it. Show it only where it actually fits.
-                      const hint = '   ·   Block wischen für andere';
+                      final hint = '   ·   ${tr('Block wischen für andere')}';
                       final label =
                           _error ??
                           (constraints.maxWidth > 300 ? '$base$hint' : base);
@@ -940,7 +981,12 @@ class LegAlternativeSwitcherState
                   ),
           ),
         ),
-        _navBtn(theme, Icons.chevron_right, 'Spätere Abfahrt', () => _step(1)),
+        _navBtn(
+          theme,
+          Icons.chevron_right,
+          tr('Spätere Abfahrt'),
+          () => _step(1),
+        ),
       ],
     );
   }

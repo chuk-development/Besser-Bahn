@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 
 class PriceComparison extends StatelessWidget {
   final double directPrice;
@@ -21,7 +22,7 @@ class PriceComparison extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Direktpreis:'),
+            Text(tr('Direktpreis:')),
             Text(
               '${directPrice.toStringAsFixed(2)} €',
               style: const TextStyle(fontWeight: FontWeight.bold),
@@ -32,7 +33,7 @@ class PriceComparison extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Split-Ticket-Preis:'),
+            Text(tr('Split-Ticket-Preis:')),
             Text(
               splitPrice == double.infinity
                   ? 'N/A'
@@ -49,9 +50,9 @@ class PriceComparison extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Deine Ersparnis:',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                tr('Deine Ersparnis:'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               Text(
                 '${savings.toStringAsFixed(2)} €',

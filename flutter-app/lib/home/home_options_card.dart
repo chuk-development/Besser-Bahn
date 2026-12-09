@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/l10n.dart';
 
 class HomeOptionsCard extends StatelessWidget {
   final TextEditingController ageController;
@@ -29,14 +30,14 @@ class HomeOptionsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Reisende & Rabatte',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            Text(
+              tr('Reisende & Rabatte'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Text('Alter:'),
+                Text(tr('Alter:')),
                 const SizedBox(width: 8),
                 SizedBox(
                   width: 60,

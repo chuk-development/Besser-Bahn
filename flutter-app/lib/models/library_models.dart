@@ -132,8 +132,8 @@ class SavedJourney {
     this.watched = true,
   });
 
-  SavedJourney copyWith({bool? watched}) => SavedJourney(
-    journey: journey,
+  SavedJourney copyWith({bool? watched, Journey? journey}) => SavedJourney(
+    journey: journey ?? this.journey,
     savedAtMs: savedAtMs,
     watched: watched ?? this.watched,
   );

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_log.dart';
 import '../core/exit_alarm_intelligence.dart';
 import '../core/missed_connection.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/library_models.dart';
 import '../models/station.dart';
@@ -29,6 +30,8 @@ void exitAlarmHeadlessDispatcher() {
   DartPluginRegistrant.ensureInitialized();
   _headlessChannel.setMethodCallHandler((call) async {
     if (call.method == 'onLocationUpdate' && call.arguments is Map) {
+      // A fresh isolate: the rider's language is not loaded here yet (#125).
+      await L10n.loadFromPrefs();
       await BackgroundTripTracking.processPositionMap(
         Map<String, dynamic>.from(call.arguments as Map),
       );

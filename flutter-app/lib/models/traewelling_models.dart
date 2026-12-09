@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 // Träwelling (traewelling.de) API models.
 //
 // Field shapes match the upstream Laravel resources verbatim
@@ -338,6 +340,9 @@ enum TrwlVisibility {
   authenticated(4, 'Angemeldete');
 
   final int value;
-  final String label;
-  const TrwlVisibility(this.value, this.label);
+  final String labelDe;
+  const TrwlVisibility(this.value, this.labelDe);
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 }

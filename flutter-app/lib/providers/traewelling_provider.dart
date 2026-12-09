@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/traewelling_models.dart';
 import '../services/oauth_browser.dart';
 import '../services/traewelling_service.dart';
@@ -42,9 +43,9 @@ class TraewellingAuthState {
 /// Shown when a session was dropped because Träwelling granted it no usable
 /// permissions — the only fix is a fresh login that asks for the explicit
 /// scopes (#101).
-const _kReconnect =
-    'Träwelling-Verbindung erneuern: die App braucht jetzt einzelne '
-    'Berechtigungen. Bitte neu verbinden.';
+String get _kReconnect => tr(
+  'Träwelling-Verbindung erneuern: die App braucht jetzt einzelne Berechtigungen. Bitte neu verbinden.',
+);
 
 class TraewellingAuthNotifier extends Notifier<TraewellingAuthState> {
   TraewellingService get _service => ref.read(traewellingServiceProvider);
@@ -143,10 +144,10 @@ class TraewellingAuthNotifier extends Notifier<TraewellingAuthState> {
   }
 
   String _humanize(Object e) {
-    if (e is OAuthCanceled) return 'Anmeldung abgebrochen';
+    if (e is OAuthCanceled) return tr('Anmeldung abgebrochen');
     final msg = e is TraewellingException ? e.message : e.toString();
     if (msg.contains('CANCELED') || msg.contains('cancel')) {
-      return 'Anmeldung abgebrochen';
+      return tr('Anmeldung abgebrochen');
     }
     return msg;
   }

@@ -168,6 +168,20 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Anfragen in wenigen Minuten. Die alte Notiz „429 nach ~10 in 6 s" gilt für
   diesen Endpunkt nicht mehr. Ein 429 ist trotzdem möglich, also den
   Retry-Pfad behalten.
+- **Wiederholende Reisen (#123):** `core/recurring_trips.dart` (reine Logik),
+  `providers/recurring_trips_provider.dart`. Es gibt KEINEN Hintergrund-Job
+  (kein workmanager): die tägliche Suche (1×/Tag, ≤ 3 h vor Abfahrt) läuft nur,
+  wenn die App läuft (`RecurringTripRunner`, Start/Resume/5-min-Timer). Gefundene
+  Fahrt = normale gespeicherte Reise. Pings gehen als `extra` in
+  `TripReminderScheduler.sync` (gleicher ID-Bereich, sonst löscht `cancelReminders`
+  sie); ohne Suche kommt der Modus „immer“ aus dem Fahrplan.
+- **Bestpreis-Kalender (#122, gemessen 2026-12-09):** ein
+  `angebote/tagesbestpreis` pro Tag. 35 Tage am Stück (300 ms Pause) gingen
+  ohne 429, jeder Aufruf 2–10 s. Darum Standard 4 Wochen, streng
+  nacheinander, Stopp beim ersten 429 (`BestPriceCalendarLoader`). Probe:
+  `api-tests/healthcheck/tool/bestpreis_ratelimit_probe.dart [tage] [pauseMs]`.
+  Tagesminimum selbst aus den Preisen rechnen: DB setzt `istBestpreis` auch
+  auf Teilpreise.
 - **Knappe Umstiege:** `minUmstiegsdauer` kann die Bahnhofs-Mindestzeit nur
   erhöhen, nie senken. „Schneller ankommen“ (`utils/tight_chain.dart`) baut
   die Kette darum selbst, Hop für Hop mit 3 min.
@@ -178,6 +192,40 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Seiten, gleiche Slugs; `www.bahnhof.de/<slug>/karte` liefert noch
   byte-gleich. Fällt bahnhof.de irgendwann weg: Host in der App auf `db.info`
   umstellen.
+- **Rad in der Reisegruppe (#68):** Jede Verbindung trägt
+  `angebote.fahrradmitnahmeMoeglich` (`MOEGLICH` / `NICHT_MOEGLICH` /
+  `NICHT_BEWERTBAR`). `NICHT_MOEGLICH` kommt ohne Preis und mit Abschnitts-Notiz
+  `MDA-REMO-MSG-3006` „Stellplätze nicht reservierbar“ (gleicher ICE, andere
+  Stunde: ausgebucht). Filter „Nur mit Rad“ blendet nur `NICHT_MOEGLICH` aus.
+- **Aufzug kaputt am Umstieg (#73):** Vendo-Suche hat KEINEN Parameter zum
+  Meiden eines Bahnhofs (kein `ausschluss`/`avoid` im DB-Navigator-26.12-APK).
+  „Anderen Umsteigebahnhof suchen“ = normale Suche + Client-Filter
+  `changesAt()` (`core/lift_outage_transfer.dart`), blättert bis 2× „Später“.
+  „Mehr Umstiegszeit“ = Profil-Minimum + 10 min als `minUmstiegsdauer`.
+- **Ticket-Import ohne Konto (#61):** PDF / Text / geteilter Text enden alle
+  in „Ticket hinzufügen“ (`manuellLaden`) mit vorbefüllten Feldern zum
+  Prüfen; ein „Reise teilen“-Link (`GET /mob/angebote/verbindung/{vbid}` →
+  `recon`) wird als lokale Reise ohne Ticket gespeichert. PDF-Text liest
+  `core/ticket_import/pdf_text.dart` (reines Dart, kein PDFium: pdfrx lädt
+  Binaries beim Build, schlecht für IzzyOnDroid). Android-Share-Intent über
+  Kanal `dev.chuk.betterbahn/share_import` in `MainActivity`. Falle: eine
+  Regex `\d+\s+\d+\s+obj` braucht auf Binär-PDFs Sekunden; InDesign schreibt
+  für einfache Fonts eine 2-Byte-Codespace-CMap (gilt trotzdem 1 Byte). Aztec
+  fehlt: der einzige fertige Scanner (`mobile_scanner`) braucht ML Kit (GMS).
+- **Screenreader (#74):** Karten und Zeilen der Hauptabläufe sind je EIN
+  Semantics-Knoten mit einem Satz aus `core/a11y_labels.dart` (Wortlaut an
+  einem Ort, auch für die Übersetzung). `test/a11y_flows_test.dart` prüft
+  Sätze und die Guidelines (48 dp, Labels, Kontrast). Falle: die
+  Tap-Target-Guideline überspringt Knoten, die über den Bildschirmrand ragen
+  (Chips in horizontal scrollenden Leisten) — dafür breites Test-Fenster.
+- **Homescreen-Widget (#65):** lokales Plugin `packages/trip_widget`
+  (AppWidgetProvider + RemoteViews). Dart (`TripWidgetSnapshot`,
+  `tripWidgetSyncProvider`) schreibt bei jeder Library-Änderung und jedem
+  Live-Poll einen Snapshot mit Phasen und absoluten Zeiten; das Widget zählt
+  die Minuten selbst (Nicht-Wakeup-Alarm, minütlich nur unter 2 h). Tipp
+  nutzt das Extra `LIVE_TRIP_KEY` von `live_update` → öffnet die Reise wie
+  der Live-Update-Chip. Der headless GPS-Isolate hat keine Live-Daten und
+  schreibt nichts.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
 

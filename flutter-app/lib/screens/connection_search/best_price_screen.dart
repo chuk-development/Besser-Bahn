@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/best_price.dart';
 import '../../models/station.dart';
 import '../../providers/best_price_provider.dart';
@@ -15,10 +17,15 @@ class BestPriceArgs {
   final Station from;
   final Station to;
   final DateTime date;
+
+  /// Opened from the calendar (#122): its "Kalender" button goes back
+  /// instead of stacking a second calendar.
+  final bool fromCalendar;
   const BestPriceArgs({
     required this.from,
     required this.to,
     required this.date,
+    this.fromCalendar = false,
   });
 }
 
@@ -33,12 +40,14 @@ class BestPriceScreen extends ConsumerStatefulWidget {
   final Station from;
   final Station to;
   final DateTime date;
+  final bool fromCalendar;
 
   const BestPriceScreen({
     super.key,
     required this.from,
     required this.to,
     required this.date,
+    this.fromCalendar = false,
   });
 
   @override
@@ -83,7 +92,24 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bestpreis'),
+        title: Text(tr('Bestpreis')),
+        actions: [
+          // Cheapest price per day over weeks (#122).
+          IconButton(
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: tr('Kalender: Bestpreis pro Tag'),
+            onPressed: () => widget.fromCalendar
+                ? context.pop()
+                : context.push(
+                    '/best-price-calendar',
+                    extra: BestPriceArgs(
+                      from: widget.from,
+                      to: widget.to,
+                      date: _day,
+                    ),
+                  ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Padding(
@@ -92,14 +118,17 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
-                  tooltip: 'Tag zurück',
+                  tooltip: tr('Tag zurück'),
                   onPressed: _canGoBack ? () => _shift(-1) : null,
                 ),
                 Expanded(
                   child: Column(
                     children: [
                       Text(
-                        DateFormat('EEEE, d. MMMM', 'de').format(_day),
+                        DateFormat(
+                          L10n.isEnglish ? 'EEEE, d MMMM' : 'EEEE, d. MMMM',
+                          L10n.intlLocale,
+                        ).format(_day),
                         style: theme.textTheme.titleSmall,
                       ),
                       Text(
@@ -115,7 +144,7 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
-                  tooltip: 'Tag vor',
+                  tooltip: tr('Tag vor'),
                   onPressed: _canGoForward ? () => _shift(1) : null,
                 ),
               ],
@@ -145,7 +174,7 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => ref.invalidate(bestPriceProvider(req)),
-                  child: const Text('Nochmal'),
+                  child: Text(tr('Nochmal')),
                 ),
               ],
             ),
@@ -158,11 +187,11 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
 
   Widget _body(BuildContext context, BestPriceDay day) {
     if (day.intervals.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Text(
-            'Für diesen Tag gibt es keine Preise.',
+            tr('Für diesen Tag gibt es keine Preise.'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -175,8 +204,9 @@ class _BestPriceScreenState extends ConsumerState<BestPriceScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-              'Für diesen Tag nennt die Bahn keine Preise — die Verbindungen '
-              'stehen aber unten.',
+              tr(
+                'Für diesen Tag nennt die Bahn keine Preise — die Verbindungen stehen aber unten.',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -275,7 +305,7 @@ class _IntervalTile extends StatelessWidget {
                       ),
                       if (interval.isBest)
                         Text(
-                          'Bestpreis',
+                          tr('Bestpreis'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -284,14 +314,14 @@ class _IntervalTile extends StatelessWidget {
                         // Not comparable with the other slots — say so rather
                         // than let it look like a bargain.
                         Text(
-                          'Teilpreis',
+                          tr('Teilpreis'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         )
                       else
                         Text(
-                          '${interval.journeys.length} Verb.',
+                          tr('{n} Verb.', {'n': interval.journeys.length}),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),

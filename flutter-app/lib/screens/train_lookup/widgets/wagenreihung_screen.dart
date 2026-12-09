@@ -12,6 +12,7 @@ import 'coach_sequence_view.dart' show splitTrainBanner;
 import 'platform_track_view.dart';
 import 'seat_map_view.dart';
 import '../../../widgets/app_nav_bar.dart';
+import '../../../l10n/l10n.dart';
 
 /// Dedicated, full-screen Wagenreihung + Sitzplatz view. The inline card is
 /// cramped (especially the platform layout and the seat plan); here both get
@@ -103,8 +104,8 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
       appBar: AppBar(
         title: Text(
           trip.line.displayName.isNotEmpty
-              ? 'Wagenreihung · ${trip.line.displayName}'
-              : 'Wagenreihung',
+              ? tr('Wagenreihung · {line}', {'line': trip.line.displayName})
+              : tr('Wagenreihung'),
         ),
       ),
       body: ListView(
@@ -120,7 +121,7 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                   Icon(Icons.train, size: 18, color: theme.colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
-                    'Gleis $gleis',
+                    tr('Gleis {platform}', {'platform': gleis}),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -128,7 +129,9 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                   if (sequence!.hasPlatformChange) ...[
                     const SizedBox(width: 8),
                     Text(
-                      '(statt ${sequence.scheduledPlatform})',
+                      tr('(statt {platform})', {
+                        'platform': sequence.scheduledPlatform,
+                      }),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.error,
                       ),
@@ -171,10 +174,10 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                 spacing: 14,
                 runSpacing: 6,
                 children: [
-                  _legendItem(AppColors.firstClass, '1. Klasse'),
-                  _legendItem(AppColors.secondClass, '2. Klasse'),
-                  _legendItem(AppColors.restaurant, 'Restaurant'),
-                  _legendItem(AppColors.locomotive, 'Triebkopf'),
+                  _legendItem(AppColors.firstClass, tr('1. Klasse')),
+                  _legendItem(AppColors.secondClass, tr('2. Klasse')),
+                  _legendItem(AppColors.restaurant, tr('Restaurant')),
+                  _legendItem(AppColors.locomotive, tr('Triebkopf')),
                   // Only when this train actually carries one — an entry that
                   // is always there teaches nothing (#100).
                   if (_hasUnavailableCoach(sequence)) _unavailableLegendItem(),
@@ -233,14 +236,14 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Wg ${c.number}',
+                    tr('Wg {n}', {'n': c.number}),
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${c.freeCount} frei',
+                    tr('{n} frei', {'n': c.freeCount}),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: full ? AppColors.closedCoach : AppColors.onTime,
                       fontWeight: FontWeight.w600,
@@ -268,9 +271,15 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
     }
     final label = byWagon.entries
         .map(
-          (e) =>
-              'Wagen ${e.key}, Platz${e.value.length > 1 ? 'e' : ''} '
-              '${e.value.join(', ')}',
+          (e) => e.value.length > 1
+              ? tr('Wagen {coach}, Plätze {seats}', {
+                  'coach': e.key,
+                  'seats': e.value.join(', '),
+                })
+              : tr('Wagen {coach}, Platz {seats}', {
+                  'coach': e.key,
+                  'seats': e.value.join(', '),
+                }),
         )
         .join(' · ');
     return Padding(
@@ -294,7 +303,7 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Deine Reservierung',
+                        tr('Deine Reservierung'),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: AppColors.mySeat,
                           fontWeight: FontWeight.w700,
@@ -306,7 +315,7 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                 ),
                 if (myWagon != null && shownWagon != myWagon)
                   Text(
-                    'Zeigen',
+                    tr('Zeigen'),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: AppColors.mySeat,
                     ),
@@ -331,10 +340,14 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
         padding: EdgeInsets.all(40),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, _) => _info(theme, 'Sitzplan konnte nicht geladen werden.'),
+      error: (_, _) =>
+          _info(theme, tr('Sitzplan konnte nicht geladen werden.')),
       data: (map) {
         if (map == null || map.isEmpty) {
-          return _info(theme, 'Für diesen Zug ist kein Sitzplan verfügbar.');
+          return _info(
+            theme,
+            tr('Für diesen Zug ist kein Sitzplan verfügbar.'),
+          );
         }
         final coach = _coachFor(map, wagon);
         return Column(
@@ -343,17 +356,30 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Text(
-                '${map.totalFree} von ${map.totalSeats} Plätzen frei'
-                '${coach != null ? '  ·  Wagen ${coach.number}: ${coach.freeCount} frei' : map.freeCoachHint}',
+                tr('{free} von {total} Plätzen frei', {
+                      'free': map.totalFree,
+                      'total': map.totalSeats,
+                    }) +
+                    (coach != null
+                        ? tr('  ·  Wagen {coach}: {n} frei', {
+                            'coach': coach.number,
+                            'n': coach.freeCount,
+                          })
+                        : map.freeCoachHint),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
             if (coach == null)
-              _info(theme, 'Wagen oben antippen, um den Sitzplan zu sehen.')
+              _info(theme, tr('Wagen oben antippen, um den Sitzplan zu sehen.'))
             else if (coach.layout == null)
-              _info(theme, 'Für Wagen ${coach.number} liegt kein Plan vor.')
+              _info(
+                theme,
+                tr('Für Wagen {coach} liegt kein Plan vor.', {
+                  'coach': coach.number,
+                }),
+              )
             else
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -393,10 +419,10 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
                 spacing: 16,
                 runSpacing: 8,
                 children: [
-                  _legendItem(AppColors.onTime, 'frei'),
-                  _legendItem(AppColors.closedCoach, 'reserviert'),
+                  _legendItem(AppColors.onTime, tr('frei')),
+                  _legendItem(AppColors.closedCoach, tr('reserviert')),
                   if (mySeats.isNotEmpty)
-                    _legendItem(AppColors.mySeat, 'dein Platz'),
+                    _legendItem(AppColors.mySeat, tr('dein Platz')),
                 ],
               ),
             ),
@@ -450,7 +476,7 @@ class _WagenreihungScreenState extends ConsumerState<WagenreihungScreen> {
         child: unavailableCoachMark(size: 9),
       ),
       const SizedBox(width: 5),
-      const Text('Nicht verfügbar', style: TextStyle(fontSize: 12)),
+      Text(tr('Nicht verfügbar'), style: const TextStyle(fontSize: 12)),
     ],
   );
 
