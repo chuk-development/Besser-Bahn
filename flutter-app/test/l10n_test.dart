@@ -80,4 +80,19 @@ void main() {
     ];
     expect(broken, isEmpty);
   });
+
+  test('a key in two part files has the same English in both', () {
+    final seen = <String, String>{};
+    final clash = <String>[];
+    for (final part in enParts) {
+      for (final e in part.entries) {
+        final prev = seen[e.key];
+        if (prev != null && prev != e.value) {
+          clash.add('${e.key}: "$prev" vs "${e.value}"');
+        }
+        seen[e.key] = e.value;
+      }
+    }
+    expect(clash, isEmpty);
+  });
 }

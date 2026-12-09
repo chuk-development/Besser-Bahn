@@ -15,6 +15,7 @@ import '../../models/station.dart';
 import '../../providers/account_provider.dart';
 import '../../services/live_update_service.dart';
 import '../../widgets/app_nav_bar.dart';
+import '../../l10n/l10n.dart';
 
 /// Live debug log — shows what the API layer is doing (vendo / bahn.de / HAFAS),
 /// so issues like "search returns 500" can be diagnosed on-device.
@@ -41,26 +42,26 @@ class _DebugLogScreenState extends ConsumerState<DebugLogScreen> {
         title: const Text('Debug-Log'),
         actions: [
           IconButton(
-            tooltip: 'Live-Update testen',
+            tooltip: tr('Live-Update testen'),
             icon: const Icon(Icons.notifications_active_outlined),
             onPressed: () => _testLiveUpdate(context),
           ),
           IconButton(
-            tooltip: 'BahnCard-HTML exportieren',
+            tooltip: tr('BahnCard-HTML exportieren'),
             icon: const Icon(Icons.badge_outlined),
             onPressed: () => _exportBahnCardHtml(context, ref),
           ),
           IconButton(
             tooltip: _hidePersonal
-                ? 'Persönliche Daten ausgeblendet — antippen zum Einblenden'
-                : 'Persönliche Daten ausblenden',
+                ? tr('Persönliche Daten ausgeblendet — antippen zum Einblenden')
+                : tr('Persönliche Daten ausblenden'),
             isSelected: _hidePersonal,
             icon: const Icon(Icons.visibility_outlined),
             selectedIcon: const Icon(Icons.visibility_off_outlined),
             onPressed: () => setState(() => _hidePersonal = !_hidePersonal),
           ),
           IconButton(
-            tooltip: 'Kopieren',
+            tooltip: tr('Kopieren'),
             icon: const Icon(Icons.copy),
             onPressed: () {
               Clipboard.setData(
@@ -70,15 +71,15 @@ class _DebugLogScreenState extends ConsumerState<DebugLogScreen> {
                 SnackBar(
                   content: Text(
                     _hidePersonal
-                        ? 'Log ohne persönliche Daten kopiert'
-                        : 'Log kopiert (mit Stationen & Nummern)',
+                        ? tr('Log ohne persönliche Daten kopiert')
+                        : tr('Log kopiert (mit Stationen & Nummern)'),
                   ),
                 ),
               );
             },
           ),
           IconButton(
-            tooltip: 'Leeren',
+            tooltip: tr('Leeren'),
             icon: const Icon(Icons.delete_outline),
             onPressed: AppLog.clear,
           ),
@@ -89,12 +90,13 @@ class _DebugLogScreenState extends ConsumerState<DebugLogScreen> {
         builder: (context, raw, _) {
           final lines = _visible(raw);
           if (lines.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
+                padding: const EdgeInsets.all(32),
                 child: Text(
-                  'Noch keine Log-Einträge.\n'
-                  'Führe eine Suche oder Abfrage aus.',
+                  tr(
+                    'Noch keine Log-Einträge.\nFühre eine Suche oder Abfrage aus.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -191,12 +193,14 @@ Future<void> _testLiveUpdate(BuildContext context) async {
   final posted = await LiveUpdateService.show(journey);
   if (!context.mounted) return;
   final msg = posted
-      ? 'Live-Update gepostet — schau in die Statusleiste.'
+      ? tr('Live-Update gepostet — schau in die Statusleiste.')
       : supported
-      ? 'Gerät unterstützt es, aber Post abgelehnt (Reise evtl. schon vorbei).'
-      : 'Dein Gerät promotet es nicht: Android 16 QPR1+/17 nötig und '
-            '„Live Updates" für die App in den Benachrichtigungs-'
-            'einstellungen aktivieren.';
+      ? tr(
+          'Gerät unterstützt es, aber Post abgelehnt (Reise evtl. schon vorbei).',
+        )
+      : tr(
+          'Dein Gerät promotet es nicht: Android 16 QPR1+/17 nötig und „Live Updates" für die App in den Benachrichtigungseinstellungen aktivieren.',
+        );
   messenger.showSnackBar(
     SnackBar(content: Text(msg), duration: const Duration(seconds: 6)),
   );
@@ -208,8 +212,8 @@ Future<void> _exportBahnCardHtml(BuildContext context, WidgetRef ref) async {
     final cards = ref.read(bahncardsProvider).value;
     if (cards == null || cards.isEmpty) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Keine BahnCard geladen — erst Profil öffnen.'),
+        SnackBar(
+          content: Text(tr('Keine BahnCard geladen — erst Profil öffnen.')),
         ),
       );
       return;
@@ -253,7 +257,9 @@ Future<void> _exportBahnCardHtml(BuildContext context, WidgetRef ref) async {
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Export fehlgeschlagen: $e')),
+      SnackBar(
+        content: Text(tr('Export fehlgeschlagen: {error}', {'error': e})),
+      ),
     );
   }
 }

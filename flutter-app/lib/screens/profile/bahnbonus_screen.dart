@@ -11,6 +11,7 @@ import '../../providers/account_provider.dart';
 import '../../providers/bahnbonus_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../services/db_account_service.dart';
+import '../../l10n/l10n.dart';
 
 /// BahnBonus inside Besser-Bahn (#112): digital card to collect points,
 /// points and status, vouchers and status benefits, swapping points for
@@ -30,11 +31,11 @@ class BahnBonusScreen extends ConsumerWidget {
 
     Widget body;
     if (!loggedIn) {
-      body = const _Message(
+      body = _Message(
         icon: Icons.login_rounded,
-        text:
-            'Melde dich im Profil mit deinem DB-Konto an, um BahnBonus '
-            'zu nutzen.',
+        text: tr(
+          'Melde dich im Profil mit deinem DB-Konto an, um BahnBonus zu nutzen.',
+        ),
       );
     } else if (overview.isLoading && !overview.hasValue) {
       body = const Center(child: CircularProgressIndicator());
@@ -48,11 +49,12 @@ class BahnBonusScreen extends ConsumerWidget {
     } else if (overview.hasError) {
       body = _Message(
         icon: Icons.cloud_off_rounded,
-        text:
-            'BahnBonus konnte nicht geladen werden.\n${_errorText(overview.error)}',
+        text: tr('BahnBonus konnte nicht geladen werden.\n{error}', {
+          'error': _errorText(overview.error),
+        }),
         action: FilledButton.tonal(
           onPressed: ctrl.refresh,
-          child: const Text('Erneut versuchen'),
+          child: Text(tr('Erneut versuchen')),
         ),
       );
     } else {
@@ -70,7 +72,7 @@ String _errorText(Object? e) =>
     e is DbAccountException ? e.message : (e?.toString() ?? '');
 
 final _date = DateFormat('dd.MM.yyyy');
-final _num = NumberFormat.decimalPattern('de');
+NumberFormat get _num => NumberFormat.decimalPattern(L10n.intlLocale);
 
 class _Message extends StatelessWidget {
   final IconData icon;
@@ -109,15 +111,13 @@ class _ConnectPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Message(
     icon: Icons.link_rounded,
-    text:
-        'Für Punkte-Verlauf, Gutscheine, Prämien und die digitale '
-        'BahnBonus-Karte muss Besser-Bahn einmal mit BahnBonus verknüpft '
-        'werden. Das nutzt dein DB-Konto, ein zweites Passwort brauchst '
-        'du nicht.',
+    text: tr(
+      'Für Punkte-Verlauf, Gutscheine, Prämien und die digitale BahnBonus-Karte muss Besser-Bahn einmal mit BahnBonus verknüpft werden. Das nutzt dein DB-Konto, ein zweites Passwort brauchst du nicht.',
+    ),
     action: FilledButton.icon(
       onPressed: onConnect,
       icon: const Icon(Icons.link_rounded),
-      label: const Text('Mit BahnBonus verknüpfen'),
+      label: Text(tr('Mit BahnBonus verknüpfen')),
     ),
   );
 }
@@ -137,7 +137,7 @@ class _OverviewList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Offline: zuletzt gespeicherter Stand.',
+              tr('Offline: zuletzt gespeicherter Stand.'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
@@ -147,22 +147,22 @@ class _OverviewList extends ConsumerWidget {
         const SizedBox(height: 12),
         _PointsCard(overview: o),
         if (o.vouchers.isNotEmpty) ...[
-          const _SectionTitle('Gutscheine & Statusvorteile'),
+          _SectionTitle(tr('Gutscheine & Statusvorteile')),
           for (final v in o.vouchers) _VoucherTile(voucher: v),
         ],
         if (o.swapOffers.isNotEmpty) ...[
-          const _SectionTitle('Prämien gegen Punkte'),
+          _SectionTitle(tr('Prämien gegen Punkte')),
           for (final offer in o.swapOffers)
             _SwapOfferTile(offer: offer, available: o.loyalty.bonus.points),
         ],
-        const _SectionTitle('Mehr'),
+        _SectionTitle(tr('Mehr')),
         Card(
           child: Column(
             children: [
               ListTile(
                 leading: const Icon(Icons.history_rounded),
-                title: const Text('Punkteverlauf'),
-                subtitle: const Text('Gesammelte und eingelöste Punkte'),
+                title: Text(tr('Punkteverlauf')),
+                subtitle: Text(tr('Gesammelte und eingelöste Punkte')),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -172,8 +172,8 @@ class _OverviewList extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.redeem_rounded),
-                title: const Text('Prämienwelt'),
-                subtitle: const Text('Alle Prämien, angemeldet im Browser'),
+                title: Text(tr('Prämienwelt')),
+                subtitle: Text(tr('Alle Prämien, angemeldet im Browser')),
                 trailing: const Icon(Icons.open_in_new_rounded),
                 onTap: () => _openSignedIn(
                   context,
@@ -183,7 +183,7 @@ class _OverviewList extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),
-                title: const Text('Meine Prämienbestellungen'),
+                title: Text(tr('Meine Prämienbestellungen')),
                 trailing: const Icon(Icons.open_in_new_rounded),
                 onTap: () => _openSignedIn(
                   context,
@@ -214,7 +214,7 @@ Future<void> _openSignedIn(
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!ok) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('Browser konnte nicht geöffnet werden')),
+      SnackBar(content: Text(tr('Browser konnte nicht geöffnet werden'))),
     );
   }
 }
@@ -274,7 +274,9 @@ class _DigitalCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'BahnBonus ${loyalty.level.label}',
+                      tr('BahnBonus {level}', {
+                        'level': tr(loyalty.level.label),
+                      }),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                       ),
@@ -289,8 +291,9 @@ class _DigitalCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Zum Punktesammeln an der Kasse vorzeigen. '
-                      'Tippen zum Vergrößern.',
+                      tr(
+                        'Zum Punktesammeln an der Kasse vorzeigen. Tippen zum Vergrößern.',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withAlpha(210),
                       ),
@@ -331,11 +334,11 @@ class _DigitalCard extends StatelessWidget {
                   Clipboard.setData(ClipboardData(text: loyalty.accountNumber));
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('BahnBonus-Nummer kopiert')),
+                    SnackBar(content: Text(tr('BahnBonus-Nummer kopiert'))),
                   );
                 },
                 icon: const Icon(Icons.copy_rounded),
-                label: const Text('Nummer kopieren'),
+                label: Text(tr('Nummer kopieren')),
               ),
             ],
           ),
@@ -397,10 +400,16 @@ class _PointsCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _Figure(value: l.bonus.points, label: 'Prämienpunkte'),
+                  child: _Figure(
+                    value: l.bonus.points,
+                    label: tr('Prämienpunkte'),
+                  ),
                 ),
                 Expanded(
-                  child: _Figure(value: l.status.points, label: 'Statuspunkte'),
+                  child: _Figure(
+                    value: l.status.points,
+                    label: tr('Statuspunkte'),
+                  ),
                 ),
               ],
             ),
@@ -408,8 +417,10 @@ class _PointsCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
-                  '${_num.format(l.bonus.expiringPoints)} Prämienpunkte '
-                  'verfallen am ${_date.format(l.bonus.expirationDate!)}',
+                  tr('{points} Prämienpunkte verfallen am {date}', {
+                    'points': _num.format(l.bonus.expiringPoints),
+                    'date': _date.format(l.bonus.expirationDate!),
+                  }),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.error,
                   ),
@@ -419,14 +430,20 @@ class _PointsCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  '${_num.format(l.bonus.advisedPoints)} Punkte vorgemerkt',
+                  tr('{points} Punkte vorgemerkt', {
+                    'points': _num.format(l.bonus.advisedPoints),
+                  }),
                   style: muted,
                 ),
               ),
             const Divider(height: 24),
             Text(
-              'Status ${l.level.label}'
-              '${l.status.expirationDate != null ? ' · gültig bis ${_date.format(l.status.expirationDate!)}' : ''}',
+              l.status.expirationDate != null
+                  ? tr('Status {level} · gültig bis {date}', {
+                      'level': tr(l.level.label),
+                      'date': _date.format(l.status.expirationDate!),
+                    })
+                  : tr('Status {level}', {'level': tr(l.level.label)}),
               style: theme.textTheme.titleSmall,
             ),
             if (next != null &&
@@ -442,9 +459,13 @@ class _PointsCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 next.missing == 0
-                    ? 'Genug Statuspunkte für ${next.level.label}'
-                    : 'Noch ${_num.format(next.missing)} Statuspunkte bis '
-                          '${next.level.label}',
+                    ? tr('Genug Statuspunkte für {level}', {
+                        'level': tr(next.level.label),
+                      })
+                    : tr('Noch {points} Statuspunkte bis {level}', {
+                        'points': _num.format(next.missing),
+                        'level': tr(next.level.label),
+                      }),
                 style: muted,
               ),
             ],
@@ -496,7 +517,12 @@ class _VoucherTile extends StatelessWidget {
         ),
         title: Text(voucher.title),
         subtitle: Text(
-          total == 0 ? (voucher.text ?? '') : '$open von $total verfügbar',
+          total == 0
+              ? (voucher.text ?? '')
+              : tr('{open} von {total} verfügbar', {
+                  'open': open,
+                  'total': total,
+                }),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -573,10 +599,12 @@ class _VoucherCodeCard extends StatelessWidget {
             children: [
               Text(
                 voucher.redeemed
-                    ? 'Eingelöst'
+                    ? tr('Eingelöst')
                     : until != null
-                    ? 'Gültig bis ${_date.format(until.toLocal())}'
-                    : 'Verfügbar',
+                    ? tr('Gültig bis {date}', {
+                        'date': _date.format(until.toLocal()),
+                      })
+                    : tr('Verfügbar'),
                 style: theme.textTheme.titleSmall,
               ),
               for (final c in voucher.components) ...[
@@ -623,13 +651,13 @@ class _Component extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Code kopieren',
+            tooltip: tr('Code kopieren'),
             icon: const Icon(Icons.copy_rounded),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: c.code!));
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('Code kopiert')));
+              ).showSnackBar(SnackBar(content: Text(tr('Code kopiert'))));
             },
           ),
         ],
@@ -641,7 +669,7 @@ class _Component extends StatelessWidget {
         return OutlinedButton.icon(
           onPressed: () => launchUrl(uri, mode: LaunchMode.externalApplication),
           icon: const Icon(Icons.open_in_new_rounded),
-          label: Text(c.actionTitle ?? 'Öffnen'),
+          label: Text(c.actionTitle ?? tr('Öffnen')),
         );
       }
     }
@@ -676,17 +704,19 @@ class _SwapOfferTileState extends ConsumerState<_SwapOfferTile> {
       builder: (ctx) => AlertDialog(
         title: Text(offer.title),
         content: Text(
-          'Für ${_num.format(offer.points)} Prämienpunkte einlösen? '
-          'Die Punkte werden sofort abgebucht.',
+          tr(
+            'Für {points} Prämienpunkte einlösen? Die Punkte werden sofort abgebucht.',
+            {'points': _num.format(offer.points)},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Einlösen'),
+            child: Text(tr('Einlösen')),
           ),
         ],
       ),
@@ -699,8 +729,10 @@ class _SwapOfferTileState extends ConsumerState<_SwapOfferTile> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            '${offer.title} eingelöst. Den Gutschein findest du unter '
-            '„Gutscheine“.',
+            tr(
+              '{title} eingelöst. Den Gutschein findest du unter „Gutscheine“.',
+              {'title': offer.title},
+            ),
           ),
         ),
       );
@@ -733,7 +765,7 @@ class _SwapOfferTileState extends ConsumerState<_SwapOfferTile> {
         subtitle: Text(
           [
             if (offer.subtitle != null) offer.subtitle!,
-            '${_num.format(offer.points)} Punkte',
+            tr('{points} Punkte', {'points': _num.format(offer.points)}),
           ].join(' · '),
         ),
         trailing: _busy
@@ -744,7 +776,7 @@ class _SwapOfferTileState extends ConsumerState<_SwapOfferTile> {
               )
             : FilledButton.tonal(
                 onPressed: enough ? _redeem : null,
-                child: const Text('Einlösen'),
+                child: Text(tr('Einlösen')),
               ),
       ),
     );
@@ -769,20 +801,20 @@ class _BahnBonusHistoryScreenState
     final history = ref.watch(bahnbonusHistoryProvider(_type));
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Punkteverlauf')),
+      appBar: AppBar(title: Text(tr('Punkteverlauf'))),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SegmentedButton<BbPointsType>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: BbPointsType.bonus,
-                  label: Text('Prämienpunkte'),
+                  label: Text(tr('Prämienpunkte')),
                 ),
                 ButtonSegment(
                   value: BbPointsType.status,
-                  label: Text('Statuspunkte'),
+                  label: Text(tr('Statuspunkte')),
                 ),
               ],
               selected: {_type},
@@ -794,18 +826,20 @@ class _BahnBonusHistoryScreenState
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => _Message(
                 icon: Icons.cloud_off_rounded,
-                text: 'Verlauf konnte nicht geladen werden.\n${_errorText(e)}',
+                text: tr('Verlauf konnte nicht geladen werden.\n{error}', {
+                  'error': _errorText(e),
+                }),
                 action: FilledButton.tonal(
                   onPressed: () =>
                       ref.invalidate(bahnbonusHistoryProvider(_type)),
-                  child: const Text('Erneut versuchen'),
+                  child: Text(tr('Erneut versuchen')),
                 ),
               ),
               data: (h) {
                 if (h.items.isEmpty) {
-                  return const _Message(
+                  return _Message(
                     icon: Icons.history_rounded,
-                    text: 'Noch keine Buchungen.',
+                    text: tr('Noch keine Buchungen.'),
                   );
                 }
                 return NotificationListener<ScrollNotification>(
@@ -838,7 +872,7 @@ class _BahnBonusHistoryScreenState
                           [
                             if (t.date != null) _date.format(t.date!),
                             if (t.details != null) t.details!,
-                            if (t.earmarked) 'vorgemerkt',
+                            if (t.earmarked) tr('vorgemerkt'),
                           ].join(' · '),
                         ),
                         trailing: Text(

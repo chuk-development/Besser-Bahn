@@ -5,6 +5,7 @@ import '../../models/traewelling_models.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/traewelling_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// Follower / Following / follow-request management, plus user search to find
 /// and follow friends.
@@ -24,22 +25,22 @@ class _TraewellingFriendsScreenState
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Freunde'),
+          title: Text(tr('Freunde')),
           actions: [
             IconButton(
               icon: const Icon(Icons.person_search),
-              tooltip: 'Suchen',
+              tooltip: tr('Suchen'),
               onPressed: () => showSearch(
                 context: context,
                 delegate: _UserSearchDelegate(ref),
               ),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Following'),
-              Tab(text: 'Follower'),
-              Tab(text: 'Anfragen'),
+              Tab(text: tr('Following')),
+              Tab(text: tr('Follower')),
+              Tab(text: tr('Anfragen')),
             ],
           ),
         ),
@@ -47,11 +48,11 @@ class _TraewellingFriendsScreenState
           children: [
             _UserList(
               provider: trwlFollowingsProvider,
-              emptyText: 'Du folgst noch niemandem.',
+              emptyText: tr('Du folgst noch niemandem.'),
             ),
             _UserList(
               provider: trwlFollowersProvider,
-              emptyText: 'Noch keine Follower.',
+              emptyText: tr('Noch keine Follower.'),
             ),
             _RequestsList(),
           ],
@@ -71,7 +72,7 @@ class _UserList extends ConsumerWidget {
     final users = ref.watch(provider);
     return users.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Fehler: $e')),
+      error: (e, _) => Center(child: Text(tr('Fehler: {error}', {'error': e}))),
       data: (list) => list.isEmpty
           ? _empty(context, emptyText)
           : RefreshIndicator(
@@ -92,9 +93,9 @@ class _RequestsList extends ConsumerWidget {
     final service = ref.read(traewellingServiceProvider);
     return reqs.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Fehler: $e')),
+      error: (e, _) => Center(child: Text(tr('Fehler: {error}', {'error': e}))),
       data: (list) => list.isEmpty
-          ? _empty(context, 'Keine offenen Anfragen.')
+          ? _empty(context, tr('Keine offenen Anfragen.'))
           : ListView.builder(
               itemCount: list.length,
               itemBuilder: (c, i) {
@@ -111,7 +112,7 @@ class _RequestsList extends ConsumerWidget {
                           Icons.check_circle,
                           color: AppColors.onTime,
                         ),
-                        tooltip: 'Annehmen',
+                        tooltip: tr('Annehmen'),
                         onPressed: () async {
                           await service.approveFollowRequest(u.id);
                           ref.invalidate(trwlFollowRequestsProvider);
@@ -123,7 +124,7 @@ class _RequestsList extends ConsumerWidget {
                           Icons.cancel,
                           color: AppColors.cancelled,
                         ),
-                        tooltip: 'Ablehnen',
+                        tooltip: tr('Ablehnen'),
                         onPressed: () async {
                           await service.rejectFollowRequest(u.id);
                           ref.invalidate(trwlFollowRequestsProvider);
@@ -179,10 +180,10 @@ class _UserTileState extends ConsumerState<_UserTile> {
   @override
   Widget build(BuildContext context) {
     final label = _pending
-        ? 'Angefragt'
+        ? tr('Angefragt')
         : _following
-        ? 'Entfolgen'
-        : 'Folgen';
+        ? tr('Entfolgen')
+        : tr('Folgen');
     return ListTile(
       leading: _avatar(context, widget.user),
       title: Text(widget.user.displayName),
@@ -200,12 +201,13 @@ class _UserTileState extends ConsumerState<_UserTile> {
 
 class _UserSearchDelegate extends SearchDelegate<void> {
   final WidgetRef ref;
-  _UserSearchDelegate(this.ref) : super(searchFieldLabel: 'Nutzer:in suchen');
+  _UserSearchDelegate(this.ref)
+    : super(searchFieldLabel: tr('Nutzer:in suchen'));
 
   @override
   List<Widget> buildActions(BuildContext context) => [
     IconButton(
-      tooltip: 'Suche leeren',
+      tooltip: tr('Suche leeren'),
       icon: const Icon(Icons.clear),
       onPressed: () => query = '',
     ),
@@ -213,7 +215,7 @@ class _UserSearchDelegate extends SearchDelegate<void> {
 
   @override
   Widget buildLeading(BuildContext context) => IconButton(
-    tooltip: 'Zurück',
+    tooltip: tr('Zurück'),
     icon: const Icon(Icons.arrow_back),
     onPressed: () => close(context, null),
   );
@@ -226,7 +228,7 @@ class _UserSearchDelegate extends SearchDelegate<void> {
 
   Widget _results(BuildContext context) {
     if (query.trim().length < 2) {
-      return const Center(child: Text('Mindestens 2 Zeichen eingeben.'));
+      return Center(child: Text(tr('Mindestens 2 Zeichen eingeben.')));
     }
     return FutureBuilder<List<TrwlUser>>(
       future: ref.read(traewellingServiceProvider).searchUsers(query.trim()),
@@ -234,10 +236,14 @@ class _UserSearchDelegate extends SearchDelegate<void> {
         if (snap.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snap.hasError) return Center(child: Text('Fehler: ${snap.error}'));
+        if (snap.hasError) {
+          return Center(
+            child: Text(tr('Fehler: {error}', {'error': snap.error})),
+          );
+        }
         final list = snap.data ?? [];
         if (list.isEmpty) {
-          return const Center(child: Text('Keine Treffer.'));
+          return Center(child: Text(tr('Keine Treffer.')));
         }
         return ListView(children: list.map((u) => _UserTile(user: u)).toList());
       },

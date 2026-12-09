@@ -6,6 +6,7 @@ import '../../providers/service_providers.dart';
 import '../../providers/traewelling_provider.dart';
 import '../../widgets/trwl_status_card.dart';
 import '../../widgets/app_nav_bar.dart';
+import '../../l10n/l10n.dart';
 
 /// Which set of check-ins the Feed tab shows.
 enum _FeedSource { friends, global, mine }
@@ -57,27 +58,27 @@ class _TraewellingFeedScreenState extends ConsumerState<TraewellingFeedScreen> {
     final feed = _watch(username);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Feed')),
+      appBar: AppBar(title: Text(tr('Feed'))),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: SegmentedButton<_FeedSource>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: _FeedSource.friends,
-                  label: Text('Freunde'),
-                  icon: Icon(Icons.group, size: 18),
+                  label: Text(tr('Freunde')),
+                  icon: const Icon(Icons.group, size: 18),
                 ),
                 ButtonSegment(
                   value: _FeedSource.global,
-                  label: Text('Global'),
-                  icon: Icon(Icons.public, size: 18),
+                  label: Text(tr('Global')),
+                  icon: const Icon(Icons.public, size: 18),
                 ),
                 ButtonSegment(
                   value: _FeedSource.mine,
-                  label: Text('Meine'),
-                  icon: Icon(Icons.person, size: 18),
+                  label: Text(tr('Meine')),
+                  icon: const Icon(Icons.person, size: 18),
                 ),
               ],
               selected: {_source},
@@ -119,12 +120,14 @@ class _TraewellingFeedScreenState extends ConsumerState<TraewellingFeedScreen> {
   Widget _empty(ThemeData theme) {
     final (text, _) = switch (_source) {
       _FeedSource.friends => (
-        'Noch nichts im Feed.\nFolge Leuten oder schau dir „Global" an.',
+        tr('Noch nichts im Feed.\nFolge Leuten oder schau dir „Global" an.'),
         null,
       ),
-      _FeedSource.global => ('Gerade keine Check-ins.', null),
+      _FeedSource.global => (tr('Gerade keine Check-ins.'), null),
       _FeedSource.mine => (
-        'Noch keine eigenen Fahrten.\nChecke im Zug über das Träwelling-Symbol ein.',
+        tr(
+          'Noch keine eigenen Fahrten.\nChecke im Zug über das Träwelling-Symbol ein.',
+        ),
         null,
       ),
     };
@@ -166,14 +169,14 @@ class _TraewellingFeedScreenState extends ConsumerState<TraewellingFeedScreen> {
         children: [
           const Icon(Icons.error_outline, size: 48),
           const SizedBox(height: 12),
-          const Text(
-            'Feed konnte nicht geladen werden.',
+          Text(
+            tr('Feed konnte nicht geladen werden.'),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => _refresh(username),
-            child: const Text('Erneut versuchen'),
+            child: Text(tr('Erneut versuchen')),
           ),
         ],
       ),

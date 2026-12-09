@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// First-launch onboarding: a handful of short intro slides orienting the user
 /// to the main tabs, followed by sequential permission rationale screens
@@ -30,78 +31,72 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   // Intro slides + the two permission rationale steps + the final step.
   late final List<_Step> _steps = [
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.directions_railway,
-      title: 'Willkommen bei Besser Bahn',
-      body:
-          'Deine schnellere, übersichtlichere Begleitung für Fahrten mit der '
-          'Bahn — Verbindungen, Bahnhöfe und deine Reisen an einem Ort.',
+      title: tr('Willkommen bei Besser Bahn'),
+      body: tr(
+        'Deine schnellere, übersichtlichere Begleitung für Fahrten mit der Bahn — Verbindungen, Bahnhöfe und deine Reisen an einem Ort.',
+      ),
     ),
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.info_outline,
-      title: 'Inoffizielle App',
-      body:
-          'Besser Bahn ist eine inoffizielle, unabhängige App und steht in '
-          'keiner Verbindung zur Deutschen Bahn AG. Alle Marken- und '
-          'Namensrechte gehören ihren jeweiligen Eigentümern.\n\n'
-          'Die Nutzung erfolgt auf eigenes Risiko. Für Preise, Verbindungen, '
-          'Verspätungen oder etwaige Schäden — etwa Geldverlust oder gesperrte '
-          'Konten — wird keine Haftung übernommen. Buchungen schließt du '
-          'direkt bei der Deutschen Bahn ab.',
+      title: tr('Inoffizielle App'),
+      body: tr(
+        'Besser Bahn ist eine inoffizielle, unabhängige App und steht in keiner Verbindung zur Deutschen Bahn AG. Alle Marken- und Namensrechte gehören ihren jeweiligen Eigentümern.\n\nDie Nutzung erfolgt auf eigenes Risiko. Für Preise, Verbindungen, Verspätungen oder etwaige Schäden — etwa Geldverlust oder gesperrte Konten — wird keine Haftung übernommen. Buchungen schließt du direkt bei der Deutschen Bahn ab.',
+      ),
     ),
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.search,
-      title: 'Suche',
-      body:
-          'Finde Verbindungen, vergleiche Preise und sieh dir jede Reise im '
-          'Detail an.',
+      title: tr('Suche'),
+      body: tr(
+        'Finde Verbindungen, vergleiche Preise und sieh dir jede Reise im Detail an.',
+      ),
     ),
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.bookmark,
-      title: 'Reisen',
-      body:
-          'Gespeicherte Fahrten, Live-Begleitung und deine persönliche '
-          'Reisestatistik.',
+      title: tr('Reisen'),
+      body: tr(
+        'Gespeicherte Fahrten, Live-Begleitung und deine persönliche Reisestatistik.',
+      ),
     ),
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.train,
-      title: 'Bahnhof',
-      body:
-          'Zuglauf, Abfahrten und die detaillierte Bahnhofskarte mit deinem '
-          'Gleis.',
+      title: tr('Bahnhof'),
+      body: tr(
+        'Zuglauf, Abfahrten und die detaillierte Bahnhofskarte mit deinem Gleis.',
+      ),
     ),
-    const _Step.intro(
+    _Step.intro(
       icon: Icons.people_alt,
-      title: 'Träwelling',
-      body:
-          'Optional: Check dich in deinen Zug ein und teile deine Fahrten mit '
-          'Freund:innen.',
+      title: tr('Träwelling'),
+      body: tr(
+        'Optional: Check dich in deinen Zug ein und teile deine Fahrten mit Freund:innen.',
+      ),
     ),
     _Step.permission(
       icon: Icons.notifications_active,
-      title: 'Benachrichtigungen',
-      body:
-          'Für den Ankunfts-Wecker, Abfahrts-Erinnerungen und Hinweise zu '
-          'Verspätungen und Anschlüssen. Du kannst das später jederzeit ändern.',
-      cta: 'Benachrichtigungen erlauben',
+      title: tr('Benachrichtigungen'),
+      body: tr(
+        'Für den Ankunfts-Wecker, Abfahrts-Erinnerungen und Hinweise zu Verspätungen und Anschlüssen. Du kannst das später jederzeit ändern.',
+      ),
+      cta: tr('Benachrichtigungen erlauben'),
       request: NotificationService.requestPermissions,
     ),
     _Step.permission(
       icon: Icons.my_location,
-      title: 'Standort',
-      body:
-          'Zeigt dir auf der Bahnhofskarte, wo du bist und in welche Richtung '
-          'dein Gleis liegt — und macht die Live-Begleitung deiner Reise '
-          'genauer.',
-      cta: 'Standort erlauben',
+      title: tr('Standort'),
+      body: tr(
+        'Zeigt dir auf der Bahnhofskarte, wo du bist und in welche Richtung dein Gleis liegt — und macht die Live-Begleitung deiner Reise genauer.',
+      ),
+      cta: tr('Standort erlauben'),
       request: _requestLocation,
     ),
-    const _Step.finale(
+    _Step.finale(
       icon: Icons.check_circle,
-      title: 'Alles bereit',
-      body:
-          'Du kannst loslegen. Einstellungen und Berechtigungen findest du '
-          'jederzeit im Menü.',
+      title: tr('Alles bereit'),
+      body: tr(
+        'Du kannst loslegen. Einstellungen und Berechtigungen findest du jederzeit im Menü.',
+      ),
     ),
   ];
 
@@ -161,7 +156,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         duration: const Duration(milliseconds: 320),
                         curve: Curves.easeOutCubic,
                       ),
-                      child: const Text('Überspringen'),
+                      child: Text(tr('Überspringen')),
                     ),
                 ],
               ),
@@ -189,9 +184,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       dense: true,
                       activeColor: AppColors.dbRed,
                       title: Text(
-                        'Ich akzeptiere, dass Besser Bahn eine inoffizielle App '
-                        'ohne Verbindung zur Deutschen Bahn ist und die Nutzung '
-                        'auf eigenes Risiko erfolgt.',
+                        tr(
+                          'Ich akzeptiere, dass Besser Bahn eine inoffizielle App ohne Verbindung zur Deutschen Bahn ist und die Nutzung auf eigenes Risiko erfolgt.',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -216,7 +211,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           _next();
                         },
                         icon: Icon(step.icon),
-                        label: Text(step.cta ?? 'Erlauben'),
+                        label: Text(step.cta ?? tr('Erlauben')),
                       ),
                     )
                   else
@@ -233,7 +228,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                         onPressed: (_isLast && !_accepted) ? null : _next,
                         child: Text(
-                          _isLast ? "Los geht's" : 'Weiter',
+                          _isLast ? tr("Los geht's") : tr('Weiter'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: Colors.white,
                           ),
@@ -242,10 +237,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   // On permission steps, let the user skip without granting.
                   if (step.request != null)
-                    TextButton(
-                      onPressed: _next,
-                      child: const Text('Nicht jetzt'),
-                    )
+                    TextButton(onPressed: _next, child: Text(tr('Nicht jetzt')))
                   else
                     const SizedBox(height: 8),
                 ],

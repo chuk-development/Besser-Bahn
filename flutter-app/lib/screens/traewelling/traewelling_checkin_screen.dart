@@ -8,6 +8,7 @@ import '../../providers/traewelling_provider.dart';
 import '../../services/traewelling_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_nav_bar.dart';
+import '../../l10n/l10n.dart';
 
 /// Multi-step check-in: pick station → departure → destination stop → check in.
 class TraewellingCheckinScreen extends ConsumerStatefulWidget {
@@ -113,7 +114,9 @@ class _TraewellingCheckinScreenState
     final depTime = departure.departure;
     final arrTime = dest.arrival ?? dest.departure;
     if (depTime == null || arrTime == null) {
-      setState(() => _error = 'Zeiten unvollständig — andere Fahrt wählen.');
+      setState(
+        () => _error = tr('Zeiten unvollständig — andere Fahrt wählen.'),
+      );
       return;
     }
     setState(() {
@@ -137,7 +140,7 @@ class _TraewellingCheckinScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Eingecheckt! 🎉')));
+      ).showSnackBar(SnackBar(content: Text(tr('Eingecheckt! 🎉'))));
       Navigator.of(context).pop();
     } on CheckinCollisionException {
       if (mounted) _confirmForce();
@@ -152,22 +155,23 @@ class _TraewellingCheckinScreenState
     showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Überschneidung'),
-        content: const Text(
-          'Du bist bereits für eine überlappende Fahrt eingecheckt. '
-          'Trotzdem einchecken?',
+        title: Text(tr('Überschneidung')),
+        content: Text(
+          tr(
+            'Du bist bereits für eine überlappende Fahrt eingecheckt. Trotzdem einchecken?',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Abbrechen'),
+            child: Text(tr('Abbrechen')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(c);
               _checkin(force: true);
             },
-            child: const Text('Trotzdem'),
+            child: Text(tr('Trotzdem')),
           ),
         ],
       ),
@@ -178,7 +182,7 @@ class _TraewellingCheckinScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Einchecken')),
+      appBar: AppBar(title: Text(tr('Einchecken'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -191,13 +195,13 @@ class _TraewellingCheckinScreenState
           TextField(
             controller: _searchCtrl,
             decoration: InputDecoration(
-              labelText: 'Bahnhof / Haltestelle',
+              labelText: tr('Bahnhof / Haltestelle'),
               prefixIcon: const Icon(Icons.search),
               border: const OutlineInputBorder(),
               suffixIcon: _searchCtrl.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Eingabe löschen',
+                      tooltip: tr('Eingabe löschen'),
                       icon: const Icon(Icons.clear),
                       onPressed: () {
                         _searchCtrl.clear();
@@ -235,7 +239,7 @@ class _TraewellingCheckinScreenState
           // Step 2: departures
           if (_station != null && _trip == null && _departures.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('Abfahrten', style: theme.textTheme.titleMedium),
+            Text(tr('Abfahrten'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             ..._departures.map(
               (d) => Card(
@@ -244,7 +248,7 @@ class _TraewellingCheckinScreenState
                   leading: _lineBadge(d.lineName, d.routeColor),
                   title: Text(d.direction ?? d.lineName),
                   subtitle: d.platform != null
-                      ? Text('Gleis ${d.platform}')
+                      ? Text(tr('Gleis {platform}', {'platform': d.platform}))
                       : null,
                   trailing: Text(
                     d.departure != null
@@ -277,7 +281,7 @@ class _TraewellingCheckinScreenState
               ],
             ),
             const SizedBox(height: 12),
-            Text('Ausstieg wählen', style: theme.textTheme.titleSmall),
+            Text(tr('Ausstieg wählen'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             RadioGroup<TrwlStopover>(
               groupValue: _destination,
@@ -303,19 +307,21 @@ class _TraewellingCheckinScreenState
             TextField(
               controller: _bodyCtrl,
               maxLength: 280,
-              decoration: const InputDecoration(
-                labelText: 'Statustext (optional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Statustext (optional)'),
+                border: const OutlineInputBorder(),
               ),
             ),
             DropdownButtonFormField<TrwlVisibility>(
               initialValue: _visibility,
-              decoration: const InputDecoration(
-                labelText: 'Sichtbarkeit',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Sichtbarkeit'),
+                border: const OutlineInputBorder(),
               ),
               items: TrwlVisibility.values
-                  .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
+                  .map(
+                    (v) => DropdownMenuItem(value: v, child: Text(tr(v.label))),
+                  )
                   .toList(),
               onChanged: (v) => setState(() => _visibility = v ?? _visibility),
             ),
@@ -329,7 +335,7 @@ class _TraewellingCheckinScreenState
                   ? null
                   : () => _checkin(),
               icon: const Icon(Icons.check),
-              label: const Text('Einchecken'),
+              label: Text(tr('Einchecken')),
             ),
             const SizedBox(height: 32),
           ],
