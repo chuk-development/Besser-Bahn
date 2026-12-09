@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'station.dart';
 
 class Departure {
@@ -197,8 +198,8 @@ class TransitLine {
       'subway' => 'U',
       'tram' => 'STR',
       'bus' => 'BUS',
-      'ferry' => 'FÄHRE',
-      _ => 'ZUG',
+      'ferry' => tr('FÄHRE'),
+      _ => tr('ZUG'),
     };
   }
 

@@ -8,6 +8,8 @@
 /// drive it straight from a [Trip]'s leg data. See [seat_map_service.dart].
 library;
 
+import '../l10n/l10n.dart';
+
 /// Reservation state of a single seat. The codes come straight from DB's own
 /// `status` enum in the gsd bundle (`fD`):
 ///   0 = NICHT_AUSWAEHLBAR (reserved / occupied — NOT free)
@@ -124,7 +126,7 @@ class SeatMap {
   String get freeCoachHint {
     final free = freeCoachNumbers;
     if (free.isEmpty || free.length > 5) return '';
-    return '  ·  frei in Wagen ${free.join(', ')}';
+    return tr('  ·  frei in Wagen {coaches}', {'coaches': free.join(', ')});
   }
 
   /// Merge two fetches of the SAME train made for different booking classes.
@@ -153,17 +155,18 @@ class SeatMap {
       final oStatus = {for (final s in o.seats) s.number: s.status};
       final seats = [
         for (final s in c.seats)
-          (s.status != SeatStatus.free &&
-                  oStatus[s.number] == SeatStatus.free)
+          (s.status != SeatStatus.free && oStatus[s.number] == SeatStatus.free)
               ? Seat(number: s.number, status: SeatStatus.free)
               : s,
       ];
-      merged.add(SeatCoach(
-        number: c.number,
-        wagentyp: c.wagentyp,
-        seats: seats,
-        layout: c.layout,
-      ));
+      merged.add(
+        SeatCoach(
+          number: c.number,
+          wagentyp: c.wagentyp,
+          seats: seats,
+          layout: c.layout,
+        ),
+      );
     }
     // Coaches only present in the other fetch (a class this fetch omitted).
     for (final c in other.coaches) {

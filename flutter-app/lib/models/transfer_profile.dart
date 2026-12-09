@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// How fast *you* actually change trains.
 ///
 /// "8 Minuten Umstieg" is not one fact — it's comfortable with a backpack and
@@ -47,10 +49,10 @@ enum TransferProfile {
   );
 
   const TransferProfile(
-    this.label,
+    this.labelDe,
     this.emoji,
     this.factor,
-    this.hint, {
+    this.hintDe, {
     this.minTransferMinutes,
   });
 
@@ -65,10 +67,15 @@ enum TransferProfile {
   /// hands back an empty list, which is worse than a warning.
   final int? minTransferMinutes;
 
-  /// Shown in the settings picker.
-  final String label;
+  /// Shown in the settings picker (German, the catalog key).
+  final String labelDe;
   final String emoji;
-  final String hint;
+  final String hintDe;
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
+
+  String get hint => tr(hintDe);
 
   /// Multiplies the planned transfer gap's *perceived* tightness. >1 means the
   /// same 8 minutes feel shorter to you than to the timetable.

@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// Models for the split-ticketing feature (migrated from v1)
 class SplitTicket {
   final String from;
@@ -71,10 +73,13 @@ enum BahnCardType {
   bc50_2('BahnCard 50 (2. Kl)', 'BAHNCARD50', 'KLASSE_2'),
   bc50_1('BahnCard 50 (1. Kl)', 'BAHNCARD50', 'KLASSE_1');
 
-  final String label;
+  final String labelDe;
   final String apiValue;
   final String classValue;
-  const BahnCardType(this.label, this.apiValue, this.classValue);
+  const BahnCardType(this.labelDe, this.apiValue, this.classValue);
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 
   /// DB Vendo reduction token `"<ART> <KLASSE>"` for the `reisende` payload.
   String get vendoErmaessigung => this == BahnCardType.none

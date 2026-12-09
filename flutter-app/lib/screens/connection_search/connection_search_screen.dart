@@ -802,7 +802,7 @@ class _ConnectionSearchScreenState
                     ),
                   OutlinedButton(
                     onPressed: notifier.clearAvoidTransferAt,
-                    child: const Text(LiftOutageText.avoidClear),
+                    child: Text(LiftOutageText.avoidClear),
                   ),
                 ],
               ),
@@ -999,7 +999,7 @@ class _ConnectionSearchScreenState
             padding: const EdgeInsets.symmetric(horizontal: 8),
           ),
           onPressed: notifier.clearAvoidTransferAt,
-          child: const Text(LiftOutageText.avoidClear),
+          child: Text(LiftOutageText.avoidClear),
         ),
       ],
     );

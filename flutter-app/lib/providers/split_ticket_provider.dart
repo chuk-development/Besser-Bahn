@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../models/reisende.dart';
 import '../models/split_ticket.dart';
 import '../services/db_api_service.dart';
@@ -147,7 +148,7 @@ class SplitTicketNotifier extends Notifier<SplitTicketState> {
       progress: SplitTicketProgress(
         totalCombinations: totalCombinations,
         processedCombinations: 0,
-        currentSegment: 'Analyse wird vorbereitet…',
+        currentSegment: tr('Analyse wird vorbereitet…'),
       ),
     );
     _log('Starte Split-Ticket-Analyse...');
@@ -200,14 +201,19 @@ class SplitTicketNotifier extends Notifier<SplitTicketState> {
       final route =
           routeLabel ?? '${stops.first['name']} → ${stops.last['name']}';
       final body = result.hasSavings
-          ? 'Split-Ticket ${result.savings.toStringAsFixed(2)} € günstiger '
-                '(${result.savingsPercent.toStringAsFixed(0)}%)'
-          : 'Kein günstigeres Split-Ticket – Direktpreis bleibt am besten.';
+          ? tr('Split-Ticket {amount} € günstiger ({percent}%)', {
+              'amount': result.savings.toStringAsFixed(2),
+              'percent': result.savingsPercent.toStringAsFixed(0),
+            })
+          : tr('Kein günstigeres Split-Ticket – Direktpreis bleibt am besten.');
       NotificationService.showSplitResult(title: route, body: body);
     } catch (e) {
       if (myGen != _gen) return;
       _runningSig = null;
-      state = state.copyWith(isLoading: false, error: 'Fehler: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: tr('Fehler: {error}', {'error': e}),
+      );
     }
   }
 

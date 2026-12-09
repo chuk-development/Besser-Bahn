@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../l10n/l10n.dart';
 import '../core/berlin_time.dart';
 
 /// One entry of `reisenuebersicht.auftragsIndizes` — a paid order with one or
@@ -415,10 +416,12 @@ class DbTicket {
     for (final r in list.whereType<Map<String, dynamic>>()) {
       final anzahl = (r['anzahl'] as num?)?.toInt() ?? 1;
       final typ = (r['typ'] ?? '').toString();
-      parts.add('$anzahl× ${_paxType(typ)}');
+      parts.add(tr('{n}× {type}', {'n': anzahl, 'type': _paxType(typ)}));
     }
     final erm = _ermaessigungen(info);
-    final base = parts.isEmpty ? '1× Reisende:r' : parts.join(', ');
+    final base = parts.isEmpty
+        ? tr('{n}× {type}', {'n': 1, 'type': tr('Reisende:r')})
+        : parts.join(', ');
     return erm.isEmpty ? base : '$base · ${erm.join(', ')}';
   }
 
@@ -438,11 +441,11 @@ class DbTicket {
 
   static String _paxType(String typ) {
     final t = typ.toUpperCase();
-    if (t.startsWith('ERWACHSENER')) return 'Erwachsene:r';
-    if (t.startsWith('JUGENDLICHER')) return 'Jugendliche:r';
-    if (t.startsWith('KIND')) return 'Kind';
-    if (t.startsWith('SENIOR')) return 'Senior:in';
-    return 'Reisende:r';
+    if (t.startsWith('ERWACHSENER')) return tr('Erwachsene:r');
+    if (t.startsWith('JUGENDLICHER')) return tr('Jugendliche:r');
+    if (t.startsWith('KIND')) return tr('Kind');
+    if (t.startsWith('SENIOR')) return tr('Senior:in');
+    return tr('Reisende:r');
   }
 
   static String? _ermaessigung(String raw) {
@@ -486,8 +489,10 @@ class DbReservierung {
   String get seatLabel => plaetze
       .map(
         (p) =>
-            'Wagen ${p.wagen}'
-            '${p.platz.isNotEmpty ? ' · Platz ${p.platz}' : ''}',
+            tr('Wagen {coach}', {'coach': p.wagen}) +
+            (p.platz.isNotEmpty
+                ? tr(' · Platz {seat}', {'seat': p.platz})
+                : ''),
       )
       .join('   ');
 
@@ -540,7 +545,10 @@ class DbKciPlatz {
     'platznummer': platznummer,
   };
 
-  String get label => 'Wagen $wagennummer, Platz $platznummer';
+  String get label => tr('Wagen {coach}, Platz {seat}', {
+    'coach': wagennummer,
+    'seat': platznummer,
+  });
 }
 
 /// KCI state of one section of the trip. [nummer] is the index into the

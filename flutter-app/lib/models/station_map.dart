@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import '../l10n/l10n.dart';
+
 /// A single point-of-interest on a station indoor map (Gleis, lift, stairs ...).
 ///
 /// Sourced from the GeoJSON `poi` payload embedded in the bahnhof.de
@@ -120,7 +122,7 @@ class StationFacility {
   bool get outOfService => stateType.toUpperCase() != 'ACTIVE';
 
   /// "Aufzug" / "Rolltreppe" for UI copy.
-  String get germanKind => isElevator ? 'Aufzug' : 'Rolltreppe';
+  String get germanKind => isElevator ? tr('Aufzug') : tr('Rolltreppe');
 }
 
 /// Full indoor-map dataset for one station, scraped live from bahnhof.de.

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../core/bahncard_art_cache.dart';
 import '../core/bahncard_webview_cache.dart';
@@ -409,7 +410,7 @@ class DbAuthNotifier extends Notifier<DbAuthState> {
       if (e.status == 401 || e.status == 403) {
         await _forgetSession();
         state = state.copyWith(
-          error: 'Sitzung abgelaufen – bitte neu anmelden.',
+          error: tr('Sitzung abgelaufen – bitte neu anmelden.'),
         );
         return;
       }
@@ -437,17 +438,17 @@ class DbAuthNotifier extends Notifier<DbAuthState> {
   }
 
   String _message(Object e) {
-    if (e is OAuthCanceled) return 'Anmeldung abgebrochen';
+    if (e is OAuthCanceled) return tr('Anmeldung abgebrochen');
     final s = e.toString();
     if (s.contains('CANCELED') || s.contains('cancel')) {
-      return 'Anmeldung abgebrochen';
+      return tr('Anmeldung abgebrochen');
     }
-    return e is DbAccountException ? e.message : 'Anmeldung fehlgeschlagen';
+    return e is DbAccountException ? e.message : tr('Anmeldung fehlgeschlagen');
   }
 
   String _refreshMessage(Object e) => e is DbAccountException
-      ? 'Aktualisieren fehlgeschlagen: ${e.message}'
-      : 'Aktualisieren fehlgeschlagen';
+      ? tr('Aktualisieren fehlgeschlagen: {error}', {'error': e.message})
+      : tr('Aktualisieren fehlgeschlagen');
 }
 
 final dbAuthProvider = NotifierProvider<DbAuthNotifier, DbAuthState>(
@@ -1061,8 +1062,8 @@ class ManualOrdersController extends AsyncNotifier<List<DbManualOrder>> {
       );
     }
     if (nr == null || ids.isEmpty) {
-      throw const DbManualOrderException(
-        'Die Bahn hat zu diesem Auftrag kein lesbares Ticket geliefert.',
+      throw DbManualOrderException(
+        tr('Die Bahn hat zu diesem Auftrag kein lesbares Ticket geliefert.'),
       );
     }
     return DbManualOrder(
@@ -1421,8 +1422,8 @@ final ticketProvider = FutureProvider.family<DbTicket, String>((
     await ref.read(manualOrdersProvider.notifier).reload(nr);
     final fresh = await _DbTicketCache.load(key);
     if (fresh != null) return DbTicket.fromJson(fresh);
-    throw const DbManualOrderException(
-      'Dieses Ticket gehört nicht mehr zum Auftrag.',
+    throw DbManualOrderException(
+      tr('Dieses Ticket gehört nicht mehr zum Auftrag.'),
     );
   }
   final cached = await _DbTicketCache.load(key);

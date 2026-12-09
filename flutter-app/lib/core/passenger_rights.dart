@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import 'extensions.dart';
 
@@ -24,11 +25,11 @@ enum FareKind {
 
 extension FareKindLabel on FareKind {
   String get label => switch (this) {
-    FareKind.einzelfahrt => 'Einzelticket',
-    FareKind.hinUndRueck => 'Hin- und Rückfahrt',
-    FareKind.deutschlandTicket => 'Deutschlandticket',
-    FareKind.zeitkarte => 'Andere Zeitkarte / Abo',
-    FareKind.unbekannt => 'Unbekannt',
+    FareKind.einzelfahrt => tr('Einzelticket'),
+    FareKind.hinUndRueck => tr('Hin- und Rückfahrt'),
+    FareKind.deutschlandTicket => tr('Deutschlandticket'),
+    FareKind.zeitkarte => tr('Andere Zeitkarte / Abo'),
+    FareKind.unbekannt => tr('Unbekannt'),
   };
 }
 
@@ -82,10 +83,9 @@ class PassengerRights {
   static const pauschaleFirstClassEuros = 2.25;
 
   /// Non-binding wording the UI must show verbatim, from the issue.
-  static const disclaimer =
-      'Nach den gespeicherten Reisedaten könnten Fahrgastrechte bestehen. '
-      'Bitte prüfe die Angaben vor dem Einreichen. Dies ist keine '
-      'Rechtsberatung.';
+  static String get disclaimer => tr(
+    'Nach den gespeicherten Reisedaten könnten Fahrgastrechte bestehen. Bitte prüfe die Angaben vor dem Einreichen. Dies ist keine Rechtsberatung.',
+  );
 
   final int delayMinutes;
   final int percent; // 0, 25 or 50
@@ -174,12 +174,15 @@ class PassengerRights {
 
   /// Special cases the rider must check before claiming — the compensation can
   /// be reduced, refused, or handled by someone other than DB.
-  static const caveats = [
-    'Bei höherer Gewalt (z. B. Unwetter, Streik) kann die Entschädigung '
-        'entfallen.',
-    'War die Störung schon vor dem Kauf bekannt, besteht meist kein Anspruch.',
-    'Bei Split-Tickets zählt jede Fahrkarte einzeln — pro Ticket prüfen.',
-    'Für Verbund- und Ländertickets ist oft nicht die DB zuständig.',
+  static List<String> get caveats => [
+    tr(
+      'Bei höherer Gewalt (z. B. Unwetter, Streik) kann die Entschädigung entfallen.',
+    ),
+    tr(
+      'War die Störung schon vor dem Kauf bekannt, besteht meist kein Anspruch.',
+    ),
+    tr('Bei Split-Tickets zählt jede Fahrkarte einzeln — pro Ticket prüfen.'),
+    tr('Für Verbund- und Ländertickets ist oft nicht die DB zuständig.'),
   ];
 
   /// Copy-ready summary the user can paste into the DB form (or keep as proof):
@@ -196,24 +199,27 @@ class PassengerRights {
     final realAn = last?.arrival ?? last?.plannedArrival;
 
     final b = StringBuffer()
-      ..writeln('Fahrgastrechte – Verspätung')
+      ..writeln(tr('Fahrgastrechte – Verspätung'))
       ..writeln('$o → $d');
     if (dep != null) {
       b.writeln(
-        'Datum: ${dep.day.toString().padLeft(2, '0')}.'
-        '${dep.month.toString().padLeft(2, '0')}.${dep.year}',
+        tr('Datum: {date}', {
+          'date':
+              '${dep.day.toString().padLeft(2, '0')}.'
+              '${dep.month.toString().padLeft(2, '0')}.${dep.year}',
+        }),
       );
     }
     final trains = transit
         .map((l) => l.line?.displayName ?? '')
         .where((s) => s.isNotEmpty)
         .join(', ');
-    if (trains.isNotEmpty) b.writeln('Züge: $trains');
+    if (trains.isNotEmpty) b.writeln(tr('Züge: {trains}', {'trains': trains}));
     b
-      ..writeln('Planmäßige Ankunft: ${hhmm(planAn)}')
-      ..writeln('Tatsächliche Ankunft: ${hhmm(realAn)}')
-      ..writeln('Verspätung: $delayMinutes Min')
-      ..writeln('Anspruch: $percent % Entschädigung');
+      ..writeln(tr('Planmäßige Ankunft: {time}', {'time': hhmm(planAn)}))
+      ..writeln(tr('Tatsächliche Ankunft: {time}', {'time': hhmm(realAn)}))
+      ..writeln(tr('Verspätung: {n} Min', {'n': delayMinutes}))
+      ..writeln(tr('Anspruch: {n} % Entschädigung', {'n': percent}));
     return b.toString();
   }
 }

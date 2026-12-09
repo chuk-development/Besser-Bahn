@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/station.dart';
 
@@ -21,7 +22,8 @@ class MissedConnectionRescue {
     required this.isConnection,
   });
 
-  String get label => isConnection ? 'Anschluss verpasst' : 'Zug verpasst';
+  String get label =>
+      isConnection ? tr('Anschluss verpasst') : tr('Zug verpasst');
 
   Map<String, dynamic> toJson() => {
     'from': from.toJson(),

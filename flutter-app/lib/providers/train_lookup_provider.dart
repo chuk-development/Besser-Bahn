@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../models/station.dart';
 import '../models/trip.dart';
@@ -61,8 +62,10 @@ class TrainLookupNotifier extends Notifier<TrainLookupState> {
       if (results.isEmpty) {
         state = TrainLookupState(
           error: fromStationId == null
-              ? 'Nicht gefunden. Für Busse/Straßenbahnen wähle eine Haltestelle aus.'
-              : 'An dieser Haltestelle nicht gefunden. Prüfe die Nummer.',
+              ? tr(
+                  'Nicht gefunden. Für Busse/Straßenbahnen wähle eine Haltestelle aus.',
+                )
+              : tr('An dieser Haltestelle nicht gefunden. Prüfe die Nummer.'),
         );
         return;
       }
@@ -76,7 +79,7 @@ class TrainLookupNotifier extends Notifier<TrainLookupState> {
 
       state = TrainLookupState(searchResults: results);
     } catch (e) {
-      state = TrainLookupState(error: 'Fehler: $e');
+      state = TrainLookupState(error: tr('Fehler: {error}', {'error': e}));
     }
   }
 
@@ -111,7 +114,9 @@ class TrainLookupNotifier extends Notifier<TrainLookupState> {
       _enrichCoordinates(trip);
       _loadCoachSequence(trip);
     } catch (e) {
-      state = TrainLookupState(error: 'Fehler beim Laden: $e');
+      state = TrainLookupState(
+        error: tr('Fehler beim Laden: {error}', {'error': e}),
+      );
     }
   }
 

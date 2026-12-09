@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../models/journey.dart';
 import '../models/station.dart';
@@ -173,10 +174,14 @@ class StopoverPlanNotifier extends Notifier<StopoverPlanState> {
           isLoading: false,
           clearSecondLeg: true,
           firstOptions: const [],
-          error:
-              'Ab ${args.hub.name} ist ${args.to.name} um '
-              '${_hhmm(args.deadline)} nicht erreichbar. '
-              'Späteren Termin wählen.',
+          error: tr(
+            'Ab {hub} ist {destination} um {time} nicht erreichbar. Späteren Termin wählen.',
+            {
+              'hub': args.hub.name,
+              'destination': args.to.name,
+              'time': _hhmm(args.deadline),
+            },
+          ),
         );
         return;
       }
@@ -184,7 +189,10 @@ class StopoverPlanNotifier extends Notifier<StopoverPlanState> {
       await loadFirstLegs();
     } catch (e) {
       AppLog.log('stopover plan failed: $e', tag: 'stopover');
-      state = state.copyWith(isLoading: false, error: 'Fehler: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: tr('Fehler: {error}', {'error': e}),
+      );
     }
   }
 
@@ -220,7 +228,10 @@ class StopoverPlanNotifier extends Notifier<StopoverPlanState> {
       );
     } catch (e) {
       AppLog.log('stopover first legs failed: $e', tag: 'stopover');
-      state = state.copyWith(isLoading: false, error: 'Fehler: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: tr('Fehler: {error}', {'error': e}),
+      );
     }
   }
 
@@ -262,7 +273,10 @@ class StopoverPlanNotifier extends Notifier<StopoverPlanState> {
       );
     } catch (e) {
       AppLog.log('stopover earlier failed: $e', tag: 'stopover');
-      state = state.copyWith(isLoading: false, error: 'Fehler: $e');
+      state = state.copyWith(
+        isLoading: false,
+        error: tr('Fehler: {error}', {'error': e}),
+      );
     }
   }
 

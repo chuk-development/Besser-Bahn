@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../l10n/l10n.dart';
+
 /// Offline travel package (#29) — the pure model + rules.
 ///
 /// Everything in this file is deliberately free of I/O, Flutter and Riverpod so
@@ -51,11 +53,11 @@ enum OfflinePartKind { plan, wagenreihung, stationMap, tiles, ticket }
 
 extension OfflinePartKindLabel on OfflinePartKind {
   String get label => switch (this) {
-    OfflinePartKind.plan => 'Reiseplan',
-    OfflinePartKind.wagenreihung => 'Wagenreihung',
-    OfflinePartKind.stationMap => 'Bahnhofskarten',
-    OfflinePartKind.tiles => 'Kartenkacheln',
-    OfflinePartKind.ticket => 'Ticket',
+    OfflinePartKind.plan => tr('Reiseplan'),
+    OfflinePartKind.wagenreihung => tr('Wagenreihung'),
+    OfflinePartKind.stationMap => tr('Bahnhofskarten'),
+    OfflinePartKind.tiles => tr('Kartenkacheln'),
+    OfflinePartKind.ticket => tr('Ticket'),
   };
 
   String get id => name;
@@ -236,12 +238,12 @@ OfflinePackageState packageState({
 extension OfflinePackageStateLabel on OfflinePackageState {
   /// Short chip label.
   String get label => switch (this) {
-    OfflinePackageState.missing => 'Nicht geladen',
-    OfflinePackageState.downloading => 'Lädt…',
-    OfflinePackageState.failed => 'Fehlgeschlagen',
-    OfflinePackageState.partial => 'Unvollständig',
-    OfflinePackageState.stale => 'Veraltet',
-    OfflinePackageState.ready => 'Offline verfügbar',
+    OfflinePackageState.missing => tr('Nicht geladen'),
+    OfflinePackageState.downloading => tr('Lädt…'),
+    OfflinePackageState.failed => tr('Fehlgeschlagen'),
+    OfflinePackageState.partial => tr('Unvollständig'),
+    OfflinePackageState.stale => tr('Veraltet'),
+    OfflinePackageState.ready => tr('Offline verfügbar'),
   };
 
   /// Whether the app can fall back to this package's data when offline.
@@ -282,10 +284,10 @@ bool shouldAutoRefresh({
 
 /// "Stand" line for cached data: how old it is, in words the user can act on.
 String offlineAgeLabel(Duration age) {
-  if (age.isNegative || age.inMinutes < 1) return 'gerade eben';
-  if (age.inMinutes < 60) return 'vor ${age.inMinutes} min';
-  if (age.inHours < 24) return 'vor ${age.inHours} h';
-  return 'vor ${age.inDays} d';
+  if (age.isNegative || age.inMinutes < 1) return tr('gerade eben');
+  if (age.inMinutes < 60) return tr('vor {n} min', {'n': age.inMinutes});
+  if (age.inHours < 24) return tr('vor {n} h', {'n': age.inHours});
+  return tr('vor {n} d', {'n': age.inDays});
 }
 
 /// Package size, German decimal comma. Deliberately coarse — the user is
@@ -294,7 +296,8 @@ String offlineSizeLabel(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
   final mb = bytes / (1024 * 1024);
-  return '${mb.toStringAsFixed(1).replaceAll('.', ',')} MB';
+  final s = mb.toStringAsFixed(1);
+  return '${L10n.isEnglish ? s : s.replaceAll('.', ',')} MB';
 }
 
 // ---------------------------------------------------------------------------

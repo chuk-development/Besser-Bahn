@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
 
+import '../l10n/l10n.dart';
+
 /// One physical pole of a stop — a single side of the street, a single bay at a
 /// bus station.
 ///
@@ -50,7 +52,9 @@ class StopPole {
   /// readable.
   String? get directionLabel {
     if (directions.isEmpty) return null;
-    return 'Richtung ${directions.take(3).join(' · ')}';
+    return tr('Richtung {directions}', {
+      'directions': directions.take(3).join(' · '),
+    });
   }
 
   StopPole mergedWith(StopPole other) => StopPole(

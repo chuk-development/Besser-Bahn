@@ -4,6 +4,7 @@ import '../models/journey.dart';
 import '../models/library_models.dart';
 import '../models/recurring_trip.dart';
 import '../services/trip_reminder_scheduler.dart';
+import '../l10n/l10n.dart';
 import 'berlin_time.dart';
 import 'extensions.dart';
 
@@ -192,7 +193,7 @@ class RecurringTrips {
         .whereType<String>()
         .where((n) => n.isNotEmpty)
         .toList();
-    if (names.isEmpty) return 'Verbindung';
+    if (names.isEmpty) return tr('Verbindung');
     return names.length == 1
         ? names.first
         : '${names.first} +${names.length - 1}';
@@ -200,37 +201,39 @@ class RecurringTrips {
 
   /// Human pattern text: "Werktags", "Täglich", "Mo, Do".
   static String patternLabel(Set<int> weekdays) {
-    if (weekdays.length == 7) return 'Täglich';
+    if (weekdays.length == 7) return tr('Täglich');
     if (weekdays.length == 5 &&
         weekdays.containsAll(RecurringTrip.weekdaySet)) {
-      return 'Werktags';
+      return tr('Werktags');
     }
     if (weekdays.length == 2 && weekdays.containsAll({6, 7})) {
-      return 'Am Wochenende';
+      return tr('Am Wochenende');
     }
-    if (weekdays.length == 1) return 'Jeden ${weekdayLong[weekdays.first]}';
+    if (weekdays.length == 1) {
+      return tr('Jeden {weekday}', {'weekday': weekdayLong[weekdays.first]});
+    }
     final sorted = weekdays.toList()..sort();
     return sorted.map((d) => weekdayShort[d]).join(', ');
   }
 
-  static const weekdayShort = {
-    1: 'Mo',
-    2: 'Di',
-    3: 'Mi',
-    4: 'Do',
-    5: 'Fr',
-    6: 'Sa',
-    7: 'So',
+  static Map<int, String> get weekdayShort => {
+    1: tr('Mo'),
+    2: tr('Di'),
+    3: tr('Mi'),
+    4: tr('Do'),
+    5: tr('Fr'),
+    6: tr('Sa'),
+    7: tr('So'),
   };
 
-  static const weekdayLong = {
-    1: 'Montag',
-    2: 'Dienstag',
-    3: 'Mittwoch',
-    4: 'Donnerstag',
-    5: 'Freitag',
-    6: 'Samstag',
-    7: 'Sonntag',
+  static Map<int, String> get weekdayLong => {
+    1: tr('Montag'),
+    2: tr('Dienstag'),
+    3: tr('Mittwoch'),
+    4: tr('Donnerstag'),
+    5: tr('Freitag'),
+    6: tr('Samstag'),
+    7: tr('Sonntag'),
   };
 
   /// Keys of saved trips that are runs of an enabled recurring trip. The
@@ -299,15 +302,22 @@ class RecurringTrips {
     if (run != null) {
       final leg = _transit(run.journey).first;
       final plat = leg.departurePlatform ?? leg.plannedDeparturePlatform;
-      final platText = plat != null ? ' · Gleis $plat' : '';
+      final platText = plat != null
+          ? tr(' · Gleis {platform}', {'platform': plat})
+          : '';
       final delay = leg.departureDelayMinutes;
       final live = leg.departure;
       if (run.journey.hasCancelledLeg) {
         return TripReminder(
           when: when,
-          title: 'Fällt aus: $line ${dep.hhmm}',
-          body:
-              'Deine Verbindung ab $origin fällt heute aus. Tippe für Ersatz.',
+          title: tr('Fällt aus: {line} {time}', {
+            'line': line,
+            'time': dep.hhmm,
+          }),
+          body: tr(
+            'Deine Verbindung ab {origin} fällt heute aus. Tippe für Ersatz.',
+            {'origin': origin},
+          ),
           tripKey: run.key,
         );
       }
@@ -320,19 +330,24 @@ class RecurringTrips {
       }
       final String title;
       if (leg.hasDeparturePlatformChange) {
-        title = 'Gleiswechsel: $line jetzt Gleis $plat';
+        title = tr('Gleiswechsel: {line} jetzt Gleis {platform}', {
+          'line': line,
+          'platform': plat,
+        });
       } else if (delay >= delayThresholdMinutes) {
-        title = '$line heute +$delay Min';
+        title = tr('{line} heute +{n} Min', {'line': line, 'n': delay});
       } else {
-        title = 'In $lead Min: $line';
+        title = tr('In {n} Min: {line}', {'n': lead, 'line': line});
       }
       final liveText = (delay > 0 && live != null)
-          ? ' (heute ${live.hhmm})'
+          ? tr(' (heute {time})', {'time': live.hhmm})
           : '';
       return TripReminder(
         when: when,
         title: title,
-        body: 'ab $origin um ${dep.hhmm}$liveText$platText.',
+        body:
+            '${tr('ab {origin} um {time}', {'origin': origin, 'time': dep.hhmm})}'
+            '$liveText$platText.',
         tripKey: run.key,
       );
     }
@@ -340,9 +355,14 @@ class RecurringTrips {
     if (trip.lookupDate == dayKey(dep) && !trip.lookupFound) {
       return TripReminder(
         when: when,
-        title: '$line ${dep.hhmm} nicht im Fahrplan',
-        body:
-            'Heute keine passende Verbindung ab $origin gefunden. Bitte prüfen.',
+        title: tr('{line} {time} nicht im Fahrplan', {
+          'line': line,
+          'time': dep.hhmm,
+        }),
+        body: tr(
+          'Heute keine passende Verbindung ab {origin} gefunden. Bitte prüfen.',
+          {'origin': origin},
+        ),
       );
     }
 
@@ -351,10 +371,13 @@ class RecurringTrips {
       final plat = leg.plannedDeparturePlatform ?? leg.departurePlatform;
       return TripReminder(
         when: when,
-        title: 'In $lead Min: $line',
-        body:
-            'ab $origin um ${dep.hhmm}'
-            '${plat != null ? ' · Gleis $plat (laut Plan)' : ''}.',
+        title: tr('In {n} Min: {line}', {'n': lead, 'line': line}),
+        body: [
+          tr('ab {origin} um {time}', {'origin': origin, 'time': dep.hhmm}),
+          if (plat != null)
+            tr(' · Gleis {platform} (laut Plan)', {'platform': plat}),
+          '.',
+        ].join(),
       );
     }
     return null;

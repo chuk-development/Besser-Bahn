@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../core/app_log.dart';
 import '../core/extensions.dart';
 import '../core/missed_connection.dart';
@@ -255,7 +256,7 @@ class LiveTripTracker extends Notifier<LiveTripState>
         (leg.departure ?? leg.plannedDeparture)?.isBefore(now) ?? false;
 
     if (curTrip != null) {
-      final lineName = leg.line?.displayName ?? 'Zug';
+      final lineName = leg.line?.displayName ?? tr('Zug');
       if (!boarded) {
         // Before boarding: watch the departure at *my* boarding stop.
         final s = _stopFor(curTrip, leg.origin.id, leg.origin.name);
@@ -276,7 +277,10 @@ class LiveTripTracker extends Notifier<LiveTripState>
           _checkCancelled(s, lineName);
           _checkDelay(
             curTrip.id,
-            '$lineName ab ${leg.origin.name}',
+            tr('{line} ab {station}', {
+              'line': lineName,
+              'station': leg.origin.name,
+            }),
             s.departureDelay,
             s.departure ?? s.plannedDeparture,
             tag: 'dep',
@@ -297,7 +301,10 @@ class LiveTripTracker extends Notifier<LiveTripState>
           _checkCancelled(s, lineName);
           _checkDelay(
             curTrip.id,
-            '$lineName an ${leg.destination.name}',
+            tr('{line} an {station}', {
+              'line': lineName,
+              'station': leg.destination.name,
+            }),
             s.arrivalDelay,
             s.arrival ?? s.plannedArrival,
             tag: 'arr',
@@ -338,7 +345,7 @@ class LiveTripTracker extends Notifier<LiveTripState>
             legIndex: idx + 1,
             from: next.origin,
             readyAt: liveArr ?? now,
-            line: next.line?.displayName ?? 'Anschluss',
+            line: next.line?.displayName ?? tr('Anschluss'),
             cancelled: skipsStop,
             key: next.tripId!,
           ),
@@ -348,7 +355,7 @@ class LiveTripTracker extends Notifier<LiveTripState>
         final gap = liveDep.difference(liveArr).inMinutes;
         _checkTransfer(
           next.tripId!,
-          next.line?.displayName ?? 'Anschluss',
+          next.line?.displayName ?? tr('Anschluss'),
           next.origin.name,
           gap,
           liveDep,
@@ -367,8 +374,11 @@ class LiveTripTracker extends Notifier<LiveTripState>
     _alertOnce(
       'cancel:${s.stop.id}',
       'fällt aus',
-      title: 'Fahrt fällt aus',
-      body: '$line entfällt an ${s.stop.name}.',
+      title: tr('Fahrt fällt aus'),
+      body: tr('{line} entfällt an {station}.', {
+        'line': line,
+        'station': s.stop.name,
+      }),
     );
   }
 
@@ -386,8 +396,10 @@ class LiveTripTracker extends Notifier<LiveTripState>
     _alertOnce(
       'delay:$tag:$tripId',
       '$bucket',
-      title: '+$min Min: $what',
-      body: when != null ? 'Neu: ${when.hhmm}.' : 'Verspätung +$min Min.',
+      title: tr('+{n} Min: {what}', {'n': min, 'what': what}),
+      body: when != null
+          ? tr('Neu: {time}.', {'time': when.hhmm})
+          : tr('Verspätung +{n} Min.', {'n': min}),
     );
   }
 
@@ -402,8 +414,11 @@ class LiveTripTracker extends Notifier<LiveTripState>
     _alertOnce(
       'plat:$tag:$tripId',
       live,
-      title: '⚠️ Gleiswechsel: $station',
-      body: 'Jetzt Gleis $live (statt $planned).',
+      title: tr('⚠️ Gleiswechsel: {station}', {'station': station}),
+      body: tr('Jetzt Gleis {platform} (statt {planned}).', {
+        'platform': live,
+        'planned': planned,
+      }),
     );
   }
 
@@ -424,18 +439,25 @@ class LiveTripTracker extends Notifier<LiveTripState>
     if (felt >= 5) return; // comfortable, stay quiet
     final String title, body;
     if (gap < 0) {
-      title = 'Anschluss gefährdet: $nextLine';
-      body =
-          'In $station ${gap.abs()} Min zu spät — Anschluss könnte weg sein.';
+      title = tr('Anschluss gefährdet: {line}', {'line': nextLine});
+      body = tr('In {station} {n} Min zu spät — Anschluss könnte weg sein.', {
+        'station': station,
+        'n': gap.abs(),
+      });
     } else {
-      title = 'Knapper Umstieg: $nextLine';
+      title = tr('Knapper Umstieg: {line}', {'line': nextLine});
       // Quote the planned minutes (that's what the board says) and name the
       // profile when IT is the reason we're pinging at all — "Nur 10 Min ·
       // beeil dich" would otherwise look like a miscalculation.
       final why = (gap > 5 && profile != TransferProfile.normal)
-          ? ' (Profil „${profile.label}")'
+          ? tr(' (Profil „{profile}")', {'profile': profile.label})
           : '';
-      body = 'Nur $gap Min in $station$why · ab ${dep.hhmm}, beeil dich.';
+      body = tr('Nur {n} Min in {station}{why} · ab {time}, beeil dich.', {
+        'n': gap,
+        'station': station,
+        'why': why,
+        'time': dep.hhmm,
+      });
     }
     _alertOnce('transfer:$tripId', '$gap', title: title, body: body);
   }
@@ -466,16 +488,20 @@ class LiveTripTracker extends Notifier<LiveTripState>
     )) {
       return;
     }
-    final line = leg.line?.displayName ?? 'Fernzug';
+    final line = leg.line?.displayName ?? tr('Fernzug');
     _alertOnce(
       'zugbindung:${leg.tripId ?? line}',
       s.cancelled ? 'X' : 'late',
-      title: '✅ Zugbindung aufgehoben',
+      title: tr('✅ Zugbindung aufgehoben'),
       body: s.cancelled
-          ? '$line fällt aus — bei Sparpreis darfst du jetzt beliebige '
-                'Züge zum Ziel nehmen.'
-          : '$line +${delaySec ~/ 60} Min — bei Sparpreis ist die '
-                'Zugbindung aufgehoben, nimm den nächsten passenden Zug.',
+          ? tr(
+              '{line} fällt aus — bei Sparpreis darfst du jetzt beliebige Züge zum Ziel nehmen.',
+              {'line': line},
+            )
+          : tr(
+              '{line} +{n} Min — bei Sparpreis ist die Zugbindung aufgehoben, nimm den nächsten passenden Zug.',
+              {'line': line, 'n': delaySec ~/ 60},
+            ),
     );
   }
 
@@ -503,9 +529,17 @@ class LiveTripTracker extends Notifier<LiveTripState>
     if (_lastAlert.containsKey(alertKey)) return;
     _lastAlert[alertKey] = 'pending';
     final what = cancelled
-        ? '$line hält nicht in ${from.name}'
-        : 'Anschluss $line in ${from.name} weg';
-    String body = 'Alternativen ab ${from.name} suchen?';
+        ? tr('{line} hält nicht in {station}', {
+            'line': line,
+            'station': from.name,
+          })
+        : tr('Anschluss {line} in {station} weg', {
+            'line': line,
+            'station': from.name,
+          });
+    String body = tr('Alternativen ab {station} suchen?', {
+      'station': from.name,
+    });
     try {
       final result = await ref
           .read(vendoServiceProvider)
@@ -569,11 +603,18 @@ class LiveTripTracker extends Notifier<LiveTripState>
     final arr = j.legs.last.arrival ?? j.legs.last.plannedArrival;
     final gleis = first.departurePlatform ?? first.plannedDeparturePlatform;
     final changes = trains.length - 1;
-    return 'Nimm ${first.line?.displayName ?? 'den nächsten Zug'}'
-        '${dep != null ? ' ${dep.hhmm}' : ''}'
-        '${gleis != null && gleis.isNotEmpty ? ' Gl. $gleis' : ''}'
-        '${arr != null ? ' → an ${arr.hhmm}' : ''}'
-        '${changes > 0 ? ' ($changes Umstieg${changes > 1 ? 'e' : ''})' : ''}';
+    final train = first.line?.displayName ?? tr('den nächsten Zug');
+    return tr('Nimm {train}', {'train': train}) +
+        (dep != null ? ' ${dep.hhmm}' : '') +
+        (gleis != null && gleis.isNotEmpty
+            ? tr(' Gl. {platform}', {'platform': gleis})
+            : '') +
+        (arr != null ? tr(' → an {time}', {'time': arr.hhmm}) : '') +
+        (changes == 1
+            ? tr(' (1 Umstieg)')
+            : changes > 1
+            ? tr(' ({n} Umstiege)', {'n': changes})
+            : '');
   }
 
   /// Fire an alert for [key] only when [value] differs from what we last sent

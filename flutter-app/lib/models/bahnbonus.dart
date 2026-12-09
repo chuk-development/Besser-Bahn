@@ -7,6 +7,8 @@
 /// whole BahnBonus screen.
 library;
 
+import '../l10n/l10n.dart';
+
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
 String? _str(Object? v) {
@@ -30,8 +32,11 @@ enum BbLevel {
   gold('Gold'),
   platin('Platin');
 
-  const BbLevel(this.label);
-  final String label;
+  const BbLevel(this.labelDe);
+  final String labelDe;
+
+  /// In the app's language; the German text is the catalog key.
+  String get label => tr(labelDe);
 
   static BbLevel parse(Object? raw) => switch ('$raw'.toLowerCase()) {
     'silber' || 'silver' => BbLevel.silber,

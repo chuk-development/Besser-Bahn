@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
+
 /// The signed-in DB customer profile — from `POST /mob/kundenkonten/{id}`.
 class DbProfile {
   final String kundenkontoId;
@@ -38,8 +40,8 @@ class DbProfile {
       [vorname, nachname].where((s) => s.trim().isNotEmpty).join(' ').trim();
 
   String get anredeText => switch (anrede) {
-    'HR' => 'Herr',
-    'FR' => 'Frau',
+    'HR' => tr('Herr'),
+    'FR' => tr('Frau'),
     _ => '',
   };
 
@@ -174,10 +176,10 @@ class DbBahnBonus {
 
   /// DB's BahnBonus tiers by numeric level.
   String get levelName => switch (statusLevel) {
-    '1' => 'Silber',
-    '2' => 'Gold',
-    '3' => 'Platin',
-    _ => 'Blau',
+    '1' => tr('Silber'),
+    '2' => tr('Gold'),
+    '3' => tr('Platin'),
+    _ => tr('Blau'),
   };
 
   factory DbBahnBonus.fromJson(Map<String, dynamic> j) => DbBahnBonus(

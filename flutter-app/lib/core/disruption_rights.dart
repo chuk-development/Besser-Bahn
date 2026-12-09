@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 // "Was darf ich jetzt?" — what a rider may do when their train is cancelled or
 // late, by ticket type. Pure rules, no UI, so every answer is unit-tested.
 //
@@ -90,22 +92,22 @@ class DisruptionRights {
       out.add(
         RightsAnswer(
           ticket == RightsTicket.fernverkehrSpar
-              ? 'Sparpreis: Zugbindung aufgehoben'
-              : 'Fernverkehrs-Ticket: anderer Zug, auch andere Strecke',
-          'Du darfst den nächsten Zug nehmen, auch ICE/IC und über eine andere '
-          'Strecke. Nur reservierungspflichtige Züge (z. B. Nachtzüge) sind '
-          'ausgenommen. Kein Aufpreis.',
+              ? tr('Sparpreis: Zugbindung aufgehoben')
+              : tr('Fernverkehrs-Ticket: anderer Zug, auch andere Strecke'),
+          tr(
+            'Du darfst den nächsten Zug nehmen, auch ICE/IC und über eine andere Strecke. Nur reservierungspflichtige Züge (z. B. Nachtzüge) sind ausgenommen. Kein Aufpreis.',
+          ),
           allowed: true,
         ),
       );
     }
     if (show(RightsTicket.nahverkehr)) {
       out.add(
-        const RightsAnswer(
-          'Nahverkehrs-Ticket: ICE/IC mit Erstattung',
-          'Du darfst einen ICE/IC nehmen, musst aber vorher die Fahrkarte oder '
-              'den Aufpreis kaufen. Das Geld holst du dir über das '
-              'Fahrgastrechte-Formular zurück.',
+        RightsAnswer(
+          tr('Nahverkehrs-Ticket: ICE/IC mit Erstattung'),
+          tr(
+            'Du darfst einen ICE/IC nehmen, musst aber vorher die Fahrkarte oder den Aufpreis kaufen. Das Geld holst du dir über das Fahrgastrechte-Formular zurück.',
+          ),
           allowed: true,
         ),
       );
@@ -115,20 +117,23 @@ class DisruptionRights {
         RightsAnswer(
           'Deutschlandticket',
           taxiCase
-              ? 'Heute ausnahmsweise erlaubt: ICE/IC oder Taxi. Ticket bzw. '
-                    'Taxi erst selbst zahlen, erstattet werden bis 120 €.'
-              : 'Kein ICE/IC: dafür brauchst du ein eigenes Ticket, das nicht '
-                    'erstattet wird. Nimm den nächsten Nahverkehrszug.',
+              ? tr(
+                  'Heute ausnahmsweise erlaubt: ICE/IC oder Taxi. Ticket bzw. Taxi erst selbst zahlen, erstattet werden bis 120 €.',
+                )
+              : tr(
+                  'Kein ICE/IC: dafür brauchst du ein eigenes Ticket, das nicht erstattet wird. Nimm den nächsten Nahverkehrszug.',
+                ),
           allowed: taxiCase,
         ),
       );
     }
     if (show(RightsTicket.laenderTicket)) {
       out.add(
-        const RightsAnswer(
-          'Länder-Ticket / Schönes-Wochenende-Ticket',
-          'Kein ICE/IC mit Erstattung, diese Tickets sind „stark ermäßigt“. '
-              'Nimm den nächsten Nahverkehrszug.',
+        RightsAnswer(
+          tr('Länder-Ticket / Schönes-Wochenende-Ticket'),
+          tr(
+            'Kein ICE/IC mit Erstattung, diese Tickets sind „stark ermäßigt“. Nimm den nächsten Nahverkehrszug.',
+          ),
           allowed: false,
         ),
       );
@@ -137,10 +142,16 @@ class DisruptionRights {
       RightsAnswer(
         'Taxi',
         taxiCase
-            ? 'Bis 120 € werden erstattet: ${lastOfDay ? 'die letzte Verbindung des Tages ist betroffen' : 'planmäßige Ankunft zwischen 0 und 5 Uhr, ≥60 Min Verspätung'}. Quittung aufheben.'
-            : 'Wird nicht erstattet, solange heute noch ein Zug fährt. '
-                  'Erst bei der letzten Verbindung des Tages oder Ankunft '
-                  'zwischen 0 und 5 Uhr mit ≥60 Min Verspätung.',
+            ? (lastOfDay
+                  ? tr(
+                      'Bis 120 € werden erstattet: die letzte Verbindung des Tages ist betroffen. Quittung aufheben.',
+                    )
+                  : tr(
+                      'Bis 120 € werden erstattet: planmäßige Ankunft zwischen 0 und 5 Uhr, ≥60 Min Verspätung. Quittung aufheben.',
+                    ))
+            : tr(
+                'Wird nicht erstattet, solange heute noch ein Zug fährt. Erst bei der letzten Verbindung des Tages oder Ankunft zwischen 0 und 5 Uhr mit ≥60 Min Verspätung.',
+              ),
         allowed: taxiCase,
       ),
     );
