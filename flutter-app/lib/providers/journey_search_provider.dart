@@ -97,6 +97,15 @@ class JourneySearchState {
   /// form the rider just reopened must survive them paging the list.
   final int resultSerial;
 
+  /// Whether the last search carried a bike (#68). Snapshot of the party at
+  /// search time, so the filter below matches the results it filters.
+  final bool bikeInParty;
+
+  /// "Nur Verbindungen mit Radmitnahme" (#68). On by default; only acts while
+  /// [bikeInParty]. Hides only connections DB clearly refuses the bike on —
+  /// see [Journey.bikeRefused]; unknown stays.
+  final bool hideBikeRefused;
+
   JourneySearchState({
     this.from,
     this.to,
@@ -111,6 +120,8 @@ class JourneySearchState {
     this.options = const SearchOptions(),
     this.resultSerial = 0,
     this.minBufferMinutes,
+    this.bikeInParty = false,
+    this.hideBikeRefused = true,
     Set<ProductCategory>? products,
   }) : products = products ?? ProductCategory.values.toSet();
 
@@ -139,6 +150,8 @@ class JourneySearchState {
     SearchOptions? options,
     int? resultSerial,
     int? minBufferMinutes,
+    bool? bikeInParty,
+    bool? hideBikeRefused,
     bool clearDateTime = false,
     bool clearMinBufferMinutes = false,
   }) {
@@ -161,15 +174,29 @@ class JourneySearchState {
       minBufferMinutes: clearMinBufferMinutes
           ? null
           : (minBufferMinutes ?? this.minBufferMinutes),
+      bikeInParty: bikeInParty ?? this.bikeInParty,
+      hideBikeRefused: hideBikeRefused ?? this.hideBikeRefused,
     );
   }
+
+  /// Whether the bike filter acts on this result at all.
+  bool get bikeFilterActive => bikeInParty && hideBikeRefused;
+
+  /// Connections in the result DB refuses the bike on (#68), whether or not
+  /// they're hidden right now — drives "N ohne Radmitnahme ausgeblendet".
+  int get bikeRefusedCount => !bikeInParty
+      ? 0
+      : (result?.journeys.where((j) => j.bikeRefused).length ?? 0);
+
+  /// How many the bike filter hides right now.
+  int get hiddenByBikeCount => bikeFilterActive ? bikeRefusedCount : 0;
 
   /// Whether the buffer filter is hiding connections that exist. Drives the
   /// notice on the list: a filter that empties it must never read as "DB has
   /// nothing".
   int get hiddenByBufferCount {
     final all = result?.journeys.length ?? 0;
-    return all - sortedJourneys.length;
+    return all - hiddenByBikeCount - sortedJourneys.length;
   }
 
   List<Journey> get sortedJourneys {
@@ -178,6 +205,11 @@ class JourneySearchState {
     // the selected modes. Re-filtering here would drop connections it
     // deliberately returned (e.g. a feeder bus on an otherwise regional trip).
     var journeys = result!.journeys.toList();
+    // With a bike in the party: drop what DB says the bike can't ride on
+    // (#68). Unknown stays — see [Journey.bikeRefused].
+    if (bikeFilterActive) {
+      journeys = journeys.where((j) => !j.bikeRefused).toList();
+    }
     // The one client-side filter there is: "mind. X min Puffer". Applied before
     // sorting so every mode below shows the same set.
     final deadline = this.deadline;
@@ -326,6 +358,11 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
     if (state.result != null) search();
   }
 
+  /// Toggle "Nur mit Radmitnahme" (#68). A pure client-side filter over the
+  /// result DB already sent, so no new request.
+  void setHideBikeRefused(bool hide) =>
+      state = state.copyWith(hideBikeRefused: hide);
+
   /// Apply max. changes / min. transfer time / via (#19). Backend-enforced, so
   /// like the other query parts this re-runs the search — but only if the
   /// options actually changed, since the sheet applies on every close.
@@ -447,6 +484,7 @@ class JourneySearchNotifier extends Notifier<JourneySearchState> {
         isLoading: false,
         transferProfileRelaxed: relaxed,
         resultSerial: state.resultSerial + 1,
+        bikeInParty: party.hasBike,
       );
     } catch (e) {
       AppLog.log('search FAILED: $e', tag: 'journey');

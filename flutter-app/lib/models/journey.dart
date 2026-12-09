@@ -46,13 +46,30 @@ class Journey {
   /// See #20, point 8.
   final String? serviceDaysNote;
 
+  /// DB's own verdict on the bike in the party (#68), from
+  /// `angebote.fahrradmitnahmeMoeglich`. Only meaningful when the search
+  /// carried a bike; [BikeVerdict.unknown] otherwise.
+  final BikeVerdict bikeVerdict;
+
   const Journey({
     required this.legs,
     this.refreshToken,
     this.price,
     this.disruptions = const [],
     this.serviceDaysNote,
+    this.bikeVerdict = BikeVerdict.unknown,
   });
+
+  /// True only when DB clearly says the bike can NOT come along (#68). An
+  /// unknown verdict ("NICHT_BEWERTBAR", no field, no note) counts as allowed:
+  /// plenty of regional trains carry bikes without saying so.
+  ///
+  /// Falls back to the leg note "Stellplätze nicht reservierbar" when the
+  /// verdict is missing — that is how the same refusal shows on a leg.
+  bool get bikeRefused =>
+      bikeVerdict == BikeVerdict.notPossible ||
+      (bikeVerdict == BikeVerdict.unknown &&
+          legs.any((l) => !l.isWalking && l.bike.noSpaces));
 
   /// The bike rules of the whole connection (#68) — the strictest of every
   /// train on it. One reservation-only leg makes the connection
@@ -64,6 +81,7 @@ class Journey {
       reservationRequired: trains.any((b) => b.reservationRequired),
       limited: trains.any((b) => b.limited),
       restrictedHours: trains.any((b) => b.restrictedHours),
+      noSpaces: trains.any((b) => b.noSpaces),
     );
   }
 
@@ -86,6 +104,7 @@ class Journey {
     'price': price?.toJson(),
     'disruptions': disruptions,
     'serviceDaysNote': serviceDaysNote,
+    'bikeVerdict': bikeVerdict.name,
   };
 
   factory Journey.fromJson(Map<String, dynamic> json) => Journey(
@@ -98,6 +117,10 @@ class Journey {
         .whereType<String>()
         .toList(),
     serviceDaysNote: json['serviceDaysNote'] as String?,
+    bikeVerdict: BikeVerdict.values.firstWhere(
+      (v) => v.name == json['bikeVerdict'],
+      orElse: () => BikeVerdict.unknown,
+    ),
     price: json['price'] is Map<String, dynamic>
         ? JourneyPrice.fromJson(json['price'] as Map<String, dynamic>)
         : null,
@@ -631,19 +654,29 @@ class BikeCarriage {
   /// `FS` — Bei Fahrradmitnahme Sperrzeiten beachten.
   final bool restrictedHours;
 
+  /// `MDA-REMO-MSG-3006` — "Stellplätze nicht reservierbar": the bike spaces
+  /// on this train are gone. Only sent when the search carried a bike, and the
+  /// connection then comes back without a price (probed 2026-12-09).
+  final bool noSpaces;
+
+  static const noSpacesKey = 'MDA-REMO-MSG-3006';
+
   const BikeCarriage({
     this.reservationRequired = false,
     this.limited = false,
     this.restrictedHours = false,
+    this.noSpaces = false,
   });
 
   static const none = BikeCarriage();
 
-  bool get isEmpty => !reservationRequired && !limited && !restrictedHours;
+  bool get isEmpty =>
+      !reservationRequired && !limited && !restrictedHours && !noSpaces;
 
   /// The short line shown next to a leg, or null when DB said nothing.
   /// Reservation first: it is the one that can end the trip at the door.
   String? get label {
+    if (noSpaces) return 'Rad: keine Stellplätze';
     if (reservationRequired) return 'Rad: Reservierung nötig';
     if (limited) return 'Rad: begrenzt möglich';
     if (restrictedHours) return 'Rad: Sperrzeiten';
@@ -653,6 +686,7 @@ class BikeCarriage {
   /// Everything DB said, for the detail line.
   String? get detail {
     final parts = [
+      if (noSpaces) 'keine Stellplätze frei',
       if (reservationRequired) 'reservierungspflichtig',
       if (limited) 'begrenzt möglich',
       if (restrictedHours) 'Sperrzeiten beachten',
@@ -667,8 +701,25 @@ class BikeCarriage {
       reservationRequired: k.contains('FR'),
       limited: k.contains('FB'),
       restrictedHours: k.contains('FS'),
+      noSpaces: k.contains(noSpacesKey),
     );
   }
+}
+
+/// `angebote.fahrradmitnahmeMoeglich` on a search result (#68). Probed
+/// 2026-12-09: `MOEGLICH`, `NICHT_MOEGLICH` (then no price and a
+/// "Stellplätze nicht reservierbar" note on the leg), `NICHT_BEWERTBAR`
+/// (regional trains without a statement).
+enum BikeVerdict {
+  possible,
+  notPossible,
+  unknown;
+
+  static BikeVerdict fromVendo(Object? raw) => switch (raw) {
+    'MOEGLICH' => BikeVerdict.possible,
+    'NICHT_MOEGLICH' => BikeVerdict.notPossible,
+    _ => BikeVerdict.unknown,
+  };
 }
 
 Duration? _seconds(dynamic value) =>
