@@ -27,11 +27,12 @@ void main() {
     L10n.apply(AppLanguage.en);
     for (final p in TransferProfile.values) {
       // 'Normal' is the same word in both languages.
-      if (p != TransferProfile.normal) expect(tr(p.label), isNot(p.label));
-      expect(tr(p.hint), isNot(p.hint));
+      // The labels translate themselves now (`labelDe` → `label`).
+      if (p != TransferProfile.normal) expect(p.label, isNot(p.labelDe));
+      expect(p.hint, isNot(p.hintDe));
     }
     for (final v in TrwlVisibility.values) {
-      expect(tr(v.label), isNot(v.label));
+      expect(v.label, isNot(v.labelDe));
     }
     expect(tr('Auftrag {number}', {'number': '123'}), 'Order 123');
     L10n.apply(AppLanguage.de);
