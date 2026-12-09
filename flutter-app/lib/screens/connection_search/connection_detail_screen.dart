@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_log.dart';
 import '../../core/extensions.dart';
+import '../../core/lift_outage_transfer.dart';
 import '../../core/missed_connection.dart';
 import '../../core/trip_metrics.dart';
 import '../../core/share_text.dart';
@@ -16,7 +17,6 @@ import '../../models/journey.dart';
 import '../../models/library_models.dart';
 import '../../models/station.dart';
 import '../../models/station_map.dart';
-import '../../models/transfer_profile.dart';
 import '../../models/trip.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1865,8 +1865,14 @@ class _ConnectionDetailScreenState
     final detail = [?gleise, ?movedBay?.note, _walkDetail(leg)].join(' · ');
     // Vendo models nearly every transfer as this walking leg, so the step-free
     // check has to sit here too, not just on the direct-transfer path (#73).
-    final liftWarn = _stepFreeWarning(ref, leg.origin.name, [arrG, depG]);
-    final warnText = [?warn, ?liftWarn].join(' · ');
+    final lift = _stepFreeWarning(
+      ref,
+      leg.origin.name,
+      [arrG, depG],
+      gap: shown,
+      samePlatform: leg.samePlatformTransfer,
+    );
+    final warnText = [?warn, ?lift?.text].join(' · ');
 
     final way = leg.samePlatformTransfer
         ? null
@@ -1880,6 +1886,7 @@ class _ConnectionDetailScreenState
       headColor: color,
       detail: detail,
       warn: warnText.isEmpty ? null : warnText,
+      actions: _liftActions(context, ref, leg.origin, lift),
       trailing: _stopoverButton(context, leg.origin),
       onTap: leg.origin.name.isEmpty
           ? null
@@ -2043,8 +2050,14 @@ class _ConnectionDetailScreenState
 
     // A lift that is out at exactly this transfer (#73) — only asked for by the
     // profiles that depend on one, and only ever additive: no data, no warning.
-    final liftWarn = _stepFreeWarning(ref, station.name, [arrGleis, depGleis]);
-    final warnText = [?warn, ?liftWarn].join(' · ');
+    final lift = _stepFreeWarning(
+      ref,
+      station.name,
+      [arrGleis, depGleis],
+      gap: shown,
+      samePlatform: samePlatform,
+    );
+    final warnText = [?warn, ?lift?.text].join(' · ');
 
     final way = samePlatform
         ? null
@@ -2060,6 +2073,7 @@ class _ConnectionDetailScreenState
       headColor: color,
       detail: gleisText,
       warn: warnText.isEmpty ? null : warnText,
+      actions: _liftActions(context, ref, station, lift),
       trailing: _stopoverButton(context, station),
       onTap: station.name.isEmpty
           ? null
@@ -2112,11 +2126,6 @@ class _ConnectionDetailScreenState
   ) {
     if (stationName.isEmpty || arrG == null || depG == null) return null;
     if (arrG == depG) return null;
-    const needsLift = {
-      TransferProfile.accessible,
-      TransferProfile.child,
-      TransferProfile.bike,
-    };
     final profile = ref.watch(settingsProvider).transferProfile;
     return ref
         .watch(
@@ -2125,7 +2134,7 @@ class _ConnectionDetailScreenState
             fromGleis: arrG,
             toGleis: depG,
             bearing: arriving == null ? null : _arrivalBearing(arriving),
-            stepFree: needsLift.contains(profile),
+            stepFree: dependsOnLift(profile),
           )),
         )
         .asData
@@ -2164,18 +2173,19 @@ class _ConnectionDetailScreenState
   /// Additive by design: while the map loads, and whenever bahnhof.de has no
   /// facility data, this is null and the transfer reads exactly as before. It
   /// never *removes* a warning the timetable already earned.
-  String? _stepFreeWarning(
+  ///
+  /// [risky]: with the lift out, [gap] is below what this profile needs
+  /// ([liftOutageTransferMinutes]) — the row then offers a search with more
+  /// transfer time.
+  ({String text, bool risky, int needMinutes})? _stepFreeWarning(
     WidgetRef ref,
     String stationName,
-    List<String?> gleise,
-  ) {
-    const needsLift = {
-      TransferProfile.accessible,
-      TransferProfile.child,
-      TransferProfile.bike,
-    };
+    List<String?> gleise, {
+    int? gap,
+    bool samePlatform = false,
+  }) {
     final profile = ref.watch(settingsProvider).transferProfile;
-    if (!needsLift.contains(profile) || stationName.isEmpty) return null;
+    if (!dependsOnLift(profile) || stationName.isEmpty) return null;
 
     final broken =
         ref
@@ -2193,8 +2203,63 @@ class _ConnectionDetailScreenState
     final f = broken.first;
     final where = f.gleise.isEmpty ? '' : ' zu Gleis ${f.gleise.join('/')}';
     final more = broken.length > 1 ? ' (+${broken.length - 1})' : '';
-    return '${f.germanKind}$where außer Betrieb$more — '
-        'barrierefreier Umstieg hier unsicher';
+    final need = liftOutageTransferMinutes(profile);
+    final risky = liftOutageRisky(
+      gapMinutes: gap,
+      profile: profile,
+      samePlatform: samePlatform,
+    );
+    return (
+      text:
+          '${f.germanKind}$where außer Betrieb$more — '
+          'barrierefreier Umstieg hier unsicher'
+          '${risky ? ', ${LiftOutageText.risky(need)}' : ''}',
+      risky: risky,
+      needMinutes: need,
+    );
+  }
+
+  /// The two ways out of a transfer with a broken lift (#73): a search with
+  /// more slack per change (only when the gap is too short for the detour),
+  /// and a search that avoids changing at [station].
+  List<Widget>? _liftActions(
+    BuildContext context,
+    WidgetRef ref,
+    Station station,
+    ({String text, bool risky, int needMinutes})? lift,
+  ) {
+    if (lift == null) return null;
+    final from = journey.origin;
+    final to = journey.destination;
+    if (from == null || to == null || from.id.isEmpty || to.id.isEmpty) {
+      return null;
+    }
+    void go({int? minTransfer, Station? avoid}) {
+      final n = ref.read(journeySearchProvider.notifier);
+      context.go('/search');
+      n.researchForLiftOutage(
+        from: from,
+        to: to,
+        at: journey.plannedDeparture ?? journey.departure,
+        minTransferMinutes: minTransfer,
+        avoidTransferAt: avoid,
+      );
+    }
+
+    return [
+      if (lift.risky)
+        TextButton.icon(
+          onPressed: () => go(minTransfer: lift.needMinutes),
+          icon: const Icon(Icons.more_time, size: 16),
+          label: const Text(LiftOutageText.moreTime),
+        ),
+      if (station.name.isNotEmpty)
+        TextButton.icon(
+          onPressed: () => go(avoid: station),
+          icon: const Icon(Icons.alt_route, size: 16),
+          label: const Text(LiftOutageText.otherStation),
+        ),
+    ];
   }
 
   Widget _transferTile(
@@ -2208,6 +2273,7 @@ class _ConnectionDetailScreenState
     VoidCallback? onTap,
     Widget? trailing,
     List<String>? way,
+    List<Widget>? actions,
   }) {
     final theme = Theme.of(context);
     return Container(
@@ -2323,6 +2389,15 @@ class _ConnectionDetailScreenState
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    if (actions != null && actions.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 0,
+                          children: actions,
                         ),
                       ),
                   ],

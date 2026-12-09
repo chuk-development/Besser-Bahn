@@ -818,9 +818,29 @@ Future<String> checkVendoJourneyParty() async {
       }
     }
   }
+  // The connection-level verdict the "Nur mit Rad" filter reads (#68):
+  // `angebote.fahrradmitnahmeMoeglich`. Probed values: MOEGLICH,
+  // NICHT_MOEGLICH (no price, leg note MDA-REMO-MSG-3006), NICHT_BEWERTBAR.
+  // Missing on every connection, or a new value, means the filter went blind.
+  const knownVerdicts = {'MOEGLICH', 'NICHT_MOEGLICH', 'NICHT_BEWERTBAR'};
+  final verdicts = <String>{};
+  for (final c in conns) {
+    final v = (c['angebote'] as Map?)?['fahrradmitnahmeMoeglich'];
+    if (v == null) continue;
+    if (v is! String || !knownVerdicts.contains(v)) {
+      throw CheckError('unknown angebote.fahrradmitnahmeMoeglich ${clip(v)}');
+    }
+    verdicts.add(v);
+  }
+  if (verdicts.isEmpty) {
+    throw CheckError(
+      'no angebote.fahrradmitnahmeMoeglich on a bike search — '
+      'the "Nur mit Rad" filter has nothing to read',
+    );
+  }
   final bikeTxt = bikeKeys.isNotEmpty
       ? ', bike codes ${_pyList(_sorted(bikeKeys))}'
       : ", no bike codes on today's trains";
   return 'party (2 pers, bike, dog, BC25+SBA) ok — '
-      '${conns.length} journeys$bikeTxt';
+      '${conns.length} journeys$bikeTxt, verdicts ${_pyList(_sorted(verdicts))}';
 }

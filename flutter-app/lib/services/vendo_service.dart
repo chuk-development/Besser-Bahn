@@ -1305,6 +1305,9 @@ class VendoService {
       price: price,
       disruptions: _connectionNotes(vb),
       serviceDaysNote: _serviceDaysNote(vb),
+      bikeVerdict: BikeVerdict.fromVendo(
+        (c['angebote'] as Map<String, dynamic>?)?['fahrradmitnahmeMoeglich'],
+      ),
     );
   }
 

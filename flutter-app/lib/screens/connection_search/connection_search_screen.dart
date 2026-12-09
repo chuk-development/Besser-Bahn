@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/lift_outage_transfer.dart';
 import '../../models/library_models.dart';
 import '../../providers/journey_search_provider.dart';
 import '../../providers/library_provider.dart';
@@ -17,6 +18,7 @@ import '../../widgets/station_search_field.dart';
 import '../../widgets/app_menu_button.dart';
 import '../home/home_screen.dart' show HomeScreen;
 import 'best_price_screen.dart' show BestPriceArgs;
+import 'bike_filter_text.dart';
 import 'widgets/journey_card.dart';
 import 'widgets/reisende_sheet.dart';
 import 'widgets/search_options_sheet.dart';
@@ -301,6 +303,10 @@ class _ConnectionSearchScreenState
         // list looks the way it does.
         if (state.result != null) ...[
           _productFilterBar(context, state, notifier),
+          if (state.hiddenByBikeCount > 0 && state.sortedJourneys.isNotEmpty)
+            _bikeHiddenNotice(context, state, notifier),
+          if (state.avoidTransferAt != null)
+            _avoidNotice(context, state, notifier),
           if (state.transferProfileRelaxed) _relaxedNotice(context),
           if (state.sortMode == JourneySortMode.reliability)
             _reliabilityNotice(context),
@@ -727,6 +733,66 @@ class _ConnectionSearchScreenState
     // Same list as state.sortedJourneys, except in reliability mode where the
     // prediction model re-orders it as scores arrive.
     final journeys = ref.watch(reliabilitySortedJourneysProvider);
+    if (journeys.isEmpty &&
+        state.avoidTransferAt != null &&
+        state.hiddenByAvoidCount > 0) {
+      // Every connection in the window changes at the station the rider wants
+      // to avoid (#73). Say so, and offer the two ways on.
+      return below(
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                LiftOutageText.allAvoided(state.avoidTransferAt!.name),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (state.result?.laterRef != null)
+                    OutlinedButton.icon(
+                      onPressed: state.isLoading ? null : notifier.loadLater,
+                      icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                      label: const Text('Später suchen'),
+                    ),
+                  OutlinedButton(
+                    onPressed: notifier.clearAvoidTransferAt,
+                    child: const Text(LiftOutageText.avoidClear),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (journeys.isEmpty && state.hiddenByBikeCount > 0) {
+      // The bike filter took every connection (#68) — say so and offer the
+      // way back; "Keine Verbindungen" would hide trains that exist.
+      return below(
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                BikeFilterText.allHidden(state.hiddenByBikeCount),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => notifier.setHideBikeRefused(false),
+                child: const Text(BikeFilterText.showAnyway),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (journeys.isEmpty) {
       // The buffer filter emptied a list that has connections in it — say that,
       // and say which tap widens it. "Keine Verbindungen" would be a lie, and
@@ -825,6 +891,74 @@ class _ConnectionSearchScreenState
             'Ohne Prognose stehen unten.',
             style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// "N Verbindungen ohne Radmitnahme ausgeblendet · Anzeigen" (#68). The
+  /// filter is on by default, so the rider must see that it hides something
+  /// and get it back in one tap.
+  Widget _bikeHiddenNotice(
+    BuildContext context,
+    JourneySearchState state,
+    JourneySearchNotifier notifier,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return _noticeCard(
+      color: scheme.surfaceContainerHighest,
+      children: [
+        Icon(Icons.pedal_bike, size: 14, color: scheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            BikeFilterText.hidden(state.hiddenByBikeCount),
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: () => notifier.setHideBikeRefused(false),
+          child: const Text(BikeFilterText.show),
+        ),
+      ],
+    );
+  }
+
+  /// "Ohne Umstieg in Hamburg Hbf · 3 ausgeblendet · Aufheben" (#73): the
+  /// list is filtered because a lift there is out, and must say so.
+  Widget _avoidNotice(
+    BuildContext context,
+    JourneySearchState state,
+    JourneySearchNotifier notifier,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return _noticeCard(
+      color: scheme.tertiaryContainer,
+      children: [
+        Icon(Icons.alt_route, size: 14, color: scheme.onTertiaryContainer),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            LiftOutageText.avoidNotice(
+              state.avoidTransferAt!.name,
+              state.hiddenByAvoidCount,
+            ),
+            style: TextStyle(fontSize: 11, color: scheme.onTertiaryContainer),
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: notifier.clearAvoidTransferAt,
+          child: const Text(LiftOutageText.avoidClear),
         ),
       ],
     );
@@ -970,6 +1104,20 @@ class _ConnectionSearchScreenState
     JourneySearchNotifier notifier,
   ) {
     return [
+      // "Nur mit Rad" (#68): only while the search carried a bike. Client-side
+      // over the result DB sent, so toggling costs no request.
+      if (state.bikeInParty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: FilterChip(
+            avatar: const Icon(Icons.pedal_bike, size: 15),
+            label: const Text(BikeFilterText.chip),
+            selected: state.hideBikeRefused,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onSelected: notifier.setHideBikeRefused,
+          ),
+        ),
       // Only meaningful for someone who holds the ticket, so it follows
       // the Deutschlandticket setting rather than sitting there dead.
       if (ref.watch(settingsProvider).hasDeutschlandTicket)
