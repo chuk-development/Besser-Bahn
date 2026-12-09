@@ -168,6 +168,13 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   Anfragen in wenigen Minuten. Die alte Notiz „429 nach ~10 in 6 s" gilt für
   diesen Endpunkt nicht mehr. Ein 429 ist trotzdem möglich, also den
   Retry-Pfad behalten.
+- **Wiederholende Reisen (#123):** `core/recurring_trips.dart` (reine Logik),
+  `providers/recurring_trips_provider.dart`. Es gibt KEINEN Hintergrund-Job
+  (kein workmanager): die tägliche Suche (1×/Tag, ≤ 3 h vor Abfahrt) läuft nur,
+  wenn die App läuft (`RecurringTripRunner`, Start/Resume/5-min-Timer). Gefundene
+  Fahrt = normale gespeicherte Reise. Pings gehen als `extra` in
+  `TripReminderScheduler.sync` (gleicher ID-Bereich, sonst löscht `cancelReminders`
+  sie); ohne Suche kommt der Modus „immer“ aus dem Fahrplan.
 - **Knappe Umstiege:** `minUmstiegsdauer` kann die Bahnhofs-Mindestzeit nur
   erhöhen, nie senken. „Schneller ankommen“ (`utils/tight_chain.dart`) baut
   die Kette darum selbst, Hop für Hop mit 3 min.

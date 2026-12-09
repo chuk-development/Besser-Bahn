@@ -48,9 +48,11 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    List<TripReminder> extra = const [],
+    Set<String> ownDepartureKeys = const {},
   }) async {
     // Nothing to schedule from either half → clear everything and stop.
-    if (!enabled && !arrivalAlert) {
+    if (!enabled && !arrivalAlert && extra.isEmpty) {
       _lastSignature = null;
       _lastScheduled.clear();
       await NotificationService.cancelReminders();
@@ -71,6 +73,8 @@ class TripReminderScheduler {
       arrivalAlarmSound: arrivalAlarmSound,
       now: now,
       alreadyFired: fired,
+      extra: extra,
+      ownDepartureKeys: ownDepartureKeys,
     );
 
     // The live tracker refreshes every 30 s – 2 min; most refreshes change
@@ -117,6 +121,11 @@ class TripReminderScheduler {
   /// gate only the live companion, so a trip the rider had switched off — or
   /// abandoned after missing it — kept firing its scheduled pings next to the
   /// replacement connection (#58). One flag, all channels.
+  ///
+  /// [extra] are pings planned elsewhere (recurring trips, #123) that share
+  /// the reserved id range and the cap. Trips in [ownDepartureKeys] get no
+  /// departure/transfer pings here: their recurring trip plans its own with
+  /// its own lead time. Arrival alerts stay.
   static List<TripReminder> plan(
     List<SavedJourney> upcoming, {
     required int leadMinutes,
@@ -124,17 +133,35 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    List<TripReminder> extra = const [],
+    Set<String> ownDepartureKeys = const {},
     DateTime? now,
     Set<String> alreadyFired = const {},
   }) {
     final current = now ?? DateTime.now();
-    final reminders = <TripReminder>[];
+    // Recurring pings come without a slot; their time is the planned
+    // departure minus the lead, so it is stable enough to name them by.
+    final reminders = <TripReminder>[
+      for (final r in extra)
+        r.slot.isNotEmpty
+            ? r
+            : TripReminder(
+                when: r.when,
+                slot: 'extra|${r.tripKey}|${r.when.millisecondsSinceEpoch}',
+                title: r.title,
+                body: r.body,
+                alarm: r.alarm,
+                tripKey: r.tripKey,
+              ),
+    ];
     for (final saved in upcoming.where((j) => j.watched)) {
+      final departures =
+          departureReminders && !ownDepartureKeys.contains(saved.key);
       final own = _remindersFor(
         saved.journey,
         leadMinutes,
-        departureReminders: departureReminders,
-        transferAlerts: departureReminders && transferAlerts,
+        departureReminders: departures,
+        transferAlerts: departures && transferAlerts,
         arrivalAlert: arrivalAlert,
         arrivalAlarmSound: arrivalAlarmSound,
       );

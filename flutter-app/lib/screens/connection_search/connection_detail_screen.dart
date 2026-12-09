@@ -21,7 +21,10 @@ import '../../models/trip.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/recurring_trips.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/recurring_trips_provider.dart';
+import '../../widgets/recurring_trip_sheet.dart';
 import '../../providers/live_trip_provider.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/journey_search_provider.dart';
@@ -716,6 +719,22 @@ class _ConnectionDetailScreenState
               : null,
           children: [
             _summary(context),
+            // "Wiederholen …" (#123): only for a saved trip — the one the
+            // rider takes again — or one that already repeats.
+            Builder(
+              builder: (context) {
+                final key = SavedJourney(journey: journey, savedAtMs: 0).key;
+                final saved = ref.watch(libraryProvider).hasJourney(key);
+                final repeats =
+                    RecurringTrips.forJourney(
+                      ref.watch(recurringTripsProvider).trips,
+                      journey,
+                    ) !=
+                    null;
+                if (!saved && !repeats) return const SizedBox.shrink();
+                return RecurringTripTile(journey: journey);
+              },
+            ),
             if (_showingSavedSwap)
               MessageCard(
                 icon: Icons.swap_horiz_rounded,

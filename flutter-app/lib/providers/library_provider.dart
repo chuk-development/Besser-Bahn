@@ -426,6 +426,20 @@ class LibraryNotifier extends Notifier<LibraryState> {
     _saveJourneys();
   }
 
+  /// Completes once the stored library has loaded.
+  Future<void> get ready => _loading ?? Future<void>.value();
+
+  /// Save [journey] unless it is already saved (no toggle). Waits for the
+  /// stored library first, so the duplicate check sees every saved trip. Used
+  /// by recurring trips (#123) to save each day's run.
+  Future<void> addJourney(Journey journey) async {
+    await ready;
+    final entry = SavedJourney(journey: journey, savedAtMs: _nowMs());
+    if (state.journeys.any((j) => j.key == entry.key)) return;
+    state = state.copyWith(journeys: [entry, ...state.journeys]);
+    await _writeJourneys();
+  }
+
   void removeJourney(String key) {
     state = state.copyWith(
       journeys: state.journeys.where((j) => j.key != key).toList(),

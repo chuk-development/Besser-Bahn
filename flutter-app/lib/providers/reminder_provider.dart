@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/recurring_trips.dart';
 import '../services/trip_reminder_scheduler.dart';
 import 'library_provider.dart';
 import 'live_trip_provider.dart';
+import 'recurring_trips_provider.dart';
 import 'settings_provider.dart';
 
 /// Keeps the OS-scheduled trip reminders in sync with the user's saved trips
@@ -22,6 +24,10 @@ final reminderSchedulerProvider = Provider<void>((ref) {
       saved.copyWith(journey: withLiveTimes(saved.journey, trips)),
   ];
   final settings = ref.watch(settingsProvider);
+  // Recurring trips (#123) plug their daily pings into the same reconcile, so
+  // both share the reserved id range and never cancel each other.
+  final recurring = ref.watch(recurringTripsProvider).trips;
+  final now = DateTime.now();
   // Fire-and-forget: reconciles the OS pending list, safe to call on every
   // rebuild. The watched lists settle quickly after the async _load().
   TripReminderScheduler.sync(
@@ -31,5 +37,7 @@ final reminderSchedulerProvider = Provider<void>((ref) {
     transferAlerts: settings.transferAlerts,
     arrivalAlert: settings.arrivalAlertEnabled,
     arrivalAlarmSound: settings.arrivalAlarmSound,
+    extra: RecurringTrips.plan(recurring, journeys, now),
+    ownDepartureKeys: RecurringTrips.ownedKeys(recurring, journeys, now),
   );
 });
