@@ -15,6 +15,7 @@ import '../../widgets/app_menu_button.dart';
 import '../../widgets/glass_panel.dart';
 import '../../widgets/glass_switcher.dart';
 import '../../widgets/measured_height.dart';
+import '../../core/a11y_labels.dart';
 import '../../core/extensions.dart';
 import '../../core/auto_refresh.dart';
 
@@ -312,6 +313,7 @@ class _DepartureBoardScreenState extends ConsumerState<DepartureBoardScreen>
         itemBuilder: (context, index) {
           return DepartureTile(
             departure: departures[index],
+            arrival: state.mode == BoardMode.arrivals,
             onTap: () {
               ref
                   .read(trainLookupProvider.notifier)
@@ -336,7 +338,15 @@ class DepartureTile extends StatelessWidget {
   final Departure departure;
   final VoidCallback onTap;
 
-  const DepartureTile({super.key, required this.departure, required this.onTap});
+  /// Row of the arrivals board: the big name is where the train comes from.
+  final bool arrival;
+
+  const DepartureTile({
+    super.key,
+    required this.departure,
+    required this.onTap,
+    this.arrival = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -351,117 +361,132 @@ class DepartureTile extends StatelessWidget {
     final via = departure.via.join(' · ');
     final note = departure.remarks.isEmpty ? null : departure.remarks.first;
 
+    // One node per row, one sentence (#74). Read piece by piece, a row was
+    // "15:37, plus 5, RE70, Hamburg Hbf, Bordesholm · Neumünster, 4" — the
+    // reader had to know the column layout to make sense of it.
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Zeit + Verspätung, then the line — a fixed width so every row's
-            // destination starts on the same x. That alignment is the whole
-            // point of a board.
-            SizedBox(
-              width: 92,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
+      child: Semantics(
+        label: departureTileLabel(departure, arrival: arrival),
+        button: true,
+        excludeSemantics: true,
+        // 48 dp is the smallest row Android counts as a touch target; the
+        // two-line row sits just under it with a short destination.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Zeit + Verspätung, then the line — a fixed width so every row's
+                // destination starts on the same x. That alignment is the whole
+                // point of a board.
+                SizedBox(
+                  width: 92,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        time,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          height: 1.15,
-                          decoration: departure.cancelled
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
-                      ),
-                      if (departure.cancelled || departure.isDelayed) ...[
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: DelayBadge(
-                              delaySeconds: departure.delay,
-                              cancelled: departure.cancelled,
+                      Row(
+                        children: [
+                          Text(
+                            time,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              height: 1.15,
+                              decoration: departure.cancelled
+                                  ? TextDecoration.lineThrough
+                                  : null,
                             ),
                           ),
+                          if (departure.cancelled || departure.isDelayed) ...[
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: DelayBadge(
+                                  delaySeconds: departure.delay,
+                                  cancelled: departure.cancelled,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        departure.line.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
                         ),
-                      ],
+                      ),
                     ],
                   ),
-                  Text(
-                    departure.line.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                      color: muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Nach + Über.
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    departure.direction,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      height: 1.15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  // One line only: the stops on the way are orientation, not a
-                  // route listing — the trip screen has the full run. Two lines
-                  // here cost a third of the rows on screen.
-                  if (via.isNotEmpty || note != null)
-                    Text(
-                      note ?? via,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.25,
-                        color: departure.cancelled
-                            ? theme.colorScheme.error
-                            : muted,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Gleis — a column, not a trailing widget: fixed width and
-            // right-aligned, so the platform numbers line up down the board
-            // instead of drifting with the length of the destination. No
-            // chevron either; the whole row is tappable, and the arrow only ate
-            // the width the destination needed (a real board has no arrows).
-            SizedBox(
-              width: 54,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: PlatformBadge(
-                  platform: departure.platform,
-                  plannedPlatform: departure.plannedPlatform,
                 ),
-              ),
+                const SizedBox(width: 8),
+                // Nach + Über.
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        departure.direction,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          height: 1.15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      // One line only: the stops on the way are orientation, not a
+                      // route listing — the trip screen has the full run. Two lines
+                      // here cost a third of the rows on screen.
+                      if (via.isNotEmpty || note != null)
+                        Text(
+                          note ?? via,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.25,
+                            color: departure.cancelled
+                                ? theme.colorScheme.error
+                                : muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                // Gleis — a column, not a trailing widget: fixed width and
+                // right-aligned, so the platform numbers line up down the board
+                // instead of drifting with the length of the destination. No
+                // chevron either; the whole row is tappable, and the arrow only ate
+                // the width the destination needed (a real board has no arrows).
+                SizedBox(
+                  width: 54,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: PlatformBadge(
+                      platform: departure.platform,
+                      plannedPlatform: departure.plannedPlatform,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
