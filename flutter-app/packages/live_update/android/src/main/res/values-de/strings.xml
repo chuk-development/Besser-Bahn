@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_update_channel_name">Laufende Reise</string>
+    <string name="live_update_channel_description">Live-Status der laufenden Reise (Verspätung, Umstieg, Ankunft)</string>
+</resources>

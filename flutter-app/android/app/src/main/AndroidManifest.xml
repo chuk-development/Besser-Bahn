@@ -61,19 +61,19 @@
                  Besser Bahn for a DB ticket PDF, and "Teilen" of text (a
                  booking e-mail, a "Reise teilen" link). Read on the device
                  only (share_import channel in MainActivity). -->
-            <intent-filter android:label="Ticket importieren">
+            <intent-filter android:label="@string/share_import_ticket">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="Ticket importieren">
+            <intent-filter android:label="@string/share_import_ticket">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="In Besser Bahn importieren">
+            <intent-filter android:label="@string/share_import_text">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

@@ -98,6 +98,12 @@ object TripLiveUpdate {
         /** Index into [metrics] of the one the system may show alone, or -1. */
         val criticalMetric: Int = -1,
         val titleSemantic: Int = SemanticStyle.UNSPECIFIED,
+        /**
+         * Channel name and description in the app language (#125). Android
+         * would pick `strings.xml` by the phone language; null falls back to it.
+         */
+        val channelName: String? = null,
+        val channelDescription: String? = null,
         val style: StyleMode = StyleMode.AUTO,
     )
 
@@ -106,7 +112,7 @@ object TripLiveUpdate {
 
     data class Posted(val promoted: Boolean, val style: String)
 
-    fun ensureChannel(context: Context) {
+    fun ensureChannel(context: Context, name: String? = null, description: String? = null) {
         // NotificationChannel is API 26 and the plugin's minSdk is 24; loading
         // the class on 24/25 is a NoClassDefFoundError, not a silent no-op.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -115,10 +121,11 @@ object TripLiveUpdate {
         // a min-importance channel, and it would fail silently.
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Laufende Reise",
+            name ?: context.getString(R.string.live_update_channel_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Live-Status der laufenden Reise (Verspätung, Umstieg, Ankunft)"
+            this.description = description
+                ?: context.getString(R.string.live_update_channel_description)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -273,7 +280,7 @@ object TripLiveUpdate {
 
     /** Post or update the trip's Live Update. */
     fun post(context: Context, spec: Spec): Posted {
-        ensureChannel(context)
+        ensureChannel(context, spec.channelName, spec.channelDescription)
         val built = build(context, spec)
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) {

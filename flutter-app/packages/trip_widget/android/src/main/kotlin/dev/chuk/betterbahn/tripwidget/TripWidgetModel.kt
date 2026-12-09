@@ -12,7 +12,16 @@ import kotlin.math.max
  * to find the phase that holds now and count down to its [Phase.at]; that is
  * why it stays right between two snapshots without any Dart running.
  */
-data class Snapshot(val trips: List<Trip>, val updatedClock: String?)
+data class Snapshot(
+    val trips: List<Trip>,
+    val updatedClock: String?,
+    /**
+     * Widget words in the app language, sent by the app (#125). Android picks
+     * `strings.xml` by the phone language, which can differ from the app's.
+     * Empty for a snapshot from an older app: then the resources apply.
+     */
+    val words: Map<String, String> = emptyMap(),
+)
 
 data class Trip(
     val key: String,

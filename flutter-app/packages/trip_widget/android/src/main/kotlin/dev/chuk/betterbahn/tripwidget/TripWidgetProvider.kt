@@ -53,7 +53,12 @@ class TripWidgetProvider : AppWidgetProvider() {
             val now = System.currentTimeMillis()
             val snapshot = load(ctx)
             val shown = TripWidgetModel.pick(snapshot, now)
-            val views = if (shown == null) emptyViews(ctx) else tripViews(ctx, shown, snapshot?.updatedClock)
+            val words = snapshot?.words ?: emptyMap()
+            val views = if (shown == null) {
+                emptyViews(ctx, words)
+            } else {
+                tripViews(ctx, shown, snapshot?.updatedClock, words)
+            }
             for (id in ids) manager.updateAppWidget(id, views)
             scheduleTick(ctx, TripWidgetModel.nextTick(shown, now), now)
         }
@@ -94,27 +99,51 @@ class TripWidgetProvider : AppWidgetProvider() {
                     phases = phases,
                 )
             }
-            return Snapshot(trips, json.str("updated"))
+            val words = mutableMapOf<String, String>()
+            json.optJSONObject("words")?.let { w ->
+                for (k in w.keys()) w.optString(k).takeIf { it.isNotEmpty() }?.let { words[k] = it }
+            }
+            return Snapshot(trips, json.str("updated"), words)
         }
 
         private fun JSONObject.str(name: String): String? =
             if (has(name) && !isNull(name)) optString(name).takeIf { it.isNotEmpty() } else null
 
-        private fun emptyViews(ctx: Context): RemoteViews =
+        /**
+         * A widget word: the app's text from the snapshot when it sent one,
+         * else the resource (phone language). Both are Java format strings.
+         */
+        private fun word(ctx: Context, words: Map<String, String>, key: String, res: Int, vararg args: Any): String {
+            val sent = words[key]
+            if (sent != null) {
+                return runCatching { if (args.isEmpty()) sent else sent.format(*args) }
+                    .getOrElse { ctx.resources.getString(res, *args) }
+            }
+            return ctx.resources.getString(res, *args)
+        }
+
+        private fun emptyViews(ctx: Context, words: Map<String, String>): RemoteViews =
             RemoteViews(ctx.packageName, R.layout.trip_widget).apply {
+                setTextViewText(R.id.trip_empty_title, word(ctx, words, "empty", R.string.trip_widget_empty))
+                setTextViewText(R.id.trip_empty_hint, word(ctx, words, "emptyHint", R.string.trip_widget_empty_hint))
                 setViewVisibility(R.id.trip_content, View.GONE)
                 setViewVisibility(R.id.trip_empty, View.VISIBLE)
                 setOnClickPendingIntent(R.id.trip_root, launchIntent(ctx, null))
             }
 
-        private fun tripViews(ctx: Context, shown: Shown, updated: String?): RemoteViews {
+        private fun tripViews(
+            ctx: Context,
+            shown: Shown,
+            updated: String?,
+            sent: Map<String, String>,
+        ): RemoteViews {
             val res = ctx.resources
             val p = shown.phase
             val words = TripWidgetModel.Words(
-                now = res.getString(R.string.trip_widget_now),
-                minutes = res.getString(R.string.trip_widget_minutes),
-                hours = res.getString(R.string.trip_widget_hours),
-                hoursMinutes = res.getString(R.string.trip_widget_hours_minutes),
+                now = sent["now"] ?: res.getString(R.string.trip_widget_now),
+                minutes = sent["minutes"] ?: res.getString(R.string.trip_widget_minutes),
+                hours = sent["hours"] ?: res.getString(R.string.trip_widget_hours),
+                hoursMinutes = sent["hoursMinutes"] ?: res.getString(R.string.trip_widget_hours_minutes),
             )
             val v = RemoteViews(ctx.packageName, R.layout.trip_widget)
             v.setViewVisibility(R.id.trip_content, View.VISIBLE)
@@ -123,7 +152,7 @@ class TripWidgetProvider : AppWidgetProvider() {
             val far = shown.minutes >= 24 * 60
             v.setTextViewText(
                 R.id.trip_label,
-                if (far) p.label else res.getString(R.string.trip_widget_label_in, p.label),
+                if (far) p.label else word(ctx, sent, "labelIn", R.string.trip_widget_label_in, p.label),
             )
             v.setTextViewText(
                 R.id.trip_countdown,
@@ -135,7 +164,7 @@ class TripWidgetProvider : AppWidgetProvider() {
             // without live data (no claim we cannot back).
             when {
                 p.cancelled -> {
-                    v.setTextViewText(R.id.trip_delay, res.getString(R.string.trip_widget_cancelled))
+                    v.setTextViewText(R.id.trip_delay, word(ctx, sent, "cancelled", R.string.trip_widget_cancelled))
                     v.setInt(R.id.trip_delay, "setBackgroundResource", R.drawable.trip_widget_chip_bad)
                     v.setViewVisibility(R.id.trip_delay, View.VISIBLE)
                 }
@@ -145,7 +174,7 @@ class TripWidgetProvider : AppWidgetProvider() {
                     v.setViewVisibility(R.id.trip_delay, View.VISIBLE)
                 }
                 p.delay != null -> {
-                    v.setTextViewText(R.id.trip_delay, res.getString(R.string.trip_widget_on_time))
+                    v.setTextViewText(R.id.trip_delay, word(ctx, sent, "onTime", R.string.trip_widget_on_time))
                     v.setInt(R.id.trip_delay, "setBackgroundResource", R.drawable.trip_widget_chip_good)
                     v.setViewVisibility(R.id.trip_delay, View.VISIBLE)
                 }
@@ -154,7 +183,7 @@ class TripWidgetProvider : AppWidgetProvider() {
 
             v.text(R.id.trip_line, p.line)
             if (p.platform != null) {
-                v.setTextViewText(R.id.trip_platform, res.getString(R.string.trip_widget_platform, p.platform))
+                v.setTextViewText(R.id.trip_platform, word(ctx, sent, "platform", R.string.trip_widget_platform, p.platform))
                 v.setInt(
                     R.id.trip_platform,
                     "setBackgroundResource",
@@ -165,7 +194,7 @@ class TripWidgetProvider : AppWidgetProvider() {
                 v.setViewVisibility(R.id.trip_platform, View.GONE)
             }
             v.text(R.id.trip_next, p.next)
-            v.text(R.id.trip_updated, updated?.let { res.getString(R.string.trip_widget_updated, it) })
+            v.text(R.id.trip_updated, updated?.let { word(ctx, sent, "updated", R.string.trip_widget_updated, it) })
             v.setTextColor(
                 R.id.trip_next,
                 ctx.getColor(if (p.nextAtRisk) R.color.trip_widget_bad else R.color.trip_widget_text_secondary),
