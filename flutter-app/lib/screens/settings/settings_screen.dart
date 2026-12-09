@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/backup.dart';
 import '../../core/constants.dart';
 import '../../core/offline_package.dart';
+import '../../l10n/l10n.dart';
+import '../../providers/language_provider.dart';
 import '../../models/reisende.dart';
 import '../../models/split_ticket.dart';
 import '../../models/transfer_profile.dart';
@@ -384,6 +386,10 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+
+          _sectionHeader(context, tr('Sprache')),
+
+          const _LanguageCard(),
 
           _sectionHeader(context, 'Barrierefreiheit'),
 
@@ -890,6 +896,48 @@ Future<void> _openUrl(BuildContext context, String url) async {
   if (!ok) {
     messenger.showSnackBar(
       const SnackBar(content: Text("Konnte den Link nicht öffnen.")),
+    );
+  }
+}
+
+/// Language choice (#125). Changing it rebuilds the whole app in the new
+/// language (see `app.dart`).
+class _LanguageCard extends ConsumerWidget {
+  const _LanguageCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(languageProvider);
+    String label(AppLanguage l) => switch (l) {
+      AppLanguage.system => tr('Wie das Telefon'),
+      // Each language names itself, so a rider who can't read the current one
+      // still finds theirs.
+      AppLanguage.de => 'Deutsch',
+      AppLanguage.en => 'English',
+    };
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.translate),
+            const SizedBox(width: 16),
+            Expanded(
+              child: SegmentedButton<AppLanguage>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final l in AppLanguage.values)
+                    ButtonSegment(value: l, label: Text(label(l))),
+                ],
+                selected: {current},
+                onSelectionChanged: (s) =>
+                    ref.read(languageProvider.notifier).set(s.first),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_update/live_update.dart';
 
+import 'l10n/l10n.dart';
+import 'providers/language_provider.dart';
 import 'core/app_log.dart';
 import 'core/constants.dart';
 import 'core/missed_connection.dart';
@@ -163,9 +166,19 @@ class _BessereBahnAppState extends ConsumerState<BessereBahnApp> {
     // Keep the lifetime travel-stats accumulator alive: it watches saved trips
     // and folds each completed one into the on-device km/punctuality totals.
     ref.watch(travelStatsProvider);
+    // A language switch rebuilds the whole tree below the router (#125): tr()
+    // is a plain global, so a screen built before the switch would keep its
+    // old strings otherwise.
+    ref.watch(languageProvider);
+    final lang = L10n.code;
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
+      locale: Locale(lang),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) =>
+          KeyedSubtree(key: ValueKey(lang), child: child ?? const SizedBox()),
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,

@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app.dart';
 import 'core/app_log.dart';
 import 'core/tile_cache.dart';
+import 'l10n/l10n.dart';
 import 'services/background_trip_tracking.dart';
 import 'services/notification_service.dart';
 import 'services/update_check_service.dart';
@@ -13,7 +14,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // German date symbols for locale-aware formatting (e.g. "Mai 2026" in the
   // Reisestatistik). Number symbols are bundled and need no init.
-  await initializeDateFormatting('de');
+  await initializeDateFormatting('de_DE');
+  await initializeDateFormatting('en_GB');
+  // The rider's language (#125), before the first frame and before anything
+  // schedules a notification text.
+  await L10n.loadFromPrefs();
   // Collapse the endless identical map-tile error dumps into one counted line
   // so the console/debug-log stays readable (must run before the first map).
   AppLog.installErrorCollapsing();
