@@ -2,6 +2,7 @@ import 'package:live_update/live_update.dart';
 
 import '../core/app_log.dart';
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../utils/live_trip_summary.dart';
 
@@ -107,16 +108,16 @@ class LiveUpdateService {
       return false;
     }
 
-    final line = trip.currentLeg?.line?.name ?? 'Reise';
+    final line = trip.currentLeg?.line?.name ?? tr('Reise');
     // Where this leg is headed — "ERX 83 → Lüneburg" reads like a train, not a
     // code, and tells the rider more than the line number alone.
     final dest = trip.currentLeg?.destination.name;
     final head = (dest != null && dest.isNotEmpty) ? '$line → $dest' : line;
     final delay = trip.delayMinutes;
     final title = trip.cancelled
-        ? '$head · fällt aus'
+        ? tr('{head} · fällt aus', {'head': head})
         : delay > 0
-        ? '$head · +$delay min'
+        ? tr('{head} · +{min} min', {'head': head, 'min': delay})
         : head;
     final semantic = trip.cancelled
         ? LiveUpdateSemantic.danger
@@ -169,6 +170,10 @@ class LiveUpdateService {
         style: preferredStyle,
         // A tap opens THIS trip at the train you are on (see app.dart).
         tripKey: tripKey,
+        channelName: tr('Laufende Reise'),
+        channelDescription: tr(
+          'Live-Status der laufenden Reise (Verspätung, Umstieg, Ankunft)',
+        ),
       );
       // post.promoted is the flag the system set at post time; isPromoted asks
       // the live notification back — they should agree, and a mismatch is worth
@@ -196,7 +201,7 @@ class LiveUpdateService {
   ) {
     final metrics = <LiveUpdateMetric>[
       LiveUpdateMetric.count(
-        label: 'Verspätung',
+        label: tr('Verspätung'),
         value: trip.delayMinutes,
         unit: 'min',
         semantic: semantic,
@@ -207,7 +212,7 @@ class LiveUpdateService {
     final nextName = _nextStop(trip, now)?.stop.name;
     if (nextName != null && nextName.isNotEmpty) {
       metrics.add(
-        LiveUpdateMetric.text(label: 'Nächster Halt', value: nextName),
+        LiveUpdateMetric.text(label: tr('Nächster Halt'), value: nextName),
       );
     }
     final legArr = _myStopArrival(trip);
@@ -217,7 +222,7 @@ class LiveUpdateService {
     if (legArr != null) {
       metrics.add(
         LiveUpdateMetric.clock(
-          label: isTransfer ? 'Umstieg' : 'Ankunft',
+          label: isTransfer ? tr('Umstieg') : tr('Ankunft'),
           value: legArr,
         ),
       );
@@ -258,7 +263,11 @@ class LiveUpdateService {
       // Android stops the app), so "in 21 Min" turned into a lie. The system
       // countdown ([_countdownTarget]) carries the relative time (#129).
       final gleis = _platformSuffix(leg.departurePlatform);
-      return 'Abfahrt ${departure.hhmm} ab ${leg.origin.name}$gleis';
+      return tr('Abfahrt {time} ab {station}', {
+            'time': departure.hhmm,
+            'station': leg.origin.name,
+          }) +
+          gleis;
     }
 
     // Running: the next stop (intermediate or the exit — whichever comes first)
@@ -266,8 +275,11 @@ class LiveUpdateService {
     final next = _nextStop(trip, now);
     final where = next?.stop.name ?? leg.destination.name;
     final at = next?.arrival ?? next?.departure ?? _myStopArrival(trip);
-    if (at == null) return 'Nächster Halt: $where';
-    return 'Nächster Halt: $where · ${at.hhmm}';
+    if (at == null) return tr('Nächster Halt: {station}', {'station': where});
+    return tr('Nächster Halt: {station} · {time}', {
+      'station': where,
+      'time': at.hhmm,
+    });
   }
 
   /// The small header line: the rider's own milestones — where they leave THIS
@@ -286,24 +298,28 @@ class LiveUpdateService {
     final parts = <String>[];
     if (leg != null && myArr != null) {
       final g = leg.arrivalPlatform;
-      final gStr = (g != null && g.isNotEmpty) ? ' Gl $g' : '';
+      final gStr = (g != null && g.isNotEmpty)
+          ? tr(' Gl {platform}', {'platform': g})
+          : '';
       parts.add(
-        '${isTransfer ? 'Umstieg' : 'Ziel'} ${leg.destination.name} '
-        '${myArr.hhmm}$gStr',
+        '${isTransfer ? tr('Umstieg') : tr('Ziel')} '
+        '${leg.destination.name} ${myArr.hhmm}$gStr',
       );
     }
     if (isTransfer) {
       final rides = journey.legs.where((l) => !l.isWalking).toList();
       final last = rides.isNotEmpty ? rides.last : null;
       if (last != null) {
-        parts.add('Ziel ${last.destination.name} ${finalArr.hhmm}');
+        parts.add('${tr('Ziel')} ${last.destination.name} ${finalArr.hhmm}');
       }
     }
     return parts.join(' · ');
   }
 
   static String _platformSuffix(String? gleis) =>
-      (gleis != null && gleis.isNotEmpty) ? ' · Gleis $gleis' : '';
+      (gleis != null && gleis.isNotEmpty)
+      ? tr(' · Gleis {platform}', {'platform': gleis})
+      : '';
 
   /// The tiny status-bar chip (also the Samsung Now Bar's collapsed pill): the
   /// delay when late, otherwise the minutes to the rider's OWN exit — "Zeit bis
@@ -314,7 +330,7 @@ class LiveUpdateService {
     if (trip.delayMinutes > 0) return '+${trip.delayMinutes}';
     if (chipShowsStops) {
       final n = _stopsToExit(trip, now);
-      return (n != null && n > 0) ? '$n Hlt' : null;
+      return (n != null && n > 0) ? tr('{n} Hlt', {'n': n}) : null;
     }
     // Minutes to the exit: left to the system, which counts down to the same
     // stop by itself (see [_countdownTarget]); a number written here froze
@@ -344,11 +360,11 @@ class LiveUpdateService {
   static String _nowbarPrimary(LiveTripSummary trip) {
     final leg = trip.currentLeg;
     final dest = leg?.destination.name;
-    if (dest == null || dest.isEmpty) return leg?.line?.name ?? 'Reise';
+    if (dest == null || dest.isEmpty) return leg?.line?.name ?? tr('Reise');
     final myArr = _myStopArrival(trip);
     final time = myArr != null ? ' ${myArr.hhmm}' : '';
     final flag = trip.cancelled
-        ? ' · fällt aus'
+        ? tr(' · fällt aus')
         : (trip.delayMinutes > 0 ? ' +${trip.delayMinutes}' : '');
     return '→ $dest$time$flag';
   }
@@ -359,7 +375,7 @@ class LiveUpdateService {
     final leg = trip.currentLeg;
     final dep = leg?.departure ?? leg?.plannedDeparture;
     if (dep != null && now.isBefore(dep)) {
-      return 'Abfahrt ${dep.hhmm}';
+      return tr('Abfahrt {time}', {'time': dep.hhmm});
     }
     final next = _nextStop(trip, now);
     if (next != null) {

@@ -1,4 +1,5 @@
 import '../core/app_log.dart';
+import '../l10n/l10n.dart';
 import '../core/offline_package.dart';
 import '../core/tile_cache.dart';
 import '../models/journey.dart';
@@ -172,7 +173,7 @@ class OfflinePackageService {
           // parser improves; it just doesn't contribute geometry today.
         }
       } catch (e) {
-        note ??= 'Zuglauf nicht abrufbar ($e)';
+        note ??= tr('Zuglauf nicht abrufbar ({error})', {'error': e});
       }
     }
     onProgress?.call((
@@ -182,7 +183,9 @@ class OfflinePackageService {
     ));
 
     if (ids.length < legs.length) {
-      note ??= '${legs.length - ids.length} Abschnitt(e) ohne Zuglauf-ID';
+      note ??= tr('{n} Abschnitt(e) ohne Zuglauf-ID', {
+        'n': legs.length - ids.length,
+      });
     }
     return OfflinePart(
       kind: OfflinePartKind.plan,
@@ -256,7 +259,7 @@ class OfflinePackageService {
       } catch (_) {
         // Common and not alarming: DB serves no sequence for plenty of trains,
         // and the endpoint 403s intermittently.
-        note ??= 'Für manche Züge liefert DB keine Wagenreihung';
+        note ??= tr('Für manche Züge liefert DB keine Wagenreihung');
       }
     }
     onProgress?.call((
@@ -310,7 +313,7 @@ class OfflinePackageService {
         stored++;
       } catch (_) {
         // Plenty of small halts genuinely have no bahnhof.de map.
-        note ??= 'Nicht jeder Halt hat eine Bahnhofskarte';
+        note ??= tr('Nicht jeder Halt hat eine Bahnhofskarte');
       }
     }
     onProgress?.call((
@@ -342,21 +345,21 @@ class OfflinePackageService {
     // missing purely because the fetch hadn't finished yet.
     final haveStyle = await TileCache.ensureStyle();
     if (!haveStyle) {
-      return const OfflinePart(
+      return OfflinePart(
         kind: OfflinePartKind.tiles,
         expected: 1,
         stored: 0,
-        note: 'Kartenstil nicht verfügbar — Karte offline nicht nutzbar',
+        note: tr('Kartenstil nicht verfügbar — Karte offline nicht nutzbar'),
       );
     }
 
     final points = _routePoints(journey, trips);
     if (points.isEmpty) {
-      return const OfflinePart(
+      return OfflinePart(
         kind: OfflinePartKind.tiles,
         expected: 0,
         stored: 0,
-        note: 'Keine Streckengeometrie — keine Kacheln nötig',
+        note: tr('Keine Streckengeometrie — keine Kacheln nötig'),
       );
     }
 
@@ -382,8 +385,10 @@ class OfflinePackageService {
       stored: res.files.length,
       bytes: res.bytes,
       note: capped
-          ? 'Lange Strecke — Karte (Zoom $kOfflineTileMinZoom–$kOfflineTileMaxZoom) '
-                'auf ${offlineSizeLabel(kOfflineMaxTileBytes)} begrenzt'
+          ? tr('Lange Strecke — Karte (Zoom {zoom}) auf {size} begrenzt', {
+              'zoom': '$kOfflineTileMinZoom–$kOfflineTileMaxZoom',
+              'size': offlineSizeLabel(kOfflineMaxTileBytes),
+            })
           : null,
     );
   }
@@ -426,11 +431,11 @@ class OfflinePackageService {
   OfflinePart _ticketPart(OfflineTicketInfo ticket) {
     if (!ticket.exists) {
       // No ticket booked — nothing to carry, and not a shortfall.
-      return const OfflinePart(
+      return OfflinePart(
         kind: OfflinePartKind.ticket,
         expected: 0,
         stored: 0,
-        note: 'Kein Ticket zu dieser Reise',
+        note: tr('Kein Ticket zu dieser Reise'),
       );
     }
     return OfflinePart(
@@ -438,8 +443,8 @@ class OfflinePackageService {
       expected: 1,
       stored: ticket.cached ? 1 : 0,
       note: ticket.cached
-          ? 'Ticket inkl. Barcode liegt bereits offline vor'
-          : 'Ticket noch nicht geladen — einmal im Profil öffnen',
+          ? tr('Ticket inkl. Barcode liegt bereits offline vor')
+          : tr('Ticket noch nicht geladen — einmal im Profil öffnen'),
     );
   }
 }

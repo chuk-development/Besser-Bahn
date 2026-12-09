@@ -217,6 +217,10 @@ class LiveUpdate {
   /// bar with the `MetricStyle` template; below that they are ignored and the
   /// bar is what the rider sees. [criticalMetric] indexes the one the system may
   /// show on its own when there is no room for three.
+  ///
+  /// [channelName] / [channelDescription] name the notification channel in the
+  /// app's language; without them Android uses the plugin's `strings.xml`,
+  /// chosen by the phone language.
   static Future<LiveUpdateResult> post({
     required String title,
     required String text,
@@ -236,6 +240,8 @@ class LiveUpdate {
     int titleSemantic = LiveUpdateSemantic.unspecified,
     LiveUpdateStyle style = LiveUpdateStyle.auto,
     String? tripKey,
+    String? channelName,
+    String? channelDescription,
   }) async {
     try {
       final result = await _channel.invokeMapMethod<String, Object?>('post', {
@@ -257,6 +263,8 @@ class LiveUpdate {
         'titleSemantic': titleSemantic,
         'style': style.wire,
         'tripKey': tripKey,
+        'channelName': channelName,
+        'channelDescription': channelDescription,
       });
       if (result == null) return LiveUpdateResult.none;
       return LiveUpdateResult(

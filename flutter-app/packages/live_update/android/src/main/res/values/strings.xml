@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live Update channel (#125). English by default, German in `values-de/`.
+     The app sends the name in its own language with each post; this is only
+     the fallback. -->
+<resources>
+    <string name="live_update_channel_name">Current journey</string>
+    <string name="live_update_channel_description">Live status of the current journey (delay, change, arrival)</string>
+</resources>

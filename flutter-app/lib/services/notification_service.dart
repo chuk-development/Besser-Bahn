@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../core/app_log.dart';
 import '../core/missed_connection.dart';
+import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 
 /// Thin wrapper around flutter_local_notifications for the OS notifications the
@@ -60,37 +61,39 @@ class NotificationService {
   static const int reminderIdBase = 100000;
 
   /// Android notification channel for finished background analyses.
-  static const _channel = AndroidNotificationChannel(
+  static AndroidNotificationChannel get _channel => AndroidNotificationChannel(
     'split_ticket',
-    'Split-Ticket',
-    description: 'Ergebnis der Split-Ticket-Analyse',
+    tr('Split-Ticket'),
+    description: tr('Ergebnis der Split-Ticket-Analyse'),
     importance: Importance.high,
   );
 
   /// Channel for trip reminders & live delay alerts ("Zug fährt in 30 Min",
   /// "Gleiswechsel", "Anschluss gefährdet"). Also carries the gentle "in 10 Min
   /// bist du da" arrival ping (heads-up + vibration, default sound).
-  static const _tripChannel = AndroidNotificationChannel(
-    'trip_alerts',
-    'Reise-Hinweise',
-    description: 'Abfahrts-Erinnerungen, Verspätungen und Umstiege',
-    importance: Importance.high,
-  );
+  static AndroidNotificationChannel get _tripChannel =>
+      AndroidNotificationChannel(
+        'trip_alerts',
+        tr('Reise-Hinweise'),
+        description: tr('Abfahrts-Erinnerungen, Verspätungen und Umstiege'),
+        importance: Importance.high,
+      );
 
   /// Loud "Ankunfts-Wecker" channel: the insistent ring shortly before arrival,
   /// for the user who's dozing and must not miss the stop. Max importance,
   /// alarm-stream audio (rings even when media is muted), and vibration. The
   /// channel only governs *whether* sound/vibration play — the looping
   /// (FLAG_INSISTENT) and "Stoppen" action live on the notification itself.
-  static const _alarmChannel = AndroidNotificationChannel(
-    'arrival_alarm',
-    'Ankunfts-Wecker',
-    description: 'Lauter Wecker kurz bevor du ankommst',
-    importance: Importance.max,
-    playSound: true,
-    enableVibration: true,
-    audioAttributesUsage: AudioAttributesUsage.alarm,
-  );
+  static AndroidNotificationChannel get _alarmChannel =>
+      AndroidNotificationChannel(
+        'arrival_alarm',
+        tr('Ankunfts-Wecker'),
+        description: tr('Lauter Wecker kurz bevor du ankommst'),
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      );
 
   /// Android FLAG_INSISTENT (Notification.FLAG_INSISTENT) — loops the alarm
   /// sound until the notification is dismissed or "Stoppen" is tapped.
@@ -124,12 +127,12 @@ class NotificationService {
             actions: [
               DarwinNotificationAction.plain(
                 'missed_alternatives',
-                'Alternativen suchen',
+                tr('Alternativen suchen'),
                 options: {DarwinNotificationActionOption.foreground},
               ),
               DarwinNotificationAction.plain(
                 'missed_no',
-                'Nein',
+                tr('Nein'),
                 options: {DarwinNotificationActionOption.destructive},
               ),
             ],
@@ -241,17 +244,17 @@ class NotificationService {
     if (!_ready) await init();
     await _ensurePermission();
     try {
-      const details = NotificationDetails(
+      final details = NotificationDetails(
         android: AndroidNotificationDetails(
           'split_ticket',
-          'Split-Ticket',
-          channelDescription: 'Ergebnis der Split-Ticket-Analyse',
+          tr('Split-Ticket'),
+          channelDescription: tr('Ergebnis der Split-Ticket-Analyse'),
           color: AppColors.dbRed,
           importance: Importance.high,
           priority: Priority.high,
         ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
+        iOS: const DarwinNotificationDetails(),
+        macOS: const DarwinNotificationDetails(),
       );
       // Stable id → a fresh result replaces the previous notification rather
       // than stacking.
@@ -332,21 +335,22 @@ class NotificationService {
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
           'trip_alerts',
-          'Reise-Hinweise',
-          channelDescription:
-              'Abfahrts-Erinnerungen, Verspätungen und Umstiege',
+          tr('Reise-Hinweise'),
+          channelDescription: tr(
+            'Abfahrts-Erinnerungen, Verspätungen und Umstiege',
+          ),
           importance: Importance.high,
           priority: Priority.high,
-          actions: const <AndroidNotificationAction>[
+          actions: <AndroidNotificationAction>[
             AndroidNotificationAction(
               'missed_alternatives',
-              'Alternativen suchen',
+              tr('Alternativen suchen'),
               showsUserInterface: true,
               cancelNotification: true,
             ),
             AndroidNotificationAction(
               'missed_no',
-              'Nein',
+              tr('Nein'),
               cancelNotification: true,
             ),
           ],
@@ -360,11 +364,17 @@ class NotificationService {
       );
       await _plugin.show(
         id: 4000 + (id % 1000),
-        title: title ?? '${rescue.label}?',
+        title:
+            title ??
+            (rescue.isConnection
+                ? tr('Anschluss verpasst?')
+                : tr('Zug verpasst?')),
         body:
             body ??
-            'Deine Position spricht dafür. Jetzt Alternativen ab '
-                '${rescue.from.name} suchen?',
+            tr(
+              'Deine Position spricht dafür. Jetzt Alternativen ab {station} suchen?',
+              {'station': rescue.from.name},
+            ),
         notificationDetails: details,
         payload: '$_missedPayloadPrefix${rescue.encode()}',
       );
@@ -459,24 +469,26 @@ class NotificationService {
   /// Ask for notification permission; returns whether it's granted (best-effort).
   static Future<bool> requestPermissions() => _ensurePermission();
 
-  static NotificationDetails _tripDetails() => const NotificationDetails(
+  static NotificationDetails _tripDetails() => NotificationDetails(
     android: AndroidNotificationDetails(
       'trip_alerts',
-      'Reise-Hinweise',
-      channelDescription: 'Abfahrts-Erinnerungen, Verspätungen und Umstiege',
+      tr('Reise-Hinweise'),
+      channelDescription: tr(
+        'Abfahrts-Erinnerungen, Verspätungen und Umstiege',
+      ),
       color: AppColors.dbRed,
       importance: Importance.high,
       priority: Priority.high,
     ),
-    iOS: DarwinNotificationDetails(),
-    macOS: DarwinNotificationDetails(),
+    iOS: const DarwinNotificationDetails(),
+    macOS: const DarwinNotificationDetails(),
   );
 
   static NotificationDetails _alarmDetails() => NotificationDetails(
     android: AndroidNotificationDetails(
       'arrival_alarm',
-      'Ankunfts-Wecker',
-      channelDescription: 'Lauter Wecker kurz bevor du ankommst',
+      tr('Ankunfts-Wecker'),
+      channelDescription: tr('Lauter Wecker kurz bevor du ankommst'),
       color: AppColors.dbRed,
       importance: Importance.max,
       priority: Priority.max,
@@ -487,10 +499,10 @@ class NotificationService {
       audioAttributesUsage: AudioAttributesUsage.alarm,
       // Loop the sound until the user dismisses it / taps Stoppen.
       additionalFlags: Int32List.fromList(<int>[_flagInsistent]),
-      actions: const <AndroidNotificationAction>[
+      actions: <AndroidNotificationAction>[
         AndroidNotificationAction(
           'stop_alarm',
-          'Stoppen',
+          tr('Stoppen'),
           cancelNotification: true,
         ),
       ],

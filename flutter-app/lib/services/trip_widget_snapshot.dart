@@ -1,23 +1,54 @@
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/library_models.dart';
 import '../models/trip.dart';
 import '../providers/live_trip_provider.dart' show withLiveTimes;
 
-/// German text of the home-screen widget's Dart half (#65). The native half
-/// keeps its own words in the plugin's `strings.xml`.
+/// Text of the home-screen widget's Dart half (#65), in the app language
+/// (#125). The native half keeps its own words in the plugin's `strings.xml`.
 abstract final class TripWidgetText {
-  static const departure = 'Abfahrt';
-  static String arrival(String station) => 'Ankunft $station';
-  static const transferDeparture = 'Umstieg · Abfahrt';
-  static const defaultLine = 'Zug';
+  static String get departure => tr('Abfahrt');
+  static String arrival(String station) =>
+      tr('Ankunft {station}', {'station': station});
+  static String get transferDeparture => tr('Umstieg · Abfahrt');
+  static String get defaultLine => tr('Zug');
   static String transfer(String station, int minutes) =>
-      'Umstieg $station · $minutes Min';
-  static String transferLate(String station, int minutesLate) =>
-      'Anschluss in $station gefährdet · $minutesLate Min zu spät';
+      tr('Umstieg {station} · {min} Min', {'station': station, 'min': minutes});
+  static String transferLate(String station, int minutesLate) => tr(
+    'Anschluss in {station} gefährdet · {min} Min zu spät',
+    {'station': station, 'min': minutesLate},
+  );
   static String transferCancelled(String station) =>
-      'Anschluss in $station fällt aus';
-  static const weekdays = ['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.'];
+      tr('Anschluss in {station} fällt aus', {'station': station});
+
+  /// The words the native widget writes itself (countdown, chips, empty
+  /// state), in the app language. Android would pick its `strings.xml` by the
+  /// phone language, which is wrong when the rider set the app to another
+  /// one (#125). Java format strings, as in `strings.xml`.
+  static Map<String, String> get nativeWords => {
+    'now': tr('jetzt'),
+    'minutes': tr('%d Min'),
+    'hours': tr('%d Std'),
+    'hoursMinutes': tr('%d Std %d Min'),
+    'labelIn': tr('%s in'),
+    'onTime': tr('pünktlich'),
+    'cancelled': tr('fällt aus'),
+    'platform': tr('Gl. %s'),
+    'updated': tr('Stand %s'),
+    'empty': tr('Keine anstehende Reise'),
+    'emptyHint': tr('Gemerkte Reisen erscheinen hier'),
+  };
+
+  static List<String> get weekdays => [
+    tr('Mo.'),
+    tr('Di.'),
+    tr('Mi.'),
+    tr('Do.'),
+    tr('Fr.'),
+    tr('Sa.'),
+    tr('So.'),
+  ];
 }
 
 /// The widget snapshot: the next saved trips cut into time phases.
@@ -73,6 +104,7 @@ abstract final class TripWidgetSnapshot {
     return {
       'v': 1,
       'updated': now.hhmm,
+      'words': TripWidgetText.nativeWords,
       'trips': [
         for (final t in trips.take(maxTrips))
           {

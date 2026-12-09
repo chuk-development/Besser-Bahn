@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share/open targets in the Android chooser (#61, #125). English by default,
+     German in `values-de/`: Android picks by phone language, like the app's
+     "Same as phone" setting. The app name stays "Besser Bahn" (Manifest). -->
+<resources>
+    <string name="share_import_ticket">Import ticket</string>
+    <string name="share_import_text">Import into Besser Bahn</string>
+</resources>

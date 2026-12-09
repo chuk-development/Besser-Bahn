@@ -106,7 +106,7 @@ class BackgroundJourneyPlan {
       legs.add(
         TrackedJourneyLeg(
           id: id,
-          lineName: leg.line?.displayName ?? 'Zug',
+          lineName: leg.line?.displayName ?? tr('Zug'),
           destinationName: leg.destination.name,
           route: route,
         ),
@@ -456,22 +456,26 @@ class BackgroundTripTracking {
     if (notifyDelay) {
       final known = inference.reportedDelayMinutes;
       final comparison = known <= 0
-          ? 'DB meldet dafür bislang noch keine Verspätung.'
-          : 'DB meldet bislang nur +$known Min.';
+          ? tr('DB meldet dafür bislang noch keine Verspätung.')
+          : tr('DB meldet bislang nur +{min} Min.', {'min': known});
       await NotificationService.showTripAlert(
         id: _stableId('position-delay:${plan.journeyKey}:${selected.id}'),
-        title: 'Mögliche Verspätung: etwa +$delayBucket Min',
-        body: 'Deine Position passt nicht mehr zum Fahrplan. $comparison',
+        title: tr('Mögliche Verspätung: etwa +{min} Min', {'min': delayBucket}),
+        body: tr('Deine Position passt nicht mehr zum Fahrplan. {comparison}', {
+          'comparison': comparison,
+        }),
         tripKey: plan.journeyKey,
       );
       AppLog.log('position inferred +$delayBucket min', tag: 'live');
     }
 
     if (notifyExit) {
-      final title = 'Gleich aussteigen: ${selected.destinationName}';
+      final title = tr('Gleich aussteigen: {station}', {
+        'station': selected.destinationName,
+      });
       final body = inference.inferredDelayMinutes >= 5
-          ? 'Deine Position zeigt: Ziel in Kürze — trotz Verspätung.'
-          : 'Deine Position zeigt: Du bist fast da. Sachen schnappen!';
+          ? tr('Deine Position zeigt: Ziel in Kürze — trotz Verspätung.')
+          : tr('Deine Position zeigt: Du bist fast da. Sachen schnappen!');
       if (plan.ringAlarm) {
         await NotificationService.showExitAlarm(
           id: _stableId('position-exit:${plan.journeyKey}:${selected.id}'),

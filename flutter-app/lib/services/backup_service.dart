@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_log.dart';
+import '../l10n/l10n.dart';
 import '../core/backup.dart';
 
 /// Writes and restores the encrypted on-device backup (#72).
@@ -92,7 +93,7 @@ class BackupService {
     final data = await Backup.decrypt(bytes, password);
     final values = data['values'];
     if (values is! Map) {
-      throw const BackupError('Die Sicherung enthält keine Daten.');
+      throw BackupError(tr('Die Sicherung enthält keine Daten.'));
     }
 
     final prefs = await SharedPreferences.getInstance();

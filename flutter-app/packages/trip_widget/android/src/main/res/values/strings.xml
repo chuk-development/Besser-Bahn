@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- All text of the trip widget (#65), German for now. -->
+<!-- Text of the trip widget (#65), English by default (#125). German is in
+     `values-de/`. The app also sends these words in its own language with each
+     snapshot (TripWidgetText.nativeWords); those win at runtime. -->
 <resources>
-    <string name="trip_widget_label">Nächste Reise</string>
-    <string name="trip_widget_description">Nächste oder laufende Reise mit Verspätung, Gleis und Umstieg</string>
-    <string name="trip_widget_empty">Keine anstehende Reise</string>
-    <string name="trip_widget_empty_hint">Gemerkte Reisen erscheinen hier</string>
+    <string name="trip_widget_label">Next journey</string>
+    <string name="trip_widget_description">Next or current journey with delay, platform and change</string>
+    <string name="trip_widget_empty">No upcoming journey</string>
+    <string name="trip_widget_empty_hint">Saved journeys show up here</string>
     <string name="trip_widget_label_in">%1$s in</string>
-    <string name="trip_widget_now">jetzt</string>
-    <string name="trip_widget_minutes">%d Min</string>
-    <string name="trip_widget_hours">%d Std</string>
-    <string name="trip_widget_hours_minutes">%1$d Std %2$d Min</string>
+    <string name="trip_widget_now">now</string>
+    <string name="trip_widget_minutes">%d min</string>
+    <string name="trip_widget_hours">%d h</string>
+    <string name="trip_widget_hours_minutes">%1$d h %2$d min</string>
     <string name="trip_widget_delay">+%d</string>
-    <string name="trip_widget_on_time">pünktlich</string>
-    <string name="trip_widget_cancelled">fällt aus</string>
-    <string name="trip_widget_platform">Gl. %s</string>
-    <string name="trip_widget_updated">Stand %s</string>
+    <string name="trip_widget_on_time">on time</string>
+    <string name="trip_widget_cancelled">cancelled</string>
+    <string name="trip_widget_platform">Pl. %s</string>
+    <string name="trip_widget_updated">As of %s</string>
+    <string name="trip_widget_preview_updated">As of 12:21</string>
+    <string name="trip_widget_preview_label">Departure in</string>
+    <string name="trip_widget_preview_countdown">14 min</string>
+    <string name="trip_widget_preview_platform">Pl. 4</string>
+    <string name="trip_widget_preview_next">Change Hannover Hbf · 9 min · ICE 1013 Pl. 8</string>
 </resources>

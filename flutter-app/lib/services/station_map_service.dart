@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../core/app_log.dart';
 import '../core/constants.dart';
+import '../l10n/l10n.dart';
 import '../models/station_map.dart';
 import 'offline_store.dart';
 
@@ -210,7 +211,7 @@ class StationMapService {
     if (_noMap.contains(slug)) {
       // Already known to have no map — fail instantly, no network.
       throw StationMapException(
-        'Bahnhof "$slug" hat keine Karte.',
+        tr('Bahnhof "{station}" hat keine Karte.', {'station': slug}),
         transient: false,
       );
     }
@@ -228,14 +229,19 @@ class StationMapService {
         .timeout(
           timeout,
           onTimeout: () => throw StationMapException(
-            'Zeitüberschreitung beim Laden der Karte für "$slug".',
+            tr('Zeitüberschreitung beim Laden der Karte für "{station}".', {
+              'station': slug,
+            }),
           ),
         );
     if (res.statusCode != 200) {
       // 404 etc. = this station has no /karte page. Permanent, remember it.
       _noMap.add(slug);
       throw StationMapException(
-        'Bahnhof "$slug" nicht gefunden (HTTP ${res.statusCode}).',
+        tr('Bahnhof "{station}" nicht gefunden (HTTP {code}).', {
+          'station': slug,
+          'code': res.statusCode,
+        }),
         transient: false,
       );
     }
@@ -276,22 +282,24 @@ class StationMapService {
           .timeout(
             timeout,
             onTimeout: () => throw StationMapException(
-              'Zeitüberschreitung beim Laden der Karte für "$slug".',
+              tr('Zeitüberschreitung beim Laden der Karte für "{station}".', {
+                'station': slug,
+              }),
             ),
           );
       if (html.statusCode != 200) {
         _noMap.add(slug);
         throw StationMapException(
-          'Bahnhof "$slug" nicht gefunden (HTTP ${html.statusCode}).',
+          tr('Bahnhof "{station}" nicht gefunden (HTTP {code}).', {
+            'station': slug,
+            'code': html.statusCode,
+          }),
           transient: false,
         );
       }
       final htmlBody = utf8.decode(html.bodyBytes, allowMalformed: true);
       try {
-        final map = await compute(
-          _parseInIsolate,
-          _ParseInput(slug, htmlBody),
-        );
+        final map = await compute(_parseInIsolate, _ParseInput(slug, htmlBody));
         if (!background) {
           _logParsed(
             slug,
@@ -307,7 +315,9 @@ class StationMapService {
         // No poi in the HTML either → this station genuinely has no map data.
         _noMap.add(slug);
         throw StationMapException(
-          'Für "$slug" sind keine Kartendaten verfügbar.',
+          tr('Für "{station}" sind keine Kartendaten verfügbar.', {
+            'station': slug,
+          }),
           transient: false,
         );
       }
@@ -411,7 +421,11 @@ StationMap _parseBody(String slug, String body) {
 
   final poiObj = _extractPoiObject(blob);
   if (poiObj == null) {
-    throw StationMapException('Für "$slug" sind keine Kartendaten verfügbar.');
+    throw StationMapException(
+      tr('Für "{station}" sind keine Kartendaten verfügbar.', {
+        'station': slug,
+      }),
+    );
   }
 
   final pois = <MapPoi>[];
