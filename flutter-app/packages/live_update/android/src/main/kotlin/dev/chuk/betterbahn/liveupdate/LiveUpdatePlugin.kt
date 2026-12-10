@@ -201,6 +201,8 @@ class LiveUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
             criticalMetric = call.argument<Number>("criticalMetric")?.toInt() ?: -1,
             titleSemantic = call.argument<Number>("titleSemantic")?.toInt()
                 ?: SemanticStyle.UNSPECIFIED,
+            channelName = call.argument<String>("channelName"),
+            channelDescription = call.argument<String>("channelDescription"),
             style = when (call.argument<String>("style")) {
                 "progress" -> TripLiveUpdate.StyleMode.PROGRESS
                 "metric" -> TripLiveUpdate.StyleMode.METRIC

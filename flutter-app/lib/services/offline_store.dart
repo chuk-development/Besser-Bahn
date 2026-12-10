@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/app_log.dart';
+import '../l10n/l10n.dart';
 import '../core/offline_package.dart';
 import '../core/tile_cache.dart';
 
@@ -138,7 +139,9 @@ class OfflineStore {
         stored: present,
         bytes: bytes,
         note: evicted > 0
-            ? '$evicted Kachel(n) aus dem Kartencache verdrängt — neu laden'
+            ? tr('{n} Kachel(n) aus dem Kartencache verdrängt — neu laden', {
+                'n': evicted,
+              })
             : part.note,
       ),
     );

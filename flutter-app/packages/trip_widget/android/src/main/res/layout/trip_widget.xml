@@ -159,6 +159,7 @@
             android:src="@drawable/trip_widget_train" />
 
         <TextView
+            android:id="@+id/trip_empty_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -168,6 +169,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/trip_empty_hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"

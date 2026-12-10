@@ -3,6 +3,7 @@ import 'en/connection_search.dart';
 import 'en/core.dart';
 import 'en/screens_misc.dart';
 import 'en/widgets.dart';
+import 'en/services.dart';
 
 /// English catalog, German text → English text (#125).
 ///
@@ -22,4 +23,5 @@ final List<Map<String, String>> enParts = [
   enAccount,
   enScreensMisc,
   enConnectionSearch,
+  enServices,
 ];

@@ -1,5 +1,6 @@
 import '../core/app_log.dart';
 import '../core/extensions.dart';
+import '../l10n/l10n.dart';
 import '../models/journey.dart';
 import '../models/library_models.dart';
 import 'notification_service.dart';
@@ -207,7 +208,7 @@ class TripReminderScheduler {
     final dep = first.departure ?? first.plannedDeparture;
     if (dep == null) return;
     final late = _delayNote(first.departureDelay);
-    final line = first.line?.displayName ?? 'Zug';
+    final line = first.line?.displayName ?? tr('Zug');
     final origin = first.origin.name;
     final plat = first.departurePlatform ?? first.plannedDeparturePlatform;
 
@@ -216,10 +217,12 @@ class TripReminderScheduler {
       TripReminder(
         when: dep.subtract(Duration(minutes: leadMinutes)),
         slot: 'lead',
-        title: 'In $leadMinutes Min: $line',
-        body:
-            'ab $origin um ${dep.hhmm}$late'
-            '${plat != null ? ' · Gleis $plat' : ''} — mach dich bereit.',
+        title: tr('In {min} Min: {line}', {'min': leadMinutes, 'line': line}),
+        body: tr('ab {station} um {time}{platform} — mach dich bereit.', {
+          'station': origin,
+          'time': '${dep.hhmm}$late',
+          'platform': _platform(plat),
+        }),
       ),
     );
 
@@ -229,10 +232,12 @@ class TripReminderScheduler {
         TripReminder(
           when: dep.subtract(const Duration(minutes: 5)),
           slot: 'board',
-          title: 'Gleich Abfahrt: $line',
-          body:
-              '${dep.hhmm}$late ab $origin'
-              '${plat != null ? ' · Gleis $plat' : ' — zum Gleis'}.',
+          title: tr('Gleich Abfahrt: {line}', {'line': line}),
+          body: tr('{time} ab {station}{platform}.', {
+            'time': '${dep.hhmm}$late',
+            'station': origin,
+            'platform': plat != null ? _platform(plat) : tr(' — zum Gleis'),
+          }),
         ),
       );
     }
@@ -244,7 +249,7 @@ class TripReminderScheduler {
         final nextDep = next.departure ?? next.plannedDeparture;
         if (nextDep == null) continue;
         final station = next.origin.name;
-        final nextLine = next.line?.displayName ?? 'Anschluss';
+        final nextLine = next.line?.displayName ?? tr('Anschluss');
         final nextPlat =
             next.departurePlatform ?? next.plannedDeparturePlatform;
         final prevArr = transit[i - 1].arrival ?? transit[i - 1].plannedArrival;
@@ -255,11 +260,15 @@ class TripReminderScheduler {
           TripReminder(
             when: nextDep.subtract(const Duration(minutes: 5)),
             slot: 'transfer$i',
-            title: 'Umstieg in $station',
-            body:
-                '$nextLine um ${nextDep.hhmm}${_delayNote(next.departureDelay)}'
-                '${nextPlat != null ? ' · Gleis $nextPlat' : ''}'
-                '${gap != null ? ' · Übergang $gap Min' : ''}.',
+            title: tr('Umstieg in {station}', {'station': station}),
+            body: tr('{line} um {time}{platform}{gap}.', {
+              'line': nextLine,
+              'time': '${nextDep.hhmm}${_delayNote(next.departureDelay)}',
+              'platform': _platform(nextPlat),
+              'gap': gap != null
+                  ? tr(' · Übergang {min} Min', {'min': gap})
+                  : '',
+            }),
           ),
         );
       }
@@ -287,10 +296,14 @@ class TripReminderScheduler {
       TripReminder(
         when: arr.subtract(const Duration(minutes: _arrivalNoticeMinutes)),
         slot: 'arrive',
-        title: 'In $_arrivalNoticeMinutes Minuten bist du da',
-        body:
-            'Ankunft $dest um ${arr.hhmm}${_delayNote(last.arrivalDelay)}'
-            '${plat != null ? ' · Gleis $plat' : ''}.',
+        title: tr('In {min} Minuten bist du da', {
+          'min': _arrivalNoticeMinutes,
+        }),
+        body: tr('Ankunft {station} um {time}{platform}.', {
+          'station': dest,
+          'time': '${arr.hhmm}${_delayNote(last.arrivalDelay)}',
+          'platform': _platform(plat),
+        }),
       ),
     );
 
@@ -299,16 +312,24 @@ class TripReminderScheduler {
         when: arr.subtract(const Duration(minutes: _arrivalAlarmMinutes)),
         slot: 'exit',
         title: alarmSound
-            ? 'Aufwachen — $dest in $_arrivalAlarmMinutes Min'
-            : 'Gleich aussteigen: $dest',
-        body:
-            'Ankunft um ${arr.hhmm}${_delayNote(last.arrivalDelay)}'
-            '${plat != null ? ' · Gleis $plat' : ''} — mach dich fertig.',
+            ? tr('Aufwachen — {station} in {min} Min', {
+                'station': dest,
+                'min': _arrivalAlarmMinutes,
+              })
+            : tr('Gleich aussteigen: {station}', {'station': dest}),
+        body: tr('Ankunft um {time}{platform} — mach dich fertig.', {
+          'time': '${arr.hhmm}${_delayNote(last.arrivalDelay)}',
+          'platform': _platform(plat),
+        }),
         alarm: alarmSound,
       ),
     );
   }
 }
+
+/// " · Gleis 7" (in the app language), or "" without a platform.
+String _platform(String? plat) =>
+    plat != null ? tr(' · Gleis {platform}', {'platform': plat}) : '';
 
 /// " (+10)" for a delay in seconds of at least a minute, else "".
 String _delayNote(int? seconds) {
