@@ -238,7 +238,8 @@ class SettingsScreen extends ConsumerWidget {
                     '${tr(settings.transferProfile.hint)}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _pickTransferProfile(context, ref, settings),
+                  onTap: () =>
+                      showTransferProfilePicker(context, ref, settings),
                 ),
               ],
             ),
@@ -633,68 +634,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// Picker for the transfer profile. A sheet rather than a dropdown: each
-  /// option needs its one-line "why", or the labels alone ("Normal" vs "Mehr
-  /// Zeit") don't say what actually changes.
-  void _pickTransferProfile(
-    BuildContext context,
-    WidgetRef ref,
-    AppSettings settings,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text(
-                tr('Umsteigeprofil'),
-                style: Theme.of(ctx).textTheme.titleLarge,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(
-                tr(
-                  'Wie schnell du umsteigst. Beeinflusst, ab wann die App einen Anschluss als knapp warnt — die Fahrplanzeiten selbst ändert es nicht. Bleibt auf dem Gerät.',
-                ),
-                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            // The group value and the handler live on the RadioGroup ancestor
-            // since Flutter 3.32; the tiles only carry their own value.
-            RadioGroup<TransferProfile>(
-              groupValue: settings.transferProfile,
-              onChanged: (v) {
-                if (v != null) {
-                  ref.read(settingsProvider.notifier).setTransferProfile(v);
-                }
-                Navigator.pop(ctx);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final p in TransferProfile.values)
-                    RadioListTile<TransferProfile>(
-                      value: p,
-                      title: Text('${p.emoji}  ${tr(p.label)}'),
-                      subtitle: Text(tr(p.hint)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _sectionHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -980,4 +919,72 @@ class _LanguageCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Picker for the transfer profile. A sheet rather than a dropdown: each
+/// option needs its one-line "why", or the labels alone ("Normal" vs "Mehr
+/// Zeit") don't say what actually changes.
+void showTransferProfilePicker(
+  BuildContext context,
+  WidgetRef ref,
+  AppSettings settings,
+) {
+  // Scrollable: with the 3-button navigation bar the default sheet height
+  // (9/16 of the screen) cut off the last profile "Mit Fahrrad" (#132).
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                tr('Umsteigeprofil'),
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                tr(
+                  'Wie schnell du umsteigst. Beeinflusst, ab wann die App einen Anschluss als knapp warnt — die Fahrplanzeiten selbst ändert es nicht. Bleibt auf dem Gerät.',
+                ),
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            // The group value and the handler live on the RadioGroup ancestor
+            // since Flutter 3.32; the tiles only carry their own value.
+            RadioGroup<TransferProfile>(
+              groupValue: settings.transferProfile,
+              onChanged: (v) {
+                if (v != null) {
+                  ref.read(settingsProvider.notifier).setTransferProfile(v);
+                }
+                Navigator.pop(ctx);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final p in TransferProfile.values)
+                    RadioListTile<TransferProfile>(
+                      value: p,
+                      title: Text('${p.emoji}  ${tr(p.label)}'),
+                      subtitle: Text(tr(p.hint)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

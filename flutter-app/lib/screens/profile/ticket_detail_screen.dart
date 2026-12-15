@@ -229,81 +229,85 @@ class TicketViewScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Deine Reservierung'),
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 12),
-                for (final r in reservations)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.train,
-                                size: 20,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                r.trainLabel,
-                                style: theme.textTheme.titleMedium,
-                              ),
-                            ],
-                          ),
-                          if (r.vonName != null || r.nachName != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              '${r.vonName ?? ''} → ${r.nachName ?? ''}',
-                              semanticsLabel: tr('von {from} nach {to}', {
-                                'from': r.vonName ?? '',
-                                'to': r.nachName ?? '',
-                              }),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.outline,
-                              ),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Deine Reservierung'),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  for (final r in reservations)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.train,
+                                  size: 20,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  r.trainLabel,
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                              ],
                             ),
-                          ],
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.event_seat,
-                                size: 20,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  r.plaetze.isEmpty
-                                      ? tr('{n} Platz reserviert', {
-                                          'n': r.anzahlPlaetze,
-                                        })
-                                      : r.seatLabel,
-                                  style: theme.textTheme.bodyLarge,
+                            if (r.vonName != null || r.nachName != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                '${r.vonName ?? ''} → ${r.nachName ?? ''}',
+                                semanticsLabel: tr('von {from} nach {to}', {
+                                  'from': r.vonName ?? '',
+                                  'to': r.nachName ?? '',
+                                }),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.outline,
                                 ),
                               ),
                             ],
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.event_seat,
+                                  size: 20,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    r.plaetze.isEmpty
+                                        ? tr('{n} Platz reserviert', {
+                                            'n': r.anzahlPlaetze,
+                                          })
+                                        : r.seatLabel,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );
