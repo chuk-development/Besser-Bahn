@@ -120,6 +120,17 @@ class AppMap extends StatelessWidget {
   }
 }
 
+/// Tile updates for a layer that only exists from [minZoom] on: camera moves
+/// below it never reach the layer, so it creates no tiles for them.
+@visibleForTesting
+TileUpdateTransformer indoorTileUpdates(double minZoom) =>
+    TileUpdateTransformer.fromHandlers(
+      handleData: (event, sink) {
+        if (event.wasTriggeredByTap() || event.zoom < minZoom) return;
+        sink.add(event);
+      },
+    );
+
 /// The bahnhof.de floor plan, only from [_IndoorLayer.minZoom] on.
 ///
 /// The plan's tiles exist from zoom 14 (`minNativeZoom`). flutter_map serves a
@@ -132,9 +143,12 @@ class AppMap extends StatelessWidget {
 /// downloads kept the app slow after leaving it (2026-11-13, measured on the
 /// ICE 775 map).
 ///
-/// Two guards, both needed: the layer is not in the tree below [minZoom]
-/// (cheap overview), and its tile provider asks the LIVE camera for every
-/// single tile and serves a blank one while zoomed out.
+/// Three guards, all needed: the layer is not in the tree below [minZoom]
+/// (cheap overview), its tile provider asks the LIVE camera for every single
+/// tile and serves a blank one while zoomed out, and [indoorTileUpdates] drops
+/// camera moves below [minZoom]. Blank tiles alone are not enough: flutter_map
+/// still creates one object per tile, and removing n of them is O(n²). A whole
+/// ICE run on a tall phone is tens of thousands, which froze the app.
 class _IndoorLayer extends StatefulWidget {
   final String level;
   const _IndoorLayer({required this.level});
@@ -177,6 +191,7 @@ class _IndoorLayerState extends State<_IndoorLayer> {
       maxNativeZoom: 18,
       maxZoom: 20,
       tileProvider: _provider,
+      tileUpdateTransformer: indoorTileUpdates(_IndoorLayer.minZoom),
       userAgentPackageName: 'de.chuk.besserebahn',
       errorTileCallback: (_, _, _) {},
     );
