@@ -9,4 +9,4 @@ environment:
   sdk: ^3.10.0
 
 dependencies:
-  xml: ^7.0.0
+  xml: ^7.2.0
