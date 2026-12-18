@@ -47,6 +47,7 @@ class BackupService {
     'liveChipStops',
     'trwlAutoCheckin',
     'trwlVisibility',
+    'themeMode',
   ];
 
   bool _isBackedUp(String key) =>

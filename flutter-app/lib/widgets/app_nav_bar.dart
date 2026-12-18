@@ -65,6 +65,7 @@ class AppNavBar extends StatelessWidget {
   /// Opacity of the bar's chrome tint over the blurred backdrop — chuk_ui's
   /// `ChukColors.surfaceOpacity` (0.58 dark / 0.30 light). Low enough that the
   /// content scrolling underneath stays visible, high enough that labels read.
+  static const _tintOpacityAmoled = 0.72;
   static const _tintOpacityDark = 0.58;
   static const _tintOpacityLight = 0.30;
 
@@ -103,6 +104,7 @@ class AppNavBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isLight = theme.brightness == Brightness.light;
+    final isAmoled = !isLight && colors.surface == Colors.black;
 
     return ChukNavTheme(
       data: ChukNavThemeData(
@@ -116,10 +118,17 @@ class AppNavBar extends StatelessWidget {
           height: _height,
           collapsedHeight: _collapsedHeight,
           // Translucent chrome over the blur — the scenic content behind the
-          // bar genuinely shows through.
-          trackColor: colors.surfaceContainerHigh.withValues(
-            alpha: isLight ? _tintOpacityLight : _tintOpacityDark,
-          ),
+          // bar genuinely shows through. On pure-black AMOLED, lift the tint
+          // step so the pill keeps a visible edge against #000000.
+          trackColor:
+              (isAmoled
+                      ? colors.surfaceContainerHighest
+                      : colors.surfaceContainerHigh)
+                  .withValues(
+                    alpha: isLight
+                        ? _tintOpacityLight
+                        : (isAmoled ? _tintOpacityAmoled : _tintOpacityDark),
+                  ),
           // The gliding highlight keeps the DB-red identity of the Material
           // indicator it replaces (`primaryContainer`), so the active tab is
           // branded, not just tinted glass.

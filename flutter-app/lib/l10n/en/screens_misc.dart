@@ -340,4 +340,11 @@ const Map<String, String> enScreensMisc = {
       'No station plan · location of the stop ({note})',
   'Kein Bahnhofsplan · Lage der Haltestelle':
       'No station plan · location of the stop',
+  // settings: theme selector
+  'Erscheinungsbild': 'Appearance',
+  'Design': 'Theme',
+  'Farbschema der App': 'App color scheme',
+  'System': 'System',
+  'Hell': 'Light',
+  'Dunkel': 'Dark',
 };

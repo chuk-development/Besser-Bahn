@@ -73,6 +73,10 @@ class GlassPanel extends StatelessWidget {
   /// (dark glass lies raw with no border, see `chuk_nav_bar.dart`).
   static const _rimOpacity = 0.55;
 
+  /// Hairline rim opacity on pure-black AMOLED surfaces so floating glass keeps
+  /// a visible edge without a drop shadow.
+  static const _amoledRimOpacity = 0.45;
+
   /// Drop-shadow opacity that lifts the floating panel — chuk_ui's nav shadow
   /// (0x57000000 dark / 0x1A000000 light), expressed via [ColorScheme.shadow].
   static const _shadowOpacityDark = 0.34;
@@ -83,14 +87,19 @@ class GlassPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isLight = theme.brightness == Brightness.light;
+    final isAmoled = !isLight && colors.surface == Colors.black;
 
     return ChukGlass(
       shape: SquircleBorder(radius: flush ? 0 : radius),
       fill: colors.surfaceContainerHigh.withValues(
         alpha: isLight ? _tintOpacityLight : _tintOpacityDark,
       ),
-      highlight: (isLight && !flush)
+      highlight: flush
+          ? const Color(0x00000000)
+          : isLight
           ? colors.surfaceBright.withValues(alpha: _rimOpacity)
+          : isAmoled
+          ? colors.outlineVariant.withValues(alpha: _amoledRimOpacity)
           : const Color(0x00000000),
       blurSigma: _blurSigma,
       shadow: flush

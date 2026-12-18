@@ -5,6 +5,26 @@ import '../models/split_ticket.dart';
 import '../models/transfer_profile.dart';
 import '../services/update_check_service.dart';
 
+/// User-selected app appearance preference.
+enum AppThemeMode {
+  system('System'),
+  light('Light'),
+  dark('Dark'),
+  amoled('AMOLED');
+
+  const AppThemeMode(this.label);
+
+  /// German display label shown in Settings.
+  final String label;
+
+  /// Parses a persisted [AppThemeMode.name], falling back to [system] on null
+  /// or unknown values.
+  static AppThemeMode fromName(String? name) => AppThemeMode.values.firstWhere(
+    (m) => m.name == name,
+    orElse: () => AppThemeMode.system,
+  );
+}
+
 class AppSettings {
   final BahnCardType bahnCard;
   final bool hasDeutschlandTicket;
@@ -76,6 +96,9 @@ class AppSettings {
   /// sent — it is the same request the releases page makes.
   final bool updateCheckEnabled;
 
+  /// Appearance mode (`system`, `light`, `dark`, or `amoled`).
+  final AppThemeMode themeMode;
+
   const AppSettings({
     this.bahnCard = BahnCardType.none,
     this.hasDeutschlandTicket = false,
@@ -95,6 +118,7 @@ class AppSettings {
     this.plainLanguage = false,
     this.liveChipStops = false,
     this.updateCheckEnabled = true,
+    this.themeMode = AppThemeMode.system,
   });
 
   AppSettings copyWith({
@@ -116,6 +140,7 @@ class AppSettings {
     bool? plainLanguage,
     bool? liveChipStops,
     bool? updateCheckEnabled,
+    AppThemeMode? themeMode,
   }) {
     return AppSettings(
       bahnCard: bahnCard ?? this.bahnCard,
@@ -136,85 +161,133 @@ class AppSettings {
       plainLanguage: plainLanguage ?? this.plainLanguage,
       liveChipStops: liveChipStops ?? this.liveChipStops,
       updateCheckEnabled: updateCheckEnabled ?? this.updateCheckEnabled,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 }
 
 class SettingsNotifier extends Notifier<AppSettings> {
+  Future<void>? _loading;
+  Future<void> _saveQueue = Future<void>.value();
+  bool _loaded = false;
+  final List<AppSettings Function(AppSettings)> _pendingEdits = [];
+
   @override
   AppSettings build() {
-    _load();
+    _loaded = false;
+    _pendingEdits.clear();
+    _loading = _load()..catchError((Object error, StackTrace stack) {});
     return const AppSettings();
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final bahnCard = BahnCardType.values[prefs.getInt('bahnCard') ?? 0];
-    final dTicket = prefs.getBool('deutschlandTicket') ?? false;
-    state = AppSettings(
-      bahnCard: bahnCard,
-      hasDeutschlandTicket: dTicket,
-      age: prefs.getInt('age') ?? 30,
-      apiDelayMs: prefs.getInt('apiDelayMs') ?? 400,
-      trwlAutoCheckin: prefs.getBool('trwlAutoCheckin') ?? false,
-      trwlVisibility: prefs.getInt('trwlVisibility') ?? 3,
-      remindersEnabled: prefs.getBool('remindersEnabled') ?? true,
-      reminderLeadMinutes: prefs.getInt('reminderLeadMinutes') ?? 30,
-      transferAlerts: prefs.getBool('transferAlerts') ?? true,
-      arrivalAlertEnabled: prefs.getBool('arrivalAlertEnabled') ?? true,
-      arrivalAlarmSound: prefs.getBool('arrivalAlarmSound') ?? false,
-      exitAlarmEnabled: prefs.getBool('exitAlarmEnabled') ?? false,
-      transferProfile: TransferProfile.fromName(
-        prefs.getString('transferProfile'),
-      ),
-      // First run (no stored party): seed from the single-card settings so the
-      // search behaves exactly as before until the user customises the party.
-      searchParty:
-          SearchParty.tryDecode(prefs.getString('searchParty')) ??
-          SearchParty.fromSettings(bahnCard, dTicket),
-      partyCustomized: prefs.getBool('partyCustomized') ?? false,
-      plainLanguage: prefs.getBool('plainLanguage') ?? false,
-      liveChipStops: prefs.getBool('liveChipStops') ?? false,
-      updateCheckEnabled: prefs.getBool('updateCheckEnabled') ?? true,
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
+      final bahnCardIdx = prefs.getInt('bahnCard') ?? 0;
+      final bahnCard =
+          (bahnCardIdx >= 0 && bahnCardIdx < BahnCardType.values.length)
+          ? BahnCardType.values[bahnCardIdx]
+          : BahnCardType.none;
+      final dTicket = prefs.getBool('deutschlandTicket') ?? false;
+      final rawThemeMode = prefs.get('themeMode');
+      var loaded = AppSettings(
+        bahnCard: bahnCard,
+        hasDeutschlandTicket: dTicket,
+        age: prefs.getInt('age') ?? 30,
+        apiDelayMs: prefs.getInt('apiDelayMs') ?? 400,
+        trwlAutoCheckin: prefs.getBool('trwlAutoCheckin') ?? false,
+        trwlVisibility: prefs.getInt('trwlVisibility') ?? 3,
+        remindersEnabled: prefs.getBool('remindersEnabled') ?? true,
+        reminderLeadMinutes: prefs.getInt('reminderLeadMinutes') ?? 30,
+        transferAlerts: prefs.getBool('transferAlerts') ?? true,
+        arrivalAlertEnabled: prefs.getBool('arrivalAlertEnabled') ?? true,
+        arrivalAlarmSound: prefs.getBool('arrivalAlarmSound') ?? false,
+        exitAlarmEnabled: prefs.getBool('exitAlarmEnabled') ?? false,
+        transferProfile: TransferProfile.fromName(
+          prefs.getString('transferProfile'),
+        ),
+        // First run (no stored party): seed from the single-card settings so the
+        // search behaves exactly as before until the user customises the party.
+        searchParty:
+            SearchParty.tryDecode(prefs.getString('searchParty')) ??
+            SearchParty.fromSettings(bahnCard, dTicket),
+        partyCustomized: prefs.getBool('partyCustomized') ?? false,
+        plainLanguage: prefs.getBool('plainLanguage') ?? false,
+        liveChipStops: prefs.getBool('liveChipStops') ?? false,
+        updateCheckEnabled: prefs.getBool('updateCheckEnabled') ?? true,
+        themeMode: AppThemeMode.fromName(
+          rawThemeMode is String ? rawThemeMode : null,
+        ),
+      );
+      // Replay mutations made while the initial read was in flight so early
+      // edits are neither wiped by _load() nor clobbered by unhydrated saves.
+      for (final edit in _pendingEdits) {
+        loaded = edit(loaded);
+      }
+      _pendingEdits.clear();
+      _loaded = true;
+      state = loaded;
+    } catch (_) {
+      _loading = null;
+      rethrow;
+    }
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('bahnCard', state.bahnCard.index);
-    await prefs.setBool('deutschlandTicket', state.hasDeutschlandTicket);
-    await prefs.setInt('age', state.age);
-    await prefs.setInt('apiDelayMs', state.apiDelayMs);
-    await prefs.setBool('trwlAutoCheckin', state.trwlAutoCheckin);
-    await prefs.setInt('trwlVisibility', state.trwlVisibility);
-    await prefs.setBool('remindersEnabled', state.remindersEnabled);
-    await prefs.setInt('reminderLeadMinutes', state.reminderLeadMinutes);
-    await prefs.setBool('transferAlerts', state.transferAlerts);
-    await prefs.setBool('arrivalAlertEnabled', state.arrivalAlertEnabled);
-    await prefs.setBool('arrivalAlarmSound', state.arrivalAlarmSound);
-    await prefs.setBool('exitAlarmEnabled', state.exitAlarmEnabled);
-    await prefs.setString('transferProfile', state.transferProfile.name);
-    await prefs.setString('searchParty', state.searchParty.encode());
-    await prefs.setBool('partyCustomized', state.partyCustomized);
-    await prefs.setBool('plainLanguage', state.plainLanguage);
-    await prefs.setBool('liveChipStops', state.liveChipStops);
-    await prefs.setBool('updateCheckEnabled', state.updateCheckEnabled);
+  Future<void> _save() {
+    _saveQueue = _saveQueue
+        .catchError((Object error, StackTrace stack) {})
+        .then((_) async {
+      if (!_loaded) {
+        await (_loading ??= _load());
+      }
+      if (!ref.mounted) return;
+      final snapshot = state;
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
+      await prefs.setInt('bahnCard', snapshot.bahnCard.index);
+      await prefs.setBool('deutschlandTicket', snapshot.hasDeutschlandTicket);
+      await prefs.setInt('age', snapshot.age);
+      await prefs.setInt('apiDelayMs', snapshot.apiDelayMs);
+      await prefs.setBool('trwlAutoCheckin', snapshot.trwlAutoCheckin);
+      await prefs.setInt('trwlVisibility', snapshot.trwlVisibility);
+      await prefs.setBool('remindersEnabled', snapshot.remindersEnabled);
+      await prefs.setInt('reminderLeadMinutes', snapshot.reminderLeadMinutes);
+      await prefs.setBool('transferAlerts', snapshot.transferAlerts);
+      await prefs.setBool('arrivalAlertEnabled', snapshot.arrivalAlertEnabled);
+      await prefs.setBool('arrivalAlarmSound', snapshot.arrivalAlarmSound);
+      await prefs.setBool('exitAlarmEnabled', snapshot.exitAlarmEnabled);
+      await prefs.setString('transferProfile', snapshot.transferProfile.name);
+      await prefs.setString('searchParty', snapshot.searchParty.encode());
+      await prefs.setBool('partyCustomized', snapshot.partyCustomized);
+      await prefs.setBool('plainLanguage', snapshot.plainLanguage);
+      await prefs.setBool('liveChipStops', snapshot.liveChipStops);
+      await prefs.setBool('updateCheckEnabled', snapshot.updateCheckEnabled);
+      await prefs.setString('themeMode', snapshot.themeMode.name);
+    });
+    return _saveQueue;
   }
 
-  void setPlainLanguage(bool value) {
-    state = state.copyWith(plainLanguage: value);
+  void _update(AppSettings Function(AppSettings s) transform) {
+    state = transform(state);
+    if (!_loaded) {
+      _pendingEdits.add(transform);
+    }
     _save();
   }
 
-  void setLiveChipStops(bool value) {
-    state = state.copyWith(liveChipStops: value);
-    _save();
-  }
+  void setThemeMode(AppThemeMode mode) =>
+      _update((s) => s.copyWith(themeMode: mode));
+
+  void setPlainLanguage(bool value) =>
+      _update((s) => s.copyWith(plainLanguage: value));
+
+  void setLiveChipStops(bool value) =>
+      _update((s) => s.copyWith(liveChipStops: value));
 
   void setUpdateCheckEnabled(bool value) {
-    state = state.copyWith(updateCheckEnabled: value);
     if (!value) UpdateCheckService.available.value = null;
-    _save();
+    _update((s) => s.copyWith(updateCheckEnabled: value));
   }
 
   /// "My BahnCard" from the simple settings path: carried into the party
@@ -223,52 +296,54 @@ class SettingsNotifier extends Notifier<AppSettings> {
   /// used to wipe them.
   void setBahnCard(BahnCardType card) {
     final cardReduction = Reduction.byKey(card.vendoErmaessigung);
-    final travelers = state.searchParty.travelers.map((t) {
-      if (t.typ.isPerson) {
-        return t.copyWith(bahnCard: cardReduction);
-      }
-      return t;
-    }).toList();
+    _update((s) {
+      final travelers = s.searchParty.travelers.map((t) {
+        if (t.typ.isPerson) {
+          return t.copyWith(bahnCard: cardReduction);
+        }
+        return t;
+      }).toList();
 
-    state = state.copyWith(
-      bahnCard: card,
-      searchParty: state.searchParty.copyWith(
-        // A 1st-class card implies 1st class; a 2nd-class one must NOT demote a
-        // rider who deliberately chose 1st in the party sheet. Class is the
-        // party's answer, and switching cards is not a statement about it.
-        firstClass: card.isFirstClass || state.searchParty.firstClass,
-        travelers: travelers,
-      ),
-    );
-    _save();
+      return s.copyWith(
+        bahnCard: card,
+        searchParty: s.searchParty.copyWith(
+          // A 1st-class card implies 1st class; a 2nd-class one must NOT demote a
+          // rider who deliberately chose 1st in the party sheet. Class is the
+          // party's answer, and switching cards is not a statement about it.
+          firstClass: card.isFirstClass || s.searchParty.firstClass,
+          travelers: travelers,
+        ),
+      );
+    });
   }
 
   void setDeutschlandTicket(bool value) {
-    state = state.copyWith(
-      hasDeutschlandTicket: value,
-      searchParty: state.searchParty.copyWith(deutschlandTicket: value),
+    _update(
+      (s) => s.copyWith(
+        hasDeutschlandTicket: value,
+        searchParty: s.searchParty.copyWith(deutschlandTicket: value),
+      ),
     );
-    _save();
   }
 
   void setWeitereReduction(Reduction reduction) {
-    final travelers = state.searchParty.travelers.map((t) {
-      if (t.typ.isPerson) {
-        return t.copyWith(weitere: reduction);
-      }
-      return t;
-    }).toList();
+    _update((s) {
+      final travelers = s.searchParty.travelers.map((t) {
+        if (t.typ.isPerson) {
+          return t.copyWith(weitere: reduction);
+        }
+        return t;
+      }).toList();
 
-    state = state.copyWith(
-      searchParty: state.searchParty.copyWith(travelers: travelers),
-    );
-    _save();
+      return s.copyWith(
+        searchParty: s.searchParty.copyWith(travelers: travelers),
+      );
+    });
   }
 
   void setSearchParty(SearchParty party) {
     // An explicit edit — from now on nothing auto-re-seeds the party (#43).
-    state = state.copyWith(searchParty: party, partyCustomized: true);
-    _save();
+    _update((s) => s.copyWith(searchParty: party, partyCustomized: true));
   }
 
   /// Seed search defaults from the signed-in DB account. Called from the auth
@@ -280,76 +355,53 @@ class SettingsNotifier extends Notifier<AppSettings> {
     BahnCardType? card,
     bool? hasDeutschlandTicket,
   }) {
-    final newCard = card ?? state.bahnCard;
-    final newDTicket = hasDeutschlandTicket ?? state.hasDeutschlandTicket;
-    state = state.copyWith(
-      age: age ?? state.age,
-      bahnCard: newCard,
-      hasDeutschlandTicket: newDTicket,
-      // Seed the party from the account only if the rider hasn't set their own.
-      // This runs on every DB restore, so clobbering here reset a customised
-      // party on every app start (#43).
-      searchParty: state.partyCustomized
-          ? state.searchParty.copyWith(deutschlandTicket: newDTicket)
-          : SearchParty.fromSettings(newCard, newDTicket),
-    );
-    _save();
+    _update((s) {
+      final newCard = card ?? s.bahnCard;
+      final newDTicket = hasDeutschlandTicket ?? s.hasDeutschlandTicket;
+      return s.copyWith(
+        age: age ?? s.age,
+        bahnCard: newCard,
+        hasDeutschlandTicket: newDTicket,
+        // Seed the party from the account only if the rider hasn't set their own.
+        // This runs on every DB restore, so clobbering here reset a customised
+        // party on every app start (#43).
+        searchParty: s.partyCustomized
+            ? s.searchParty.copyWith(deutschlandTicket: newDTicket)
+            : SearchParty.fromSettings(newCard, newDTicket),
+      );
+    });
   }
 
-  void setAge(int age) {
-    state = state.copyWith(age: age);
-    _save();
-  }
+  void setAge(int age) => _update((s) => s.copyWith(age: age));
 
-  void setApiDelay(int ms) {
-    state = state.copyWith(apiDelayMs: ms);
-    _save();
-  }
+  void setApiDelay(int ms) => _update((s) => s.copyWith(apiDelayMs: ms));
 
-  void setTrwlAutoCheckin(bool value) {
-    state = state.copyWith(trwlAutoCheckin: value);
-    _save();
-  }
+  void setTrwlAutoCheckin(bool value) =>
+      _update((s) => s.copyWith(trwlAutoCheckin: value));
 
-  void setTrwlVisibility(int value) {
-    state = state.copyWith(trwlVisibility: value);
-    _save();
-  }
+  void setTrwlVisibility(int value) =>
+      _update((s) => s.copyWith(trwlVisibility: value));
 
-  void setRemindersEnabled(bool value) {
-    state = state.copyWith(remindersEnabled: value);
-    _save();
-  }
+  void setRemindersEnabled(bool value) =>
+      _update((s) => s.copyWith(remindersEnabled: value));
 
-  void setReminderLeadMinutes(int value) {
-    state = state.copyWith(reminderLeadMinutes: value);
-    _save();
-  }
+  void setReminderLeadMinutes(int value) =>
+      _update((s) => s.copyWith(reminderLeadMinutes: value));
 
-  void setTransferAlerts(bool value) {
-    state = state.copyWith(transferAlerts: value);
-    _save();
-  }
+  void setTransferAlerts(bool value) =>
+      _update((s) => s.copyWith(transferAlerts: value));
 
-  void setArrivalAlertEnabled(bool value) {
-    state = state.copyWith(arrivalAlertEnabled: value);
-    _save();
-  }
+  void setArrivalAlertEnabled(bool value) =>
+      _update((s) => s.copyWith(arrivalAlertEnabled: value));
 
-  void setArrivalAlarmSound(bool value) {
-    state = state.copyWith(arrivalAlarmSound: value);
-    _save();
-  }
+  void setArrivalAlarmSound(bool value) =>
+      _update((s) => s.copyWith(arrivalAlarmSound: value));
 
-  void setExitAlarmEnabled(bool value) {
-    state = state.copyWith(exitAlarmEnabled: value);
-    _save();
-  }
+  void setExitAlarmEnabled(bool value) =>
+      _update((s) => s.copyWith(exitAlarmEnabled: value));
 
-  void setTransferProfile(TransferProfile profile) {
-    state = state.copyWith(transferProfile: profile);
-    _save();
-  }
+  void setTransferProfile(TransferProfile profile) =>
+      _update((s) => s.copyWith(transferProfile: profile));
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
