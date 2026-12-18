@@ -527,10 +527,17 @@ Future<Map<String, dynamic>> _efa(
   return r.jsonMap();
 }
 
+/// Stops first, best match first. EFA does not sort by quality: VRN lists the
+/// tram halt "MA Hauptbahnhof Süd" before Mannheim Hbf, and that board is
+/// empty at night (#131).
 List<Map<String, dynamic>> _efaStops(Map<String, dynamic>? sf) {
   final all = maps(listOf(sf, 'locations'));
   final stops = all.where((l) => l['type'] == 'stop').toList();
-  return stops.isNotEmpty ? stops : all;
+  final list = stops.isNotEmpty ? stops : all;
+  int rank(Map<String, dynamic> l) =>
+      (l['isBest'] == true ? 1 << 20 : 0) +
+      ((l['matchQuality'] as num?)?.toInt() ?? 0);
+  return list..sort((a, b) => rank(b).compareTo(rank(a)));
 }
 
 /// STOPFINDER → DM_REQUEST, and a departure names BOTH planned and live
@@ -566,9 +573,8 @@ Future<String> _checkEfaBackendPlatforms(_EfaProfile p) async {
       '${msg == null || (msg is List && msg.isEmpty) ? '' : msg}',
     );
   }
-  // Whether this stop names both platform fields is the aggregate's job — VRN
-  // resolves "Mannheim Hauptbahnhof" to a bay-less tram halt, which is a data
-  // quirk of one stop, not a broken backend.
+  // Whether this stop names both platform fields is the aggregate's job: one
+  // stop without platforms is a data quirk, not a broken backend.
   return '${locs.first['name'] ?? p.probe}: ${events.length} departures, '
       '${events.where(_efaHasBothPlatforms).length} with planned+live platform';
 }
