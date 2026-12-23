@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Moves the Live Update to its next step while the app is frozen or
+             gone (#138), and remembers that the rider swiped it away. Only our
+             own pending intents reach it. -->
+        <receiver
+            android:name="dev.chuk.betterbahn.liveupdate.LiveUpdateReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

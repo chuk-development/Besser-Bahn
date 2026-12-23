@@ -73,6 +73,9 @@ class LiveTripSummary {
   /// earns the loudest treatment the platform has.
   final bool cancelled;
 
+  /// The rider has left one train and waits for [currentLeg], the next one.
+  final bool changing;
+
   /// Where the trip ends, live where known.
   final DateTime? arrival;
 
@@ -85,6 +88,7 @@ class LiveTripSummary {
     required this.delayMinutes,
     required this.arrival,
     this.cancelled = false,
+    this.changing = false,
   });
 
   bool get isEmpty => segments.isEmpty;
@@ -131,6 +135,8 @@ LiveTripSummary summariseTrip(Journey journey, DateTime now) {
   final segments = <LiveTripSegment>[];
   final points = <int>[];
   JourneyLeg? current;
+  JourneyLeg? upcoming; // the first ride that is not over
+  var ridden = 0;
   var delay = 0;
   var offset = 0; // minutes from the journey's start, at each segment's edge
   var carriedWalk = 0; // walk minutes waiting to be folded into the next leg
@@ -156,12 +162,14 @@ LiveTripSummary summariseTrip(Journey journey, DateTime now) {
     final legDelay = leg.departureDelayMinutes > leg.arrivalDelayMinutes
         ? leg.departureDelayMinutes
         : leg.arrivalDelayMinutes;
-    final isDone = to != null && now.isAfter(to);
+    final isDone = to != null && !now.isBefore(to);
+    if (isDone) ridden++;
     final isCurrent =
         !isDone &&
         from != null &&
         (now.isAfter(from) || now.isAtSameMomentAs(from));
 
+    if (!isDone) upcoming ??= leg;
     if (isCurrent) {
       current = leg;
       delay = legDelay;
@@ -192,9 +200,13 @@ LiveTripSummary summariseTrip(Journey journey, DateTime now) {
     offset += length;
   }
 
-  // Before departure the "current" leg is the one about to be boarded — that is
-  // what the rider is standing on a platform waiting for.
-  current ??= legs.firstWhere((l) => !l.isWalking, orElse: () => legs.first);
+  // Between trains the "current" leg is the one about to be boarded — that is
+  // what the rider is standing on a platform waiting for. It used to be the
+  // first leg of the trip here, so during a change the chip went back to the
+  // train the rider had just left.
+  final changing = current == null && upcoming != null && ridden > 0;
+  current ??=
+      upcoming ?? legs.lastWhere((l) => !l.isWalking, orElse: () => legs.last);
   if (delay == 0) {
     delay = current.departureDelayMinutes;
   }
@@ -209,6 +221,7 @@ LiveTripSummary summariseTrip(Journey journey, DateTime now) {
     currentLeg: current,
     delayMinutes: delay,
     cancelled: current.cancelled,
+    changing: changing,
     arrival: end,
   );
 }

@@ -48,11 +48,13 @@ object TripLiveUpdate {
     private const val SDK_LIVE_UPDATES = 36
 
     /**
-     * A `when` closer than this is not worth a countdown: the system drops an
-     * update whose `when` has already passed, so a train that is late past its
-     * own arrival time has to fall back to no countdown rather than a stale one.
+     * No countdown to a moment that is over or nearly: the system drops an
+     * update whose `when` has passed, and a chronometer counts on below zero
+     * (#139). The next step of [LiveUpdateSchedule] brings the next countdown.
      */
-    private const val MIN_COUNTDOWN_MS = 60_000L
+    private const val MIN_COUNTDOWN_MS = 5_000L
+
+    private const val END_GRACE_MS = 60_000L
 
     /** One leg of the journey, as one segment of the bar. */
     data class Segment(val minutes: Int, val color: Int)
@@ -91,7 +93,7 @@ object TripLiveUpdate {
         val transferColor: Int = 0xFFF29D38.toInt(),
         val progressMinutes: Int = 0,
         val etaEpochMillis: Long? = null,
-        val smallIconRes: Int = android.R.drawable.stat_notify_chat,
+        val smallIconRes: Int = R.drawable.ic_stat_train,
         val contentIntent: PendingIntent? = null,
         val deleteIntent: PendingIntent? = null,
         val metrics: List<Metric> = emptyList(),
@@ -105,6 +107,8 @@ object TripLiveUpdate {
         val channelName: String? = null,
         val channelDescription: String? = null,
         val style: StyleMode = StyleMode.AUTO,
+        /** When the trip is over and the system takes the notification down. */
+        val timeoutAtMillis: Long? = null,
     )
 
     /** [style] is the template actually built: `metric` or `progress`. */
@@ -213,6 +217,11 @@ object TripLiveUpdate {
             builder.setShowWhen(false)
                 .setUsesChronometer(false)
                 .setChronometerCountDown(false)
+        }
+        // The safety net under the last step's alarm: even if nothing of the app
+        // runs any more, a finished trip does not stay in the status bar.
+        spec.timeoutAtMillis?.let {
+            if (it > now) builder.setTimeoutAfter(it - now + END_GRACE_MS)
         }
         applyNowBar(builder, spec)
         return builder

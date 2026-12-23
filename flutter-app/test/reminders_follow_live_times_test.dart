@@ -123,4 +123,46 @@ void main() {
       );
     },
   );
+
+  group('short rides are not bombarded (#139)', () {
+    // Bus 411, 18:04 to 18:08.
+    SavedJourney ride(int minutes) => SavedJourney(
+      savedAtMs: 0,
+      journey: Journey(
+        legs: [
+          JourneyLeg(
+            origin: _muc,
+            destination: _ing,
+            departure: _at(18, 4),
+            arrival: _at(18, 4 + minutes),
+            line: _re1,
+          ),
+        ],
+      ),
+    );
+    List<(String, DateTime)> pings(int minutes, {bool notice = true}) => [
+      for (final r in TripReminderScheduler.plan(
+        [ride(minutes)],
+        leadMinutes: 30,
+        departureReminders: false,
+        transferAlerts: false,
+        arrivalAlert: true,
+        arrivalAlarmSound: false,
+        arrivalNotice: notice,
+        now: _at(17, 0),
+      ))
+        (r.slot.split('|').last, r.when),
+    ];
+
+    test('nothing about arriving rings before the bus has left', () {
+      expect(pings(4), [('exit', _at(18, 6))]);
+      expect(pings(8), [('exit', _at(18, 7))]);
+      expect(pings(1), isEmpty);
+    });
+
+    test('a normal ride keeps both, or only the last one if asked', () {
+      expect(pings(40), [('arrive', _at(18, 34)), ('exit', _at(18, 39))]);
+      expect(pings(40, notice: false), [('exit', _at(18, 39))]);
+    });
+  });
 }

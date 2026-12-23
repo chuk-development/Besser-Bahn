@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:besser_bahn/models/departure.dart' show TransitLine;
 import 'package:besser_bahn/models/journey.dart';
 import 'package:besser_bahn/models/station.dart';
@@ -272,6 +274,88 @@ void main() {
       expect(lastPost()['smallIcon'], 'ic_stat_train_alert');
     },
   );
+
+  group('the whole trip is sent ahead (#138)', () {
+    const neumuenster = Station(id: '8000271', name: 'Neumünster');
+    const re = TransitLine(
+      name: 'RE 7',
+      fahrtNr: '1',
+      productName: 'RE',
+      product: 'regional',
+    );
+    Journey withChange({int delay = 0}) => Journey(
+      legs: [
+        JourneyLeg(
+          origin: _selent,
+          destination: neumuenster,
+          departure: _at(9, 0),
+          arrival: _at(9, 40),
+          arrivalDelay: delay * 60,
+          line: re,
+          stopovers: [
+            LegStopover(stop: _kiel, arrival: _at(9, 20)),
+            LegStopover(stop: neumuenster, arrival: _at(9, 40)),
+          ],
+        ),
+        JourneyLeg(
+          origin: neumuenster,
+          destination: _kiel,
+          departure: _at(9, 50),
+          plannedDeparturePlatform: '7',
+          arrival: _at(10, 20),
+          line: re,
+        ),
+      ],
+    );
+
+    List<Map<String, dynamic>> steps() =>
+        (jsonDecode(lastPost()['steps']! as String) as List)
+            .cast<Map<String, dynamic>>();
+    Map<String, dynamic> stepAt(DateTime t) => steps().lastWhere(
+      (s) => (s['from'] as int) <= t.millisecondsSinceEpoch,
+    );
+
+    test('from the departure on the chip counts to the exit', () async {
+      await LiveUpdateService.show(withChange(), now: _at(8, 50));
+      final args = lastPost();
+      expect(args['etaEpochMillis'], _at(9, 0).millisecondsSinceEpoch);
+      expect(args['endsAt'], _at(10, 20).millisecondsSinceEpoch);
+
+      final riding = stepAt(_at(9, 0));
+      expect(riding['etaEpochMillis'], _at(9, 40).millisecondsSinceEpoch);
+      expect(riding['text'], contains('Kiel Hbf · 09:20'));
+      expect(stepAt(_at(9, 20))['text'], contains('Neumünster'));
+      expect(riding['tripKey'], isNull);
+    });
+
+    test('during a change it names the platform (#139)', () async {
+      await LiveUpdateService.show(withChange(), now: _at(8, 50));
+      final change = stepAt(_at(9, 40));
+      expect(change['chipText'], 'Gl. 7');
+      expect(change['title'], 'RE 7 → Kiel Hbf');
+      expect(change['text'], 'Abfahrt 09:50 ab Neumünster · Gleis 7');
+      expect(change['etaEpochMillis'], _at(9, 50).millisecondsSinceEpoch);
+      expect(stepAt(_at(9, 50))['chipText'], isNull);
+    });
+
+    test(
+      'a late train: the delay first, the time once the exit is near',
+      () async {
+        await LiveUpdateService.show(withChange(delay: 5), now: _at(9, 5));
+        expect(lastPost()['chipText'], '+5');
+        expect(stepAt(_at(9, 29))['chipText'], '+5');
+        expect(stepAt(_at(9, 30))['chipText'], isNull);
+      },
+    );
+
+    test('steps are in order and end before the arrival', () async {
+      await LiveUpdateService.show(withChange(), now: _at(8, 50));
+      final from = [for (final s in steps()) s['from'] as int];
+      expect(from, [...from]..sort());
+      expect(from.first, greaterThan(_at(8, 50).millisecondsSinceEpoch));
+      expect(from.last, lessThan(_at(10, 20).millisecondsSinceEpoch));
+    });
+  });
 
   test('a dismissed Live Update does not come back', () async {
     await LiveUpdateService.show(_journey(), now: _at(9, 10));

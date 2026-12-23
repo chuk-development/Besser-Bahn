@@ -79,6 +79,17 @@ class LiveTripTracker extends Notifier<LiveTripState>
       settingsProvider.select((s) => s.exitAlarmEnabled),
       (prev, next) => _evaluate(),
     );
+    ref.listen(settingsProvider.select((s) => s.liveUpdateEnabled), (
+      prev,
+      on,
+    ) async {
+      if (on) {
+        await LiveUpdateService.allowAgain();
+        _evaluate();
+      } else {
+        await LiveUpdateService.hide();
+      }
+    });
     // Defer the first evaluation: it reads `state`, which isn't valid until
     // this build() returns the initial value. Running it in a microtask lets
     // the provider finish initialising first (else Riverpod throws "tried to
@@ -209,15 +220,16 @@ class LiveTripTracker extends Notifier<LiveTripState>
       // it is the thing the rider actually looks at while travelling. Where the
       // device won't promote it this is a no-op and the alerts above stay the
       // only channel.
-      LiveUpdateService.chipShowsStops = ref
-          .read(settingsProvider)
-          .liveChipStops;
-      unawaited(
-        LiveUpdateService.show(
-          withLiveTimes(journey.journey, state.trips),
-          tripKey: journey.key,
-        ),
-      );
+      final settings = ref.read(settingsProvider);
+      LiveUpdateService.chipShowsStops = settings.liveChipStops;
+      if (settings.liveUpdateEnabled) {
+        unawaited(
+          LiveUpdateService.show(
+            withLiveTimes(journey.journey, state.trips),
+            tripKey: journey.key,
+          ),
+        );
+      }
     } catch (e) {
       AppLog.log('live poll failed ($e)', tag: 'live');
     } finally {
@@ -525,6 +537,7 @@ class LiveTripTracker extends Notifier<LiveTripState>
         to.vendoLocationId.isEmpty) {
       return;
     }
+    if (!ref.read(settingsProvider).liveAlerts) return;
     final alertKey = 'replace:$key';
     if (_lastAlert.containsKey(alertKey)) return;
     _lastAlert[alertKey] = 'pending';
@@ -625,6 +638,7 @@ class LiveTripTracker extends Notifier<LiveTripState>
     required String title,
     required String body,
   }) {
+    if (!ref.read(settingsProvider).liveAlerts) return;
     if (_lastAlert[key] == value) return;
     _lastAlert[key] = value;
     // The alert is about the trip being tracked, so a tap opens its Reiseplan.

@@ -161,6 +161,16 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
+                    secondary: const Icon(Icons.train_outlined),
+                    title: Text(tr('Gleich Abfahrt')),
+                    subtitle: Text(
+                      tr('5 Min vor Abfahrt noch einmal erinnern — mit Gleis.'),
+                    ),
+                    value: settings.boardingReminder,
+                    onChanged: notifier.setBoardingReminder,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
                     secondary: const Icon(Icons.transfer_within_a_station),
                     title: Text(tr('Umstiegs-Hinweise')),
                     subtitle: Text(
@@ -187,6 +197,18 @@ class SettingsScreen extends ConsumerWidget {
                     if (v) NotificationService.requestPermissions();
                   },
                 ),
+                if (settings.arrivalAlertEnabled) ...[
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.hourglass_bottom),
+                    title: Text(tr('Schon 10 Min vorher')),
+                    subtitle: Text(
+                      tr('Aus: nur der eine Hinweis kurz vor dem Ausstieg.'),
+                    ),
+                    value: settings.arrivalNotice,
+                    onChanged: notifier.setArrivalNotice,
+                  ),
+                ],
                 if (settings.arrivalAlertEnabled ||
                     settings.exitAlarmEnabled) ...[
                   const Divider(height: 1),
@@ -253,16 +275,42 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  secondary: const Icon(Icons.tag),
-                  title: Text(tr('Live-Chip: Stationen statt Zeit')),
+                  secondary: const Icon(Icons.campaign_outlined),
+                  title: Text(tr('Änderungen unterwegs')),
                   subtitle: Text(
                     tr(
-                      'Der kleine Status-Indikator (auch Samsung Now Bar) zeigt die Anzahl Halte bis zum Ausstieg statt der Restzeit.',
+                      'Verspätung, Gleiswechsel, Ausfall oder gefährdeter Anschluss auf der laufenden Reise.',
                     ),
                   ),
-                  value: settings.liveChipStops,
-                  onChanged: (v) => notifier.setLiveChipStops(v),
+                  value: settings.liveAlerts,
+                  onChanged: notifier.setLiveAlerts,
                 ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.directions_railway_outlined),
+                  title: Text(tr('Live-Anzeige')),
+                  subtitle: Text(
+                    tr(
+                      'Dauerbenachrichtigung der laufenden Reise mit Chip in der Statusleiste (ab Android 16).',
+                    ),
+                  ),
+                  value: settings.liveUpdateEnabled,
+                  onChanged: notifier.setLiveUpdateEnabled,
+                ),
+                if (settings.liveUpdateEnabled) ...[
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.tag),
+                    title: Text(tr('Live-Chip: Stationen statt Zeit')),
+                    subtitle: Text(
+                      tr(
+                        'Der kleine Status-Indikator (auch Samsung Now Bar) zeigt die Anzahl Halte bis zum Ausstieg statt der Restzeit.',
+                      ),
+                    ),
+                    value: settings.liveChipStops,
+                    onChanged: (v) => notifier.setLiveChipStops(v),
+                  ),
+                ],
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.directions_walk),

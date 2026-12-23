@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 /// One leg of the journey as one segment of the Live Update's progress bar.
@@ -104,13 +106,81 @@ class LiveUpdateResult {
   /// "post the ordinary notification too", not "something broke".
   final bool promoted;
 
-  /// The template that was actually built: `metric`, `progress`, or `none`
-  /// where the platform channel was not there at all.
+  /// The template that was actually built: `metric`, `progress`, `dismissed`
+  /// when the rider swiped this trip's Live Update away, or `none` where the
+  /// platform channel was not there at all.
   final String style;
 
   const LiveUpdateResult({required this.promoted, required this.style});
 
   static const none = LiveUpdateResult(promoted: false, style: 'none');
+}
+
+/// What the Live Update shows at one moment of the trip.
+///
+/// [progressMinutes] counts from the start of the journey, in the same units as
+/// the segments' lengths. [transferPoints] are the same scale — a marker on the
+/// bar at every change. [eta] drives the system's own countdown.
+///
+/// [metrics] are only rendered on Android 17, where they replace the progress
+/// bar with the `MetricStyle` template; below that they are ignored and the bar
+/// is what the rider sees. [criticalMetric] indexes the one the system may show
+/// on its own when there is no room for three.
+class LiveUpdateContent {
+  final String title;
+  final String text;
+  final List<LiveUpdateSegment> segments;
+  final int progressMinutes;
+  final List<int> transferPoints;
+  final String? chipText;
+  final String? subText;
+  final String? nowbarPrimary;
+  final String? nowbarSecondary;
+  final String? chipExpandedText;
+  final DateTime? eta;
+  final int transferColor;
+  final String smallIcon;
+  final List<LiveUpdateMetric> metrics;
+  final int criticalMetric;
+  final int titleSemantic;
+
+  const LiveUpdateContent({
+    required this.title,
+    required this.text,
+    required this.segments,
+    required this.progressMinutes,
+    this.transferPoints = const [],
+    this.chipText,
+    this.subText,
+    this.nowbarPrimary,
+    this.nowbarSecondary,
+    this.chipExpandedText,
+    this.eta,
+    this.transferColor = 0xFFF29D38,
+    this.smallIcon = 'ic_stat_train',
+    this.metrics = const [],
+    this.criticalMetric = -1,
+    this.titleSemantic = LiveUpdateSemantic.unspecified,
+  });
+
+  Map<String, Object?> toMap() => {
+    'title': title,
+    'text': text,
+    'chipText': chipText,
+    'subText': subText,
+    'nowbarPrimary': nowbarPrimary,
+    'nowbarSecondary': nowbarSecondary,
+    'chipExpandedText': chipExpandedText,
+    'segments': [for (final s in segments) s.toMap()],
+    'points': transferPoints,
+    'transferColor': transferColor,
+    'progress': progressMinutes,
+    'etaEpochMillis': eta?.millisecondsSinceEpoch,
+    'smallIcon': smallIcon,
+    'metrics': [for (final m in metrics) m.toMap()],
+    'criticalMetric': criticalMetric,
+    'titleSemantic': titleSemantic,
+  };
 }
 
 /// Android 16 "Live Updates" — the running trip as a status-bar chip that stays
@@ -205,66 +275,44 @@ class LiveUpdate {
     }
   }
 
-  /// Post or update the trip's Live Update.
+  /// Post or update the trip's Live Update with what it shows [now].
   ///
-  /// [progressMinutes] counts from the start of the journey, in the same units
-  /// as the segments' lengths. [transferPoints] are the same scale — a marker on
-  /// the bar at every change. [eta] drives the system's own countdown and is
-  /// ignored when it is not far enough in the future: Android skips an update
-  /// whose `when` has already passed.
-  ///
-  /// [metrics] are only rendered on Android 17, where they replace the progress
-  /// bar with the `MetricStyle` template; below that they are ignored and the
-  /// bar is what the rider sees. [criticalMetric] indexes the one the system may
-  /// show on its own when there is no room for three.
+  /// [steps] is what it shows later, by the moment each one begins. Android
+  /// freezes the app soon after it leaves the screen, so the native side shows
+  /// them by itself and takes the notification down at [endsAt]. The next post
+  /// replaces them.
   ///
   /// [channelName] / [channelDescription] name the notification channel in the
   /// app's language; without them Android uses the plugin's `strings.xml`,
   /// chosen by the phone language.
-  static Future<LiveUpdateResult> post({
-    required String title,
-    required String text,
-    required List<LiveUpdateSegment> segments,
-    required int progressMinutes,
-    List<int> transferPoints = const [],
-    String? chipText,
-    String? subText,
-    String? nowbarPrimary,
-    String? nowbarSecondary,
-    String? chipExpandedText,
-    DateTime? eta,
-    int transferColor = 0xFFF29D38,
-    String smallIcon = 'ic_stat_besserbahn',
-    List<LiveUpdateMetric> metrics = const [],
-    int criticalMetric = -1,
-    int titleSemantic = LiveUpdateSemantic.unspecified,
+  static Future<LiveUpdateResult> post(
+    LiveUpdateContent now, {
+    List<(DateTime, LiveUpdateContent)> steps = const [],
+    DateTime? endsAt,
     LiveUpdateStyle style = LiveUpdateStyle.auto,
     String? tripKey,
     String? channelName,
     String? channelDescription,
   }) async {
+    final common = {
+      'style': style.wire,
+      'tripKey': tripKey,
+      'channelName': channelName,
+      'channelDescription': channelDescription,
+      'endsAt': endsAt?.millisecondsSinceEpoch,
+    };
     try {
       final result = await _channel.invokeMapMethod<String, Object?>('post', {
-        'title': title,
-        'text': text,
-        'chipText': chipText,
-        'subText': subText,
-        'nowbarPrimary': nowbarPrimary,
-        'nowbarSecondary': nowbarSecondary,
-        'chipExpandedText': chipExpandedText,
-        'segments': [for (final s in segments) s.toMap()],
-        'points': transferPoints,
-        'transferColor': transferColor,
-        'progress': progressMinutes,
-        'etaEpochMillis': eta?.millisecondsSinceEpoch,
-        'smallIcon': smallIcon,
-        'metrics': [for (final m in metrics) m.toMap()],
-        'criticalMetric': criticalMetric,
-        'titleSemantic': titleSemantic,
-        'style': style.wire,
-        'tripKey': tripKey,
-        'channelName': channelName,
-        'channelDescription': channelDescription,
+        ...now.toMap(),
+        ...common,
+        'steps': jsonEncode([
+          for (final (from, content) in steps)
+            {
+              'from': from.millisecondsSinceEpoch,
+              ...content.toMap(),
+              ...common,
+            },
+        ]),
       });
       if (result == null) return LiveUpdateResult.none;
       return LiveUpdateResult(
@@ -273,6 +321,15 @@ class LiveUpdate {
       );
     } catch (_) {
       return LiveUpdateResult.none;
+    }
+  }
+
+  /// Show a Live Update again for a trip the rider had swiped away.
+  static Future<void> forgetDismissed() async {
+    try {
+      await _channel.invokeMethod<void>('forgetDismissed');
+    } catch (_) {
+      /* nothing remembered */
     }
   }
 

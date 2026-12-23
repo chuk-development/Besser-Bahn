@@ -1,11 +1,7 @@
 package dev.chuk.betterbahn.liveupdate
 
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.os.Build
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -32,6 +28,14 @@ class LiveUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
 
         /** Intent extra on the chip's tap: the key of the trip it shows. */
         const val EXTRA_TRIP_KEY = "dev.chuk.betterbahn.LIVE_TRIP_KEY"
+
+        /** The plugin of every engine in this process, all on the main thread. */
+        private val attached = mutableSetOf<LiveUpdatePlugin>()
+
+        /** Tells Dart, where it runs, that the Live Update was swiped away. */
+        fun notifyDismissed() {
+            for (plugin in attached) plugin.channel?.invokeMethod("onDismissed", null)
+        }
     }
 
     private var channel: MethodChannel? = null
@@ -45,39 +49,17 @@ class LiveUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
      */
     private var pendingTripKey: String? = null
 
-    /**
-     * Swiping a Live Update away has to stick — otherwise the next poll posts it
-     * again a minute later and the app is arguing with the rider. Registered at
-     * runtime rather than in the manifest on purpose: only the process that
-     * posted the Live Update can suppress the next one, and once that process is
-     * gone there is nothing left to suppress.
-     */
-    private val dismissReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == TripLiveUpdate.ACTION_DISMISSED) {
-                channel?.invokeMethod("onDismissed", null)
-            }
-        }
-    }
-
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val ctx = binding.applicationContext
         context = ctx
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
         }
-        val filter = IntentFilter(TripLiveUpdate.ACTION_DISMISSED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Our own delete intent is the only sender; exporting it would let
-            // any app on the device switch the trip display off.
-            ctx.registerReceiver(dismissReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            ctx.registerReceiver(dismissReceiver, filter)
-        }
+        attached += this
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        runCatching { binding.applicationContext.unregisterReceiver(dismissReceiver) }
+        attached -= this
         channel?.setMethodCallHandler(null)
         channel = null
         context = null
@@ -132,100 +114,32 @@ class LiveUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                 result.success(pendingTripKey)
                 pendingTripKey = null
             }
+            "forgetDismissed" -> {
+                LiveUpdateSchedule.forgetDismissed(ctx)
+                result.success(null)
+            }
             "cancel" -> {
+                LiveUpdateSchedule.clear(ctx)
                 TripLiveUpdate.cancel(ctx)
                 result.success(null)
             }
             "post" -> {
-                val posted = TripLiveUpdate.post(ctx, spec(ctx, call))
+                val args = call.arguments<Map<String, Any?>>() ?: emptyMap()
+                if (LiveUpdateSchedule.isDismissed(ctx, args["tripKey"] as? String)) {
+                    result.success(mapOf("promoted" to false, "style" to "dismissed"))
+                    return
+                }
+                val posted = TripLiveUpdate.post(ctx, LiveUpdateArgs.spec(ctx, args))
+                LiveUpdateSchedule.store(
+                    ctx,
+                    args["steps"] as? String,
+                    (args["endsAt"] as? Number)?.toLong() ?: 0L,
+                )
                 result.success(
                     mapOf("promoted" to posted.promoted, "style" to posted.style)
                 )
             }
             else -> result.notImplemented()
         }
-    }
-
-    private fun spec(ctx: Context, call: MethodCall): TripLiveUpdate.Spec {
-        val segments = (call.argument<List<Map<String, Any>>>("segments") ?: emptyList())
-            .map {
-                TripLiveUpdate.Segment(
-                    minutes = (it["minutes"] as? Number)?.toInt() ?: 1,
-                    color = (it["color"] as? Number)?.toInt() ?: 0xFF9AA0A6.toInt(),
-                )
-            }
-        val metrics = (call.argument<List<Map<String, Any?>>>("metrics") ?: emptyList())
-            .mapNotNull { metric(it) }
-
-        // Tapping the chip opens the app, which lands on the trip — the same
-        // place the ordinary trip notifications go.
-        val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-        val tripKey = call.argument<String>("tripKey")
-        val contentIntent = launch?.let {
-            if (!tripKey.isNullOrEmpty()) it.putExtra(EXTRA_TRIP_KEY, tripKey)
-            PendingIntent.getActivity(
-                ctx,
-                0,
-                it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-        val deleteIntent = PendingIntent.getBroadcast(
-            ctx,
-            0,
-            Intent(TripLiveUpdate.ACTION_DISMISSED).setPackage(ctx.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val iconName = call.argument<String>("smallIcon") ?: "ic_stat_besserbahn"
-        val iconRes = ctx.resources.getIdentifier(iconName, "drawable", ctx.packageName)
-
-        return TripLiveUpdate.Spec(
-            title = call.argument<String>("title") ?: "",
-            text = call.argument<String>("text") ?: "",
-            chipText = call.argument<String>("chipText"),
-            subText = call.argument<String>("subText"),
-            nowbarPrimary = call.argument<String>("nowbarPrimary"),
-            nowbarSecondary = call.argument<String>("nowbarSecondary"),
-            chipExpandedText = call.argument<String>("chipExpandedText"),
-            segments = segments,
-            transferPoints = call.argument<List<Int>>("points") ?: emptyList(),
-            transferColor =
-                call.argument<Number>("transferColor")?.toInt() ?: 0xFFF29D38.toInt(),
-            progressMinutes = call.argument<Number>("progress")?.toInt() ?: 0,
-            etaEpochMillis = call.argument<Number>("etaEpochMillis")?.toLong(),
-            smallIconRes = if (iconRes != 0) iconRes else android.R.drawable.stat_notify_chat,
-            contentIntent = contentIntent,
-            deleteIntent = deleteIntent,
-            metrics = metrics,
-            criticalMetric = call.argument<Number>("criticalMetric")?.toInt() ?: -1,
-            titleSemantic = call.argument<Number>("titleSemantic")?.toInt()
-                ?: SemanticStyle.UNSPECIFIED,
-            channelName = call.argument<String>("channelName"),
-            channelDescription = call.argument<String>("channelDescription"),
-            style = when (call.argument<String>("style")) {
-                "progress" -> TripLiveUpdate.StyleMode.PROGRESS
-                "metric" -> TripLiveUpdate.StyleMode.METRIC
-                else -> TripLiveUpdate.StyleMode.AUTO
-            },
-        )
-    }
-
-    private fun metric(map: Map<String, Any?>): TripLiveUpdate.Metric? {
-        val label = map["label"] as? String ?: return null
-        val kind = when (map["kind"] as? String) {
-            "count" -> TripLiveUpdate.MetricKind.COUNT
-            "clock" -> TripLiveUpdate.MetricKind.CLOCK
-            "text" -> TripLiveUpdate.MetricKind.TEXT
-            else -> return null
-        }
-        return TripLiveUpdate.Metric(
-            label = label,
-            kind = kind,
-            number = (map["number"] as? Number)?.toInt() ?: 0,
-            text = map["text"] as? String,
-            unit = map["unit"] as? String,
-            semanticStyle = (map["semantic"] as? Number)?.toInt() ?: SemanticStyle.UNSPECIFIED,
-        )
     }
 }

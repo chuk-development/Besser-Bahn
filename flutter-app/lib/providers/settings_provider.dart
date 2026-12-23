@@ -90,6 +90,21 @@ class AppSettings {
   /// instead of the minutes (#76). Off by default → minutes.
   final bool liveChipStops;
 
+  /// Ping 5 minutes before the first departure, with the platform.
+  final bool boardingReminder;
+
+  /// The early "In 10 Minuten bist du da" ping, besides the one right before
+  /// getting off.
+  final bool arrivalNotice;
+
+  /// Ping when something changes on the running trip: a delay, another
+  /// platform, a change at risk.
+  final bool liveAlerts;
+
+  /// The ongoing notification of the running trip with its status-bar chip.
+  /// Everything else keeps working without it (#139).
+  final bool liveUpdateEnabled;
+
   /// Ask GitHub once a day whether a newer release exists. On by default for
   /// direct installs, and silently skipped for store installs (an F-Droid
   /// client updates the app itself). Nothing about the device or the rider is
@@ -117,6 +132,10 @@ class AppSettings {
     this.partyCustomized = false,
     this.plainLanguage = false,
     this.liveChipStops = false,
+    this.boardingReminder = true,
+    this.arrivalNotice = true,
+    this.liveAlerts = true,
+    this.liveUpdateEnabled = true,
     this.updateCheckEnabled = true,
     this.themeMode = AppThemeMode.system,
   });
@@ -139,6 +158,10 @@ class AppSettings {
     bool? partyCustomized,
     bool? plainLanguage,
     bool? liveChipStops,
+    bool? boardingReminder,
+    bool? arrivalNotice,
+    bool? liveAlerts,
+    bool? liveUpdateEnabled,
     bool? updateCheckEnabled,
     AppThemeMode? themeMode,
   }) {
@@ -160,6 +183,10 @@ class AppSettings {
       partyCustomized: partyCustomized ?? this.partyCustomized,
       plainLanguage: plainLanguage ?? this.plainLanguage,
       liveChipStops: liveChipStops ?? this.liveChipStops,
+      boardingReminder: boardingReminder ?? this.boardingReminder,
+      arrivalNotice: arrivalNotice ?? this.arrivalNotice,
+      liveAlerts: liveAlerts ?? this.liveAlerts,
+      liveUpdateEnabled: liveUpdateEnabled ?? this.liveUpdateEnabled,
       updateCheckEnabled: updateCheckEnabled ?? this.updateCheckEnabled,
       themeMode: themeMode ?? this.themeMode,
     );
@@ -215,6 +242,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
         partyCustomized: prefs.getBool('partyCustomized') ?? false,
         plainLanguage: prefs.getBool('plainLanguage') ?? false,
         liveChipStops: prefs.getBool('liveChipStops') ?? false,
+        boardingReminder: prefs.getBool('boardingReminder') ?? true,
+        arrivalNotice: prefs.getBool('arrivalNotice') ?? true,
+        liveAlerts: prefs.getBool('liveAlerts') ?? true,
+        liveUpdateEnabled: prefs.getBool('liveUpdateEnabled') ?? true,
         updateCheckEnabled: prefs.getBool('updateCheckEnabled') ?? true,
         themeMode: AppThemeMode.fromName(
           rawThemeMode is String ? rawThemeMode : null,
@@ -262,6 +293,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
       await prefs.setBool('partyCustomized', snapshot.partyCustomized);
       await prefs.setBool('plainLanguage', snapshot.plainLanguage);
       await prefs.setBool('liveChipStops', snapshot.liveChipStops);
+      await prefs.setBool('boardingReminder', snapshot.boardingReminder);
+      await prefs.setBool('arrivalNotice', snapshot.arrivalNotice);
+      await prefs.setBool('liveAlerts', snapshot.liveAlerts);
+      await prefs.setBool('liveUpdateEnabled', snapshot.liveUpdateEnabled);
       await prefs.setBool('updateCheckEnabled', snapshot.updateCheckEnabled);
       await prefs.setString('themeMode', snapshot.themeMode.name);
     });
@@ -284,6 +319,18 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setLiveChipStops(bool value) =>
       _update((s) => s.copyWith(liveChipStops: value));
+
+  void setBoardingReminder(bool value) =>
+      _update((s) => s.copyWith(boardingReminder: value));
+
+  void setArrivalNotice(bool value) =>
+      _update((s) => s.copyWith(arrivalNotice: value));
+
+  void setLiveAlerts(bool value) =>
+      _update((s) => s.copyWith(liveAlerts: value));
+
+  void setLiveUpdateEnabled(bool value) =>
+      _update((s) => s.copyWith(liveUpdateEnabled: value));
 
   void setUpdateCheckEnabled(bool value) {
     if (!value) UpdateCheckService.available.value = null;

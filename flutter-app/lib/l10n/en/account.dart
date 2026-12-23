@@ -169,6 +169,18 @@ const Map<String, String> enAccount = {
   'Kurz bevor dein Anschluss abfährt — mit Gleis & Übergang.':
       'Shortly before your connecting train leaves, with platform & walk.',
   'Ankunfts-Wecker': 'Arrival alarm',
+  'Gleich Abfahrt': 'Departing soon',
+  '5 Min vor Abfahrt noch einmal erinnern — mit Gleis.':
+      'One more reminder 5 min before departure, with the platform.',
+  'Schon 10 Min vorher': 'Also 10 min before',
+  'Aus: nur der eine Hinweis kurz vor dem Ausstieg.':
+      'Off: only the one reminder just before you get off.',
+  'Änderungen unterwegs': 'Changes on the way',
+  'Verspätung, Gleiswechsel, Ausfall oder gefährdeter Anschluss auf der laufenden Reise.':
+      'Delay, platform change, cancellation or a connection at risk on the running journey.',
+  'Live-Anzeige': 'Live display',
+  'Dauerbenachrichtigung der laufenden Reise mit Chip in der Statusleiste (ab Android 16).':
+      'Ongoing notification of the running journey with a chip in the status bar (Android 16 and later).',
   '10 Min und 5 Min vor Ankunft erinnern (vibriert) — damit du deinen Halt nicht verschläfst.':
       'Reminds you 10 min and 5 min before arrival (vibrates), so you do not sleep past your stop.',
   'Laut klingeln': 'Ring loudly',

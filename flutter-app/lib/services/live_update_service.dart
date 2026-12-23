@@ -57,8 +57,16 @@ class LiveUpdateService {
   static void invalidateSupport() => _supported = null;
 
   /// Called when a new trip starts being tracked: a fresh trip may be shown
-  /// again even if the previous one was dismissed.
+  /// again even if the previous one was dismissed. The native side remembers
+  /// the swiped trip by its key, so a restart of the app does not bring that
+  /// one back.
   static void reset() => _dismissed = false;
+
+  /// The rider switched the Live Update on: show it, swiped away or not.
+  static Future<void> allowAgain() async {
+    _dismissed = false;
+    await LiveUpdate.forgetDismissed();
+  }
 
   /// Post/refresh the Live Update for [journey] as of [now].
   ///
@@ -108,65 +116,12 @@ class LiveUpdateService {
       return false;
     }
 
-    final line = trip.currentLeg?.line?.name ?? tr('Reise');
-    // Where this leg is headed — "ERX 83 → Lüneburg" reads like a train, not a
-    // code, and tells the rider more than the line number alone.
-    final dest = trip.currentLeg?.destination.name;
-    final head = (dest != null && dest.isNotEmpty) ? '$line → $dest' : line;
-    final delay = trip.delayMinutes;
-    final title = trip.cancelled
-        ? tr('{head} · fällt aus', {'head': head})
-        : delay > 0
-        ? tr('{head} · +{min} min', {'head': head, 'min': delay})
-        : head;
-    final semantic = trip.cancelled
-        ? LiveUpdateSemantic.danger
-        : delay > 0
-        ? LiveUpdateSemantic.caution
-        : LiveUpdateSemantic.safe;
-
+    final content = _content(journey, trip, at);
     try {
       final result = await LiveUpdate.post(
-        title: title,
-        // A train glyph, not the app logo — and a train-with-warning when the
-        // trip is late or cancelled, so the status-bar icon itself carries the
-        // state (#76).
-        smallIcon: (trip.cancelled || trip.delayMinutes > 0)
-            ? 'ic_stat_train_alert'
-            : 'ic_stat_train',
-        // Under the bar: the live pulse — the next stop with a countdown, which
-        // is what tells the rider the train is moving and how far the next stop
-        // is.
-        text: _liveLine(trip, at),
-        // The small header line: the rider's own milestones — where they get off
-        // THIS train (with Gleis) and where the whole journey ends.
-        subText: _journeyLine(trip, journey, at),
-        // The tiny status-bar chip: delay when late, else minutes to next stop.
-        chipText: _chip(trip, at),
-        // Concise, purpose-built lines for Samsung's Now Bar so One UI doesn't
-        // cram the dense shade content into the pill (cluttered/truncated, #76).
-        nowbarPrimary: _nowbarPrimary(trip),
-        nowbarSecondary: _nowbarSecondary(trip, at),
-        chipExpandedText: _nowbarPrimary(trip),
-        segments: [
-          for (final s in trip.segments)
-            LiveUpdateSegment(minutes: s.minutes, color: s.color),
-        ],
-        transferPoints: trip.transferPoints,
-        progressMinutes: trip.progressMinutes,
-        // The big countdown runs to the rider's OWN stop — where they get off
-        // THIS train (their transfer, or the final exit) — not the far end of
-        // the whole journey. "Wann ist mein Halt" is the question it answers.
-        // On the platform it counts to the departure instead — "in 21 Min"
-        // written into the text went stale the moment Android froze the app,
-        // a system countdown never does (#129).
-        eta: _countdownTarget(trip, at),
-        transferColor: LiveTripColors.transfer,
-        titleSemantic: semantic,
-        metrics: _metrics(trip, semantic, at),
-        // The delay is what the rider is actually anxious about; when the system
-        // has room for only one figure, that is the one.
-        criticalMetric: 0,
+        content,
+        steps: _steps(journey, at, trip.arrival),
+        endsAt: trip.arrival,
         style: preferredStyle,
         // A tap opens THIS trip at the train you are on (see app.dart).
         tripKey: tripKey,
@@ -180,7 +135,7 @@ class LiveUpdateService {
       // seeing in the log.
       final live = await LiveUpdate.isPromoted();
       AppLog.log(
-        'live update [${result.style}]: "${AppLog.pii(title, 'Text')}" · ${trip.segments.length} '
+        'live update [${result.style}]: "${AppLog.pii(content.title, 'Text')}" · ${trip.segments.length} '
         'Etappen, ${trip.transferPoints.length} Umstiege · '
         'post.promoted=${result.promoted}, system.promoted=$live',
         tag: 'notify',
@@ -190,6 +145,109 @@ class LiveUpdateService {
       AppLog.log('live update: POST fehlgeschlagen — $e', tag: 'notify');
       return false;
     }
+  }
+
+  /// What the Live Update says about [journey] at [at].
+  static LiveUpdateContent _content(
+    Journey journey,
+    LiveTripSummary trip,
+    DateTime at,
+  ) {
+    final line = trip.currentLeg?.line?.name ?? tr('Reise');
+    // Where this leg is headed — "ERX 83 → Lüneburg" reads like a train, not a
+    // code, and tells the rider more than the line number alone.
+    final dest = trip.currentLeg?.destination.name;
+    final head = (dest != null && dest.isNotEmpty) ? '$line → $dest' : line;
+    final delay = trip.delayMinutes;
+    final semantic = trip.cancelled
+        ? LiveUpdateSemantic.danger
+        : delay > 0
+        ? LiveUpdateSemantic.caution
+        : LiveUpdateSemantic.safe;
+    return LiveUpdateContent(
+      title: trip.cancelled
+          ? tr('{head} · fällt aus', {'head': head})
+          : delay > 0
+          ? tr('{head} · +{min} min', {'head': head, 'min': delay})
+          : head,
+      // A train glyph, not the app logo — and a train-with-warning when the
+      // trip is late or cancelled, so the status-bar icon itself carries the
+      // state (#76).
+      smallIcon: (trip.cancelled || delay > 0)
+          ? 'ic_stat_train_alert'
+          : 'ic_stat_train',
+      // Under the bar: the live pulse — the departure, or the next stop.
+      text: _liveLine(trip, at),
+      // The small header line: the rider's own milestones — where they get off
+      // THIS train (with Gleis) and where the whole journey ends.
+      subText: _journeyLine(trip, journey, at),
+      chipText: _chip(trip, at),
+      // Concise, purpose-built lines for Samsung's Now Bar so One UI doesn't
+      // cram the dense shade content into the pill (cluttered/truncated, #76).
+      nowbarPrimary: _nowbarPrimary(trip),
+      nowbarSecondary: _nowbarSecondary(trip, at),
+      chipExpandedText: _nowbarPrimary(trip),
+      segments: [
+        for (final s in trip.segments)
+          LiveUpdateSegment(minutes: s.minutes, color: s.color),
+      ],
+      transferPoints: trip.transferPoints,
+      progressMinutes: trip.progressMinutes,
+      // The big countdown runs to the rider's OWN stop — where they get off
+      // THIS train (their transfer, or the final exit) — not the far end of
+      // the whole journey. "Wann ist mein Halt" is the question it answers.
+      // On the platform it counts to the departure instead — "in 21 Min"
+      // written into the text went stale the moment Android froze the app,
+      // a system countdown never does (#129).
+      eta: _countdownTarget(trip, at),
+      transferColor: LiveTripColors.transfer,
+      titleSemantic: semantic,
+      metrics: _metrics(trip, semantic, at),
+      // The delay is what the rider is actually anxious about; when the system
+      // has room for only one figure, that is the one.
+      criticalMetric: 0,
+    );
+  }
+
+  /// The minutes before getting off in which the chip counts down even on a
+  /// late train: by then "umsteigen in 4 Min" matters more than "+12" (#139).
+  static const _exitSoon = Duration(minutes: 10);
+
+  /// What the Live Update will say later on this trip, if nothing changes.
+  ///
+  /// One step per departure, arrival and stop on the way, and one every few
+  /// minutes in between so the train moves along the bar. Android shows them
+  /// while the app is frozen (#138); each poll sends a fresh set.
+  static List<(DateTime, LiveUpdateContent)> _steps(
+    Journey journey,
+    DateTime now,
+    DateTime? end,
+  ) {
+    if (end == null) return const [];
+    final moments = <DateTime>{};
+    for (final leg in journey.legs) {
+      if (leg.isWalking) continue;
+      final arrival = leg.arrival ?? leg.plannedArrival;
+      moments.addAll([
+        ?(leg.departure ?? leg.plannedDeparture),
+        ?arrival,
+        ?arrival?.subtract(_exitSoon),
+        for (final s in leg.stopovers) ?(s.arrival ?? s.departure),
+      ]);
+    }
+    final left = end.difference(now);
+    final every = Duration(minutes: (left.inMinutes / 40).ceil().clamp(5, 60));
+    for (var t = now.add(every); t.isBefore(end); t = t.add(every)) {
+      moments.add(t);
+    }
+    final ahead = [
+      for (final t in moments)
+        if (t.isAfter(now) && t.isBefore(end)) t,
+    ]..sort();
+    return [
+      for (final t in ahead)
+        (t, _content(journey, summariseTrip(journey, t), t)),
+    ];
   }
 
   /// The three figures the Android 17 template shows. Ignored below it, so the
@@ -262,7 +320,7 @@ class LiveUpdateService {
       // Clock times only: the text is frozen between polls (and for good once
       // Android stops the app), so "in 21 Min" turned into a lie. The system
       // countdown ([_countdownTarget]) carries the relative time (#129).
-      final gleis = _platformSuffix(leg.departurePlatform);
+      final gleis = _platformSuffix(_boardingPlatform(leg));
       return tr('Abfahrt {time} ab {station}', {
             'time': departure.hhmm,
             'station': leg.origin.name,
@@ -321,20 +379,37 @@ class LiveUpdateService {
       ? tr(' · Gleis {platform}', {'platform': gleis})
       : '';
 
-  /// The tiny status-bar chip (also the Samsung Now Bar's collapsed pill): the
-  /// delay when late, otherwise the minutes to the rider's OWN exit — "Zeit bis
-  /// zum Ausstieg", the number they actually care about (#76). Always something
-  /// useful in ~4 characters.
+  static String? _boardingPlatform(JourneyLeg leg) =>
+      leg.departurePlatform ?? leg.plannedDeparturePlatform;
+
+  /// The tiny status-bar chip (also the Samsung Now Bar's collapsed pill): what
+  /// the rider needs at this moment, in about four characters.
+  ///
+  ///  - changing trains: the platform to go to (#139)
+  ///  - waiting for the first train: the system counts down to the departure
+  ///  - riding: the delay when late, else the time to the exit (#76). In the
+  ///    last minutes always the time.
   static String? _chip(LiveTripSummary trip, DateTime now) {
     if (trip.cancelled) return 'X';
-    if (trip.delayMinutes > 0) return '+${trip.delayMinutes}';
-    if (chipShowsStops) {
+    final leg = trip.currentLeg;
+    if (trip.changing && leg != null) {
+      final platform = _boardingPlatform(leg);
+      if (platform != null && platform.isNotEmpty) {
+        return tr('Gl. {platform}', {'platform': platform});
+      }
+    }
+    final exit = _myStopArrival(trip);
+    final departure = leg?.departure ?? leg?.plannedDeparture;
+    final riding = departure == null || !now.isBefore(departure);
+    final exitSoon =
+        riding && exit != null && exit.difference(now) <= _exitSoon;
+    if (trip.delayMinutes > 0 && !exitSoon) return '+${trip.delayMinutes}';
+    if (chipShowsStops && riding) {
       final n = _stopsToExit(trip, now);
       return (n != null && n > 0) ? tr('{n} Hlt', {'n': n}) : null;
     }
-    // Minutes to the exit: left to the system, which counts down to the same
-    // stop by itself (see [_countdownTarget]); a number written here froze
-    // with the app (#129).
+    // Minutes: left to the system, which counts down by itself (see
+    // [_countdownTarget]); a number written here froze with the app (#129).
     return null;
   }
 

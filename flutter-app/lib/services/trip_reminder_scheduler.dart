@@ -49,6 +49,8 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    bool boardingReminder = true,
+    bool arrivalNotice = true,
     List<TripReminder> extra = const [],
     Set<String> ownDepartureKeys = const {},
   }) async {
@@ -72,6 +74,8 @@ class TripReminderScheduler {
       transferAlerts: transferAlerts,
       arrivalAlert: arrivalAlert,
       arrivalAlarmSound: arrivalAlarmSound,
+      boardingReminder: boardingReminder,
+      arrivalNotice: arrivalNotice,
       now: now,
       alreadyFired: fired,
       extra: extra,
@@ -134,6 +138,8 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    bool boardingReminder = true,
+    bool arrivalNotice = true,
     List<TripReminder> extra = const [],
     Set<String> ownDepartureKeys = const {},
     DateTime? now,
@@ -165,6 +171,8 @@ class TripReminderScheduler {
         transferAlerts: departures && transferAlerts,
         arrivalAlert: arrivalAlert,
         arrivalAlarmSound: arrivalAlarmSound,
+        boardingReminder: boardingReminder,
+        arrivalNotice: arrivalNotice,
       );
       reminders.addAll([for (final r in own) r.withTripKey(saved.key)]);
     }
@@ -183,16 +191,29 @@ class TripReminderScheduler {
     required bool transferAlerts,
     required bool arrivalAlert,
     required bool arrivalAlarmSound,
+    required bool boardingReminder,
+    required bool arrivalNotice,
   }) {
     final out = <TripReminder>[];
     final transit = journey.legs.where((l) => !l.isWalking).toList();
     if (transit.isEmpty) return out;
 
     if (departureReminders) {
-      _addDepartureReminders(out, transit, leadMinutes, transferAlerts);
+      _addDepartureReminders(
+        out,
+        transit,
+        leadMinutes,
+        transferAlerts: transferAlerts,
+        boardingReminder: boardingReminder,
+      );
     }
     if (arrivalAlert) {
-      _addArrivalReminders(out, transit, arrivalAlarmSound);
+      _addArrivalReminders(
+        out,
+        transit,
+        alarmSound: arrivalAlarmSound,
+        notice: arrivalNotice,
+      );
     }
     return out;
   }
@@ -200,9 +221,10 @@ class TripReminderScheduler {
   static void _addDepartureReminders(
     List<TripReminder> out,
     List<JourneyLeg> transit,
-    int leadMinutes,
-    bool transferAlerts,
-  ) {
+    int leadMinutes, {
+    required bool transferAlerts,
+    required bool boardingReminder,
+  }) {
     final first = transit.first;
     // Live first: the trip handed in carries the tracker's times (#129).
     final dep = first.departure ?? first.plannedDeparture;
@@ -227,7 +249,7 @@ class TripReminderScheduler {
     );
 
     // Boarding — 5 min before. Skipped if the lead is already ≤5 (would dupe).
-    if (leadMinutes > 5) {
+    if (boardingReminder && leadMinutes > 5) {
       out.add(
         TripReminder(
           when: dep.subtract(const Duration(minutes: 5)),
@@ -281,40 +303,54 @@ class TripReminderScheduler {
   /// (live if we have it, else planned), so it's planned offline like every
   /// other reminder; the [sync] filter drops any leg that's already < 10 / < 5
   /// min out.
+  ///
+  /// Both only make sense on board. On a four-minute bus ride they used to ring
+  /// before the bus had even left, three pings within eight minutes (#139). The
+  /// early one is dropped there, and the last one rings halfway.
   static void _addArrivalReminders(
     List<TripReminder> out,
-    List<JourneyLeg> transit,
-    bool alarmSound,
-  ) {
+    List<JourneyLeg> transit, {
+    required bool alarmSound,
+    required bool notice,
+  }) {
     final last = transit.last;
     final arr = last.arrival ?? last.plannedArrival;
     if (arr == null) return;
+    final boarding = last.departure ?? last.plannedDeparture;
+    final ride = boarding == null ? null : arr.difference(boarding).inMinutes;
     final dest = last.destination.name;
     final plat = last.arrivalPlatform ?? last.plannedArrivalPlatform;
 
-    out.add(
-      TripReminder(
-        when: arr.subtract(const Duration(minutes: _arrivalNoticeMinutes)),
-        slot: 'arrive',
-        title: tr('In {min} Minuten bist du da', {
-          'min': _arrivalNoticeMinutes,
-        }),
-        body: tr('Ankunft {station} um {time}{platform}.', {
-          'station': dest,
-          'time': '${arr.hhmm}${_delayNote(last.arrivalDelay)}',
-          'platform': _platform(plat),
-        }),
-      ),
-    );
+    if (notice && (ride == null || ride > _arrivalNoticeMinutes)) {
+      out.add(
+        TripReminder(
+          when: arr.subtract(const Duration(minutes: _arrivalNoticeMinutes)),
+          slot: 'arrive',
+          title: tr('In {min} Minuten bist du da', {
+            'min': _arrivalNoticeMinutes,
+          }),
+          body: tr('Ankunft {station} um {time}{platform}.', {
+            'station': dest,
+            'time': '${arr.hhmm}${_delayNote(last.arrivalDelay)}',
+            'platform': _platform(plat),
+          }),
+        ),
+      );
+    }
 
+    final before = ride == null || ride > _arrivalAlarmMinutes
+        ? _arrivalAlarmMinutes
+        : ride ~/ 2;
+    // A ride of a minute or two: getting off needs no reminder.
+    if (before < 1) return;
     out.add(
       TripReminder(
-        when: arr.subtract(const Duration(minutes: _arrivalAlarmMinutes)),
+        when: arr.subtract(Duration(minutes: before)),
         slot: 'exit',
         title: alarmSound
             ? tr('Aufwachen — {station} in {min} Min', {
                 'station': dest,
-                'min': _arrivalAlarmMinutes,
+                'min': before,
               })
             : tr('Gleich aussteigen: {station}', {'station': dest}),
         body: tr('Ankunft um {time}{platform} — mach dich fertig.', {
