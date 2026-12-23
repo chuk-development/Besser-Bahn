@@ -405,6 +405,7 @@ class TileCache {
 
   static Widget _vectorLayer() => TileLayer(
     tileProvider: _basemap!,
+    tileUpdateTransformer: settledTileUpdates(),
     maxZoom: 20,
     maxNativeZoom: 20,
     evictErrorTileStrategy: EvictErrorTileStrategy.notVisible,
@@ -416,6 +417,7 @@ class TileCache {
     subdomains: const ['a', 'b', 'c', 'd'],
     userAgentPackageName: 'de.chuk.besserebahn',
     tileProvider: provider(),
+    tileUpdateTransformer: settledTileUpdates(),
     maxZoom: 20,
     evictErrorTileStrategy: EvictErrorTileStrategy.notVisible,
     errorImage: MemoryImage(_transparentTile),
@@ -425,6 +427,43 @@ class TileCache {
     },
   );
 }
+
+/// Tile updates for every map layer: each camera move at once, and the last one
+/// again when the camera rests.
+///
+/// flutter_map can throw away tiles it has just loaded: its clean-up runs on a
+/// timer and looks at the camera of the last *drawn* frame. If fingers move the
+/// map between that frame and the timer, the new tiles count as out of view.
+/// The next frame puts empty ones in their place, and nothing loads those until
+/// the rider moves the map again. The slower the phone, the more often. The
+/// repeated update loads them.
+///
+/// With [minZoom], moves below it never reach the layer, so it creates no tiles
+/// for them.
+TileUpdateTransformer settledTileUpdates({double minZoom = 0}) =>
+    StreamTransformer.fromBind((moves) {
+      Timer? rest;
+      StreamSubscription<TileUpdateEvent>? source;
+      late final StreamController<TileUpdateEvent> updates;
+      updates = StreamController(
+        sync: true,
+        onListen: () => source = moves.listen((move) {
+          if (move.wasTriggeredByTap()) return;
+          rest?.cancel();
+          if (move.zoom < minZoom) return;
+          updates.add(move);
+          rest = Timer(
+            const Duration(milliseconds: 250),
+            () => updates.add(move),
+          );
+        }, onDone: () => updates.close()),
+        onCancel: () {
+          rest?.cancel();
+          return source?.cancel();
+        },
+      );
+      return updates.stream;
+    });
 
 /// Wraps a tile provider with [TileCache]'s circuit breaker: while tripped
 /// (a tile host is hammering-unreachable) it serves a transparent tile instantly
@@ -510,6 +549,15 @@ class _DiskTileImage extends ImageProvider<_DiskTileImage> {
     );
   }
 
+  /// A request that hangs is given up and sent once more. Without a limit a
+  /// stuck connection kept its tile empty for as long as the map was open.
+  Future<http.Response> _get() {
+    Future<http.Response> send() => client
+        .get(Uri.parse(url), headers: headers)
+        .timeout(const Duration(seconds: 10));
+    return send().onError((_, _) => send());
+  }
+
   Future<ui.Codec> _loadBytes(ImageDecoderCallback decode) async {
     // 1) fresh disk hit, read straight into engine memory
     if (persist) {
@@ -524,7 +572,7 @@ class _DiskTileImage extends ImageProvider<_DiskTileImage> {
     }
     // 2) network
     try {
-      final resp = await client.get(Uri.parse(url), headers: headers);
+      final resp = await _get();
       if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
         final codec = await decode(
           await ui.ImmutableBuffer.fromUint8List(resp.bodyBytes),

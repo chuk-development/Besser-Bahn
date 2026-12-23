@@ -16,6 +16,20 @@ The first run after an install has a cold tile cache, the second a warm one.
 `tilesReadyMs: -1` means that tiles were still missing after 12 s; `MAPSTATE`
 then names them. `started=null` there means flutter_map never asked for the tile.
 
+### Results 2026-12-23 (pve emulator, software GPU, warm cache)
+
+Whole ICE run Hamburg–München, 8000 track points. "Before" is 2.10.0 plus the
+freeze fix of #137; 2.10.0 itself hung for more than two minutes on opening.
+UI time is the sum over the phase. Raster times are left out: the emulator
+draws in software. One run each on a busy host, so read them as a magnitude.
+
+| | before | now |
+|---|---|---|
+| UI time, 10 drags | 1560 ms | 222 ms |
+| UI time, 10 pinches + 4 drags | 1179 ms | 355 ms |
+| frames in 5 s without touching | 90 | 0 |
+| longest block while dragging | 85 ms | 47 ms |
+
 
 Frame and memory benchmark for the app's maps. It connects to a running
 **profile** build over the Dart VM service, records for N seconds while the map

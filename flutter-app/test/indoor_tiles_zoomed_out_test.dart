@@ -5,7 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'package:besser_bahn/widgets/app_map.dart';
+import 'package:besser_bahn/core/tile_cache.dart';
 
 final _pixel = MemoryImage(
   base64Decode(
@@ -67,7 +67,10 @@ void main() {
   testWidgets('zooming out to a whole route creates no indoor tiles', (
     tester,
   ) async {
-    expect(await _tilesCreatedByZoomingOut(tester, indoorTileUpdates(14)), 0);
+    expect(
+      await _tilesCreatedByZoomingOut(tester, settledTileUpdates(minZoom: 14)),
+      0,
+    );
   });
 
   testWidgets('flutter_map alone floods: the guard is still needed', (

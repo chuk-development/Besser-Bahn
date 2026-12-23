@@ -175,9 +175,12 @@ class TripLiveUpdateTest {
     }
 
     @Test
-    fun `an eta inside the next minute is not a countdown either`() {
-        val n = build(spec(eta = now + 30_000L)).notification
-        assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    fun `the last minute still counts down, the last seconds do not`() {
+        // The next step takes over at zero; a chronometer would count below it.
+        val lastMinute = build(spec(eta = now + 30_000L)).notification
+        assertTrue(lastMinute.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        val lastSeconds = build(spec(eta = now + 3_000L)).notification
+        assertFalse(lastSeconds.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
     }
 
     @Test

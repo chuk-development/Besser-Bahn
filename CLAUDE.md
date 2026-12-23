@@ -137,8 +137,12 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
 - **OpenFreeMap-Kachel-URL enthält das Build-Datum** (`planet/20261220_…/`),
   alte Builds werden gelöscht. Der Stil kommt zuerst von Platte, darum holt
   `refreshSources()` bei 404 oder nach einem Tag die neue Adresse.
-- **flutter_map 8.3.0** lud beim Doppeltipp-Ziehen-Zoom keine Kacheln (weiße
-  Karte), darum mindestens 8.3.2.
+- **flutter_map lässt Kacheln leer:** Sein Aufräum-Timer rechnet mit der
+  Kamera des zuletzt gezeichneten Bildes und wirft bei langsamen Frames gerade
+  geladene Kacheln weg; danach lädt sie niemand. Darum braucht jede
+  `TileLayer` `settledTileUpdates()` (`tile_cache.dart`), Nachweis in
+  `test/settled_tiles_test.dart`. 8.3.0 lud außerdem beim
+  Doppeltipp-Ziehen-Zoom nichts, darum mindestens 8.3.2.
 - **Störungen unterwegs (2026-11-13):** Der Live-Tracker
   (`live_trip_provider.dart`) sucht bei „Halt entfällt“ oder verpasstem
   Anschluss selbst den Ersatz (`_offerReplacement`, `pickReplacement`) und
