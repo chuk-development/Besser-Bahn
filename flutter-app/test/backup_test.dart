@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:besser_bahn/core/backup.dart';
+import 'package:besser_bahn/services/backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The encrypted local backup (#72). Everything here is about the two ways a
 /// backup can hurt: silently failing to restore, and opening for someone who
@@ -82,5 +84,41 @@ void main() {
       Backup.fileNameFor(DateTime(2026, 8, 5)),
       'besser-bahn-2026-08-05.bbbk',
     );
+  });
+
+  group('BackupService themeMode', () {
+    test('collects and restores themeMode when present', () async {
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({'themeMode': 'amoled'});
+
+      final service = BackupService();
+      final collected = await service.collect();
+      expect((collected['values'] as Map)['themeMode'], 'amoled');
+
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({});
+      final bytes = await Backup.encrypt(collected, 'test-pw', iterations: 1000);
+      await service.restore(bytes, 'test-pw');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('themeMode'), 'amoled');
+    });
+
+    test('restores legacy backup without themeMode cleanly', () async {
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({});
+
+      final service = BackupService();
+      final bytes = await Backup.encrypt(
+        {'values': {'age': 30}},
+        'test-pw',
+        iterations: 1000,
+      );
+      await service.restore(bytes, 'test-pw');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('age'), 30);
+      expect(prefs.getString('themeMode'), isNull);
+    });
   });
 }
