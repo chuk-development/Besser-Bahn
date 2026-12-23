@@ -2,25 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
-	<!-- "Mein Standort" on the Bahnhofskarte: show the user's position and the
-	     direction toward their boarding Gleis. -->
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Zeigt deinen Standort auf der Bahnhofskarte, damit du siehst, wo du bist und in welche Richtung dein Gleis liegt.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Begleitet deine aktivierte Reise im Hintergrund, warnt vor dem Ausstieg und erkennt mögliche ungemeldete Verspätungen.</string>
-	<key>NSMotionUsageDescription</key>
-	<string>Erkennt stromsparend, ob du dich während einer aktivierten Reise bewegst.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>location</string>
-		<string>fetch</string>
-	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>io.rezivure.libre_location.heartbeat</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Besser Bahn</string>
 	<key>CFBundleExecutable</key>
@@ -37,10 +26,58 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<!-- OAuth callback scheme for flutter_web_auth_2 (Träwelling login). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.chuk.betterbahn.oauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>besserbahn</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Begleitet deine aktivierte Reise im Hintergrund, warnt vor dem Ausstieg und erkennt mögliche ungemeldete Verspätungen.</string>
+	<!-- "Mein Standort" on the Bahnhofskarte: show the user's position and the
+	     direction toward their boarding Gleis. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Zeigt deinen Standort auf der Bahnhofskarte, damit du siehst, wo du bist und in welche Richtung dein Gleis liegt.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Erkennt stromsparend, ob du dich während einer aktivierten Reise bewegst.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>FlutterSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -57,22 +94,6 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>UIApplicationSupportsIndirectInputEvents</key>
-	<true/>
-	<!-- OAuth callback scheme for flutter_web_auth_2 (Träwelling login). -->
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>dev.chuk.betterbahn.oauth</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>besserbahn</string>
-			</array>
-		</dict>
 	</array>
 </dict>
 </plist>
