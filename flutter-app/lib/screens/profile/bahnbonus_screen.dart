@@ -267,7 +267,11 @@ class _DigitalCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              _AztecBox(data: loyalty.cardPayload, size: 104),
+              _AztecBox(
+                data: loyalty.cardPayload,
+                size: 104,
+                layers: BbLoyalty.cardLayers,
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -283,7 +287,7 @@ class _DigitalCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _grouped(loyalty.accountNumber),
+                      _grouped(loyalty.memberNumber),
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: Colors.white,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -318,10 +322,14 @@ class _DigitalCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _AztecBox(data: loyalty.cardPayload, size: 240),
+              _AztecBox(
+                data: loyalty.cardPayload,
+                size: 240,
+                layers: BbLoyalty.cardLayers,
+              ),
               const SizedBox(height: 16),
               SelectableText(
-                _grouped(loyalty.accountNumber),
+                _grouped(loyalty.memberNumber),
                 style: const TextStyle(
                   color: Colors.black,
                   fontSize: 20,
@@ -331,7 +339,7 @@ class _DigitalCard extends StatelessWidget {
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: loyalty.accountNumber));
+                  Clipboard.setData(ClipboardData(text: loyalty.memberNumber));
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(tr('BahnBonus-Nummer kopiert'))),
@@ -349,27 +357,50 @@ class _DigitalCard extends StatelessWidget {
 }
 
 /// Aztec code on a white quiet zone, readable in dark mode too.
+///
+/// [layers] and [ecc] are the size and error correction the official app uses
+/// for this code. If the data does not fit into them, the encoder picks its own
+/// size: a code that looks different still scans, an error icon does not.
 class _AztecBox extends StatelessWidget {
   final String data;
   final double size;
-  const _AztecBox({required this.data, required this.size});
+  final int? layers;
+  final int? ecc;
+  const _AztecBox({
+    required this.data,
+    required this.size,
+    this.layers,
+    this.ecc,
+  });
+
+  Widget _code(Barcode barcode, Widget Function() onError) => BarcodeWidget(
+    barcode: barcode,
+    data: data,
+    width: size,
+    height: size,
+    color: Colors.black,
+    backgroundColor: Colors.white,
+    drawText: false,
+    errorBuilder: (_, _) => onError(),
+  );
 
   @override
   Widget build(BuildContext context) => Container(
     color: Colors.white,
     padding: EdgeInsets.all(size * 0.06),
-    child: BarcodeWidget(
-      barcode: Barcode.aztec(),
-      data: data,
-      width: size,
-      height: size,
-      color: Colors.black,
-      backgroundColor: Colors.white,
-      drawText: false,
-      errorBuilder: (_, _) => SizedBox(
-        width: size,
-        height: size,
-        child: const Icon(Icons.error_outline, color: Colors.black),
+    child: _code(
+      Barcode.aztec(
+        // Outside these ranges the encoder asserts instead of failing softly.
+        minECCPercent: (ecc ?? 33).clamp(0, 100),
+        userSpecifiedLayers: (layers ?? 0).clamp(0, 32),
+      ),
+      () => _code(
+        Barcode.aztec(),
+        () => SizedBox(
+          width: size,
+          height: size,
+          child: const Icon(Icons.error_outline, color: Colors.black),
+        ),
       ),
     ),
   );
@@ -629,7 +660,14 @@ class _Component extends StatelessWidget {
     final theme = Theme.of(context);
     final c = component;
     if (c.aztec != null && !redeemed) {
-      return Center(child: _AztecBox(data: c.aztec!, size: 200));
+      return Center(
+        child: _AztecBox(
+          data: c.aztec!,
+          size: 200,
+          layers: c.aztecLayers,
+          ecc: c.aztecEcc,
+        ),
+      );
     }
     if (c.code != null) {
       return Row(

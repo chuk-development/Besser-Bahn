@@ -40,6 +40,22 @@ void main() {
     expect(back.bonus.expirationDate, l.bonus.expirationDate);
   });
 
+  test('the card encodes pvNumber when the account has one (#134)', () {
+    final l = BbLoyalty.fromJson({...loyaltyJson, 'pvNumber': 9912345678});
+    expect(l.memberNumber, '9912345678');
+    expect(l.cardPayload, 'BB0001661749;9912345678');
+    // The overview is cached on disk; the number has to survive that.
+    expect(BbLoyalty.fromJson(l.toJson()).cardPayload, l.cardPayload);
+  });
+
+  test('the card payload fits the official five layers', () {
+    final l = BbLoyalty.fromJson(loyaltyJson);
+    final ops = Barcode.aztec(
+      userSpecifiedLayers: BbLoyalty.cardLayers,
+    ).make(l.cardPayload, width: 100, height: 100);
+    expect(ops, isNotEmpty);
+  });
+
   test('rejects loyalty without member number', () {
     expect(
       () => BbLoyalty.fromJson({'status': {}, 'bonus': {}}),

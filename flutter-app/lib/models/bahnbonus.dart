@@ -89,14 +89,18 @@ class BbPoints {
 
 /// `GET loyalty-service/v3/customer/loyalty`.
 class BbLoyalty {
-  /// BahnBonus member number. The digital card encodes it.
+  /// The older BahnBonus account number.
   final String accountNumber;
+
+  /// The newer member number (`pvNumber`). Not every account has one.
+  final String? pvNumber;
   final BbLevel level;
   final BbPoints status;
   final BbPoints bonus;
 
   const BbLoyalty({
     required this.accountNumber,
+    this.pvNumber,
     required this.level,
     required this.status,
     required this.bonus,
@@ -105,7 +109,16 @@ class BbLoyalty {
   /// Aztec payload of the digital BahnBonus card, exactly as the official
   /// app builds it (`ScanAndCollectPointsViewModel`). Partners and DB travel
   /// centres scan it to credit points.
-  String get cardPayload => 'BB0001661749;$accountNumber';
+  String get cardPayload => 'BB0001661749;$memberNumber';
+
+  /// Aztec layers of the official card (error correction is 33 %).
+  static const cardLayers = 5;
+
+  /// The number the official app prints on the card and encodes in the code:
+  /// [pvNumber] when the account has one, else [accountNumber]
+  /// (`MemberNumberRepository.getMemberNumber`). Encoding the account number
+  /// for everyone gave a different code than the official card (#134).
+  String get memberNumber => pvNumber ?? accountNumber;
 
   factory BbLoyalty.fromJson(Map<String, dynamic> j) {
     final status = j['status'];
@@ -118,6 +131,7 @@ class BbLoyalty {
     }
     return BbLoyalty(
       accountNumber: number,
+      pvNumber: _str(j['pvNumber']),
       level: BbLevel.parse(status['level']),
       status: BbPoints.fromJson(status),
       bonus: BbPoints.fromJson(bonus),
@@ -126,6 +140,7 @@ class BbLoyalty {
 
   Map<String, dynamic> toJson() => {
     'accountNumber': accountNumber,
+    if (pvNumber != null) 'pvNumber': pvNumber,
     'status': {...status.toJson(), 'level': level.wire},
     'bonus': bonus.toJson(),
   };
@@ -244,6 +259,8 @@ class BbVoucherComponent {
   final String? code; // alphanumericCode.payload
   final String? codeLabel; // alphanumericCode.displayIdentifier
   final String? aztec; // aztecCode.payload
+  final int? aztecLayers; // aztecCode.layers
+  final int? aztecEcc; // aztecCode.errorCorrection, percent
   final String? information;
   final String? actionTitle;
   final String? actionUri;
@@ -255,6 +272,8 @@ class BbVoucherComponent {
     this.code,
     this.codeLabel,
     this.aztec,
+    this.aztecLayers,
+    this.aztecEcc,
     this.information,
     this.actionTitle,
     this.actionUri,
@@ -275,6 +294,8 @@ class BbVoucherComponent {
       code: _str(alpha['payload']),
       codeLabel: _str(alpha['displayIdentifier']),
       aztec: _str(aztec['payload']),
+      aztecLayers: (aztec['layers'] as num?)?.toInt(),
+      aztecEcc: (aztec['errorCorrection'] as num?)?.toInt(),
       information: info is Map
           ? _str(info['content'] ?? info['title'])
           : _str(info),
