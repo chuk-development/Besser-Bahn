@@ -13,8 +13,40 @@ const int kAutoStarThreshold = 3;
 /// How many non-pinned recent stations to surface as suggestions.
 const int kMaxRecents = 6;
 
-/// Past "Reisen" linger this long after arrival, then auto-purge on next load.
-const Duration kPastJourneyTtl = Duration(days: 7);
+/// Past "Reisen" stay this long after arrival, then auto-purge on next load.
+///
+/// It was 7 days. Someone who travels twice a week then saw one or two saved
+/// trips under "Vergangene Reisen" next to every ticket of the account, and
+/// took the rest for lost (#135).
+const Duration kPastJourneyTtl = Duration(days: 365);
+
+/// At most this many past trips are kept, newest first. The whole list lives in
+/// SharedPreferences, which is read in full at every start.
+const int kMaxPastJourneys = 150;
+
+/// [journeys] without the past trips that are too old or too many. Trips still
+/// ahead always stay, and the order does not change.
+List<SavedJourney> keepRecentJourneys(
+  List<SavedJourney> journeys, {
+  DateTime? now,
+}) {
+  final at = now ?? DateTime.now();
+  final cutoff = at.subtract(kPastJourneyTtl);
+  final past = [
+    for (final j in journeys)
+      if (j.endTime?.isBefore(at) ?? false) j,
+  ]..sort((a, b) => b.endTime!.compareTo(a.endTime!));
+  final drop = {
+    ...past.skip(kMaxPastJourneys),
+    ...past.where((j) => j.endTime!.isBefore(cutoff)),
+  };
+  return drop.isEmpty
+      ? journeys
+      : [
+          for (final j in journeys)
+            if (!drop.contains(j)) j,
+        ];
+}
 
 const _kStationsKey = 'lib_stations_v1';
 const _kRoutesKey = 'lib_routes_v1';
@@ -136,14 +168,8 @@ class LibraryNotifier extends Notifier<LibraryState> {
       }
     }
 
-    // Drop trips whose arrival is older than the grace period.
-    final cutoff = DateTime.now().subtract(kPastJourneyTtl);
-    final journeys = decode(_kJourneysKey, SavedJourney.fromJson)
-        .where((j) {
-          final end = j.endTime;
-          return end == null || end.isAfter(cutoff);
-        })
-        .toList(growable: false);
+    final stored = decode(_kJourneysKey, SavedJourney.fromJson);
+    final journeys = keepRecentJourneys(stored);
 
     // Anything saved while this load was still in flight has to survive it.
     // Reading prefs is asynchronous, so a rider who taps "merken" in the first
@@ -184,10 +210,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
     // Persist the purge so dropped entries don't resurrect next launch. Uses
     // the raw writer: we ARE the load these waits are waiting for.
-    if (journeys.length !=
-        decode(_kJourneysKey, SavedJourney.fromJson).length) {
-      _writeJourneys();
-    }
+    if (journeys.length != stored.length) _writeJourneys();
   }
 
   Future<void> _saveStations() async {

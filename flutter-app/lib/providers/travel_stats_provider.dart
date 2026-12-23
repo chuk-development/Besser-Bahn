@@ -19,7 +19,7 @@ const _kLegacyCountedKey = 'travel_stats_counted_v1';
 /// Lifetime on-device travel statistics. Folds every completed saved trip into
 /// a persisted [TravelStats] accumulator exactly once — keyed by the trip's
 /// stable [SavedJourney.key] so the same trip never double-counts, and so the
-/// totals survive the 7-day auto-purge of the saved-trips list.
+/// totals survive the auto-purge of the saved-trips list.
 ///
 /// It watches the library and reconciles on every change: any past trip whose
 /// key isn't in the counted set gets measured ([TripMetrics]) and added. Pure

@@ -111,7 +111,7 @@ class SavedTrain {
 /// "Reisen" feature, like the official DB Navigator. We persist the full
 /// [Journey] (legs, times, prices) plus when it was saved, and re-fetch live
 /// data when opened. Trips whose arrival is in the past show under
-/// "Vergangene Reisen" and are auto-purged after a grace period.
+/// "Vergangene Reisen" for up to a year (`kPastJourneyTtl`).
 class SavedJourney {
   final Journey journey;
   final int savedAtMs;
