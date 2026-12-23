@@ -473,15 +473,17 @@ class DepartureTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                // Gleis — a column, not a trailing widget: fixed width and
+                // Gleis — a column, not a trailing widget: minimum width and
                 // right-aligned, so the platform numbers line up down the board
                 // instead of drifting with the length of the destination. No
                 // chevron either; the whole row is tappable, and the arrow only ate
                 // the width the destination needed (a real board has no arrows).
-                SizedBox(
-                  width: 54,
+                // Long ones ("13A-C", a changed Gleis) grow to the left.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 54),
                   child: Align(
                     alignment: Alignment.centerRight,
+                    widthFactor: 1,
                     child: PlatformBadge(
                       platform: departure.platform,
                       plannedPlatform: departure.plannedPlatform,
