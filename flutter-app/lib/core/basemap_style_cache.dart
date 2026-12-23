@@ -4,31 +4,22 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'package:vector_map_tiles/vector_map_tiles.dart';
 import 'package:vector_tile_renderer/vector_tile_renderer.dart'
-    show SpriteIndexReader, ThemeReader;
+    show SpriteIndex, SpriteIndexReader, Theme, ThemeReader;
 
 import 'app_log.dart';
 
-/// On-disk copy of the vector basemap's *style bundle*, so the map still draws
-/// after a cold start with no network (#29).
+/// On-disk copy of the vector basemap's *style bundle*: the style JSON, the
+/// source TileJSON, the sprite JSON and the sprite atlas PNG.
 ///
-/// Why this exists at all: [StyleReader.read] fetches four things over HTTP
-/// every time — the style JSON, the source TileJSON, the sprite JSON and the
-/// sprite atlas PNG — and caches none of them. `vector_map_tiles` caches *tiles*
-/// on disk but not the style, so on a train with no signal the style read fails,
-/// no [Style] can be built, and the basemap is blank **even though every tile it
-/// needs is sitting in the tile cache**. Prefetching tiles for an offline
-/// package would therefore have been pointless on its own.
+/// Without it the basemap needs four HTTP requests before it can draw the first
+/// tile, and stays blank on a train with no signal **even though every tile it
+/// needs is on disk** (#29). The bodies are stored verbatim and the
+/// [BasemapStyle] is built from them, from the network or from disk.
 ///
-/// So we do the four fetches ourselves, persist the bodies verbatim, and build
-/// the [Style] from them — from the network when we can, from disk when we
-/// can't. This mirrors what [StyleReader] does; the deliberate difference is
-/// that we only wire up **vector** sources, which is all the Positron style's
+/// Only **vector** sources are wired up. That is all the Positron style's
 /// layers reference (verified: all 54 layers use `openmaptiles`; the style also
-/// declares an `ne2_shaded` raster source that no layer uses). If a future style
-/// referenced a raster source, [VectorTileLayer]'s own assert would fail loudly
-/// rather than silently drawing a wrong map.
+/// declares an `ne2_shaded` raster source that no layer uses).
 class BasemapStyleCache {
   BasemapStyleCache._();
 
@@ -48,7 +39,7 @@ class BasemapStyleCache {
 
   /// Read the style from the network and persist it for later offline use.
   /// Throws on any network failure — the caller falls back to [fromDisk].
-  static Future<Style> fetchAndPersist(
+  static Future<BasemapStyle> fetchAndPersist(
     String styleUri,
     http.Client client,
   ) async {
@@ -60,7 +51,7 @@ class BasemapStyleCache {
 
   /// Rebuild the style from the last persisted bundle. Throws when nothing
   /// usable is on disk.
-  static Future<Style> fromDisk() async {
+  static Future<BasemapStyle> fromDisk() async {
     final bundle = await _readDisk();
     if (bundle == null) {
       throw StateError('no persisted basemap style');
@@ -69,16 +60,23 @@ class BasemapStyleCache {
     return _build(bundle);
   }
 
+  /// How old the stored bundle is; null when there is none.
+  static Future<Duration?> get age async {
+    try {
+      final file = File('${(await _dir()).path}/$_bundleFile');
+      return DateTime.now().difference(await file.lastModified());
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Whether a rebuildable bundle is on disk — drives the offline package's
   /// tile part (tiles without a style are unusable, so we report them together).
   static Future<bool> get isPersisted async => (await _readDisk()) != null;
 
   /// The `{z}/{x}/{y}` URL template + zoom bounds per vector source, from the
   /// persisted TileJSON. The offline prefetcher builds tile URLs from this
-  /// instead of calling [VectorTileProvider.provide], so tile fetches go through
-  /// the app's shared connection-capped client rather than the per-tile
-  /// `RetryClient` that [NetworkVectorTileProvider] creates (see tile_cache.dart
-  /// for why unbounded/retrying tile fetches are actively harmful here).
+  /// and fetches through the app's shared connection-capped client.
   ///
   /// Empty when no bundle is cached yet — the caller must then treat tiles as
   /// unavailable rather than guessing a template.
@@ -279,33 +277,108 @@ class BasemapStyleCache {
 
   // --- building -------------------------------------------------------------
 
-  static Style _build(_Bundle bundle) {
-    final providers = <String, VectorTileProvider>{
-      for (final e in bundle.sources.entries)
-        e.key: NetworkVectorTileProvider(
-          urlTemplate: e.value.urlTemplate,
-          maximumZoom: e.value.maxZoom,
-          minimumZoom: e.value.minZoom,
-        ),
-    };
-
-    SpriteStyle? sprites;
+  static BasemapStyle _build(_Bundle bundle) {
     final spriteJson = bundle.spriteJson;
     final spriteImage = bundle.spriteImage;
-    if (spriteJson != null && spriteImage != null) {
-      sprites = SpriteStyle(
-        atlasProvider: () async => spriteImage,
-        index: SpriteIndexReader().read(spriteJson),
-      );
-    }
-
-    return Style(
-      name: bundle.styleJson['name'] as String?,
+    final hasSprites = spriteJson != null && spriteImage != null;
+    return BasemapStyle(
       theme: ThemeReader().read(bundle.styleJson),
-      providers: TileProviders(providers),
-      sprites: sprites,
+      sources: {
+        for (final e in bundle.sources.entries)
+          e.key: BasemapSourceTiles(
+            template: e.value.urlTemplate,
+            minZoom: e.value.minZoom,
+            maxZoom: e.value.maxZoom,
+          ),
+      },
+      sprites: hasSprites ? SpriteIndexReader().read(spriteJson) : null,
+      spriteImage: hasSprites ? spriteImage : null,
+      usedNames: namesUsedByStyle(bundle.styleJson['layers']),
     );
   }
+
+  /// Every string in the style's layers, plus the names inside `{…}` tokens.
+  ///
+  /// A superset of the feature properties the style reads. A tile carries each
+  /// place name in dozens of languages; with this set the parser can skip what
+  /// the style never asks for without having to understand its expressions.
+  @visibleForTesting
+  static Set<String> namesUsedByStyle(Object? layers) {
+    final token = RegExp(r'\{([^{}]+)\}');
+    final names = <String>{};
+    void visit(Object? node) {
+      switch (node) {
+        case final String text:
+          names.add(text);
+          names.addAll(token.allMatches(text).map((m) => m.group(1)!));
+        case final List<dynamic> list:
+          list.forEach(visit);
+        case final Map<dynamic, dynamic> map:
+          map.values.forEach(visit);
+      }
+    }
+
+    visit(layers);
+    return names;
+  }
+}
+
+/// The basemap style, ready to draw with.
+class BasemapStyle {
+  final Theme theme;
+
+  /// The vector sources the theme's layers read, by source id.
+  final Map<String, BasemapSourceTiles> sources;
+  final SpriteIndex? sprites;
+  final Uint8List? spriteImage;
+
+  /// Feature properties the style may read, see
+  /// [BasemapStyleCache.namesUsedByStyle].
+  final Set<String> usedNames;
+
+  /// Names the rendered tiles. A new style version gets new names, so an old
+  /// picture is never shown for it.
+  final String cacheKey;
+
+  final _themeByZoom = <int, Theme>{};
+
+  BasemapStyle({
+    required this.theme,
+    required Map<String, BasemapSourceTiles> sources,
+    required this.sprites,
+    required this.spriteImage,
+    required this.usedNames,
+  }) : sources = {
+         for (final e in sources.entries)
+           if (theme.tileSources.contains(e.key)) e.key: e.value,
+       },
+       cacheKey = '${theme.id}-v${theme.version}'.replaceAll(
+         RegExp('[^a-zA-Z0-9.-]'),
+         '-',
+       );
+
+  /// The theme with only the layers visible at [zoom].
+  Theme themeAt(int zoom) =>
+      _themeByZoom[zoom] ??= theme.atZoom(zoom.toDouble());
+}
+
+/// Where a vector source's tiles are.
+class BasemapSourceTiles {
+  final String template;
+  final int minZoom;
+  final int maxZoom;
+  const BasemapSourceTiles({
+    required this.template,
+    required this.minZoom,
+    required this.maxZoom,
+  });
+
+  Uri url(int z, int x, int y) => Uri.parse(
+    template
+        .replaceAll('{z}', '$z')
+        .replaceAll('{x}', '$x')
+        .replaceAll('{y}', '$y'),
+  );
 }
 
 /// A vector source's tile template + zoom bounds, as resolved from its TileJSON.

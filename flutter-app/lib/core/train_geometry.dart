@@ -284,12 +284,23 @@ class RoutePath {
     return _v[lo] + (_v[hi] - _v[lo]) * t;
   }
 
-  /// Arc-length (metres from the start) of the point nearest [p]. O(n) but over
-  /// the cached projection only — no re-projection.
-  double locate(LatLng p) {
+  /// Index of the first vertex at or beyond [d] metres.
+  int _firstAt(double d) {
+    var lo = 0, hi = _cum.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      _cum[mid] < d ? lo = mid + 1 : hi = mid;
+    }
+    return lo;
+  }
+
+  /// Arc-length (metres from the start) of the point nearest [p], looking only
+  /// at the route from [from] metres on. O(n), so not for every frame.
+  double locate(LatLng p, {double from = 0}) {
     final pp = _frame.xy(p);
-    var best = double.infinity, bestArc = 0.0;
-    for (var i = 0; i < _v.length - 1; i++) {
+    var best = double.infinity, bestArc = from;
+    final first = math.max(0, _firstAt(from) - 1);
+    for (var i = first; i < _v.length - 1; i++) {
       final a = _v[i], b = _v[i + 1];
       final ab = b - a;
       final len2 = ab.x * ab.x + ab.y * ab.y;
@@ -303,7 +314,7 @@ class RoutePath {
         bestArc = _cum[i] + math.sqrt(len2) * t;
       }
     }
-    return bestArc;
+    return math.max(from, bestArc);
   }
 
   /// The slice between arc-lengths [startM]…[endM] (clamped), as LatLng with
@@ -319,8 +330,8 @@ class RoutePath {
     startM = startM.clamp(0.0, total);
     endM = endM.clamp(0.0, total);
     final out = <math.Point<double>>[_at(startM)];
-    for (var i = 0; i < _cum.length; i++) {
-      if (_cum[i] > startM && _cum[i] < endM) out.add(_v[i]);
+    for (var i = _firstAt(startM); i < _cum.length && _cum[i] < endM; i++) {
+      if (_cum[i] > startM) out.add(_v[i]);
     }
     out.add(_at(endM));
     return [for (final q in out) _frame.ll(q)];

@@ -10,17 +10,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:vector_map_tiles/vector_map_tiles.dart';
 
 import 'app_log.dart';
 import 'basemap_style_cache.dart';
+import 'basemap_tiles.dart';
 import 'offline_package.dart';
-// The conditional flavour, purely so `VectorTileLayer.cacheFolder` type-checks
-// under the web resolution too — see vector_cache_dir_io.dart.
-import 'vector_cache_dir.dart' show vectorCacheDir;
-// This file is IO-only regardless (dart:io HttpClient, IOClient), so the
-// internals take the real Directory directly.
-import 'vector_cache_dir_io.dart' show resolveVectorCacheDir;
 
 /// A 1×1 fully transparent PNG, shown in place of a tile that fails to load so
 /// flutter_map renders it silently instead of bubbling the error up to the
@@ -42,7 +36,7 @@ final Uint8List _transparentTile = Uint8List.fromList(const [
 /// full, so re-opening the map — even after an app restart — paints instantly
 /// from disk instead of re-downloading every tile. Only the two RASTER layers
 /// use this (the last-resort raster basemap fallback + bahnhof.de indoor
-/// tiles); the main VECTOR basemap has its own cache in [vector_map_tiles].
+/// tiles); the main VECTOR basemap keeps its own, see [BasemapTileProvider].
 ///
 /// Eviction: [_DiskTileStore] counts **files** and deletes the OLDEST (by
 /// mtime, touched on every cache hit) past [_maxTiles] → LRU. ~50 MB ≈ 1500
@@ -147,7 +141,7 @@ class TileCache {
   }
 
   /// OpenFreeMap "Positron" — clean light-grey Positron look, German local
-  /// labels, free/keyless. Served as VECTOR tiles (rendered by vector_map_tiles)
+  /// labels, free/keyless. Served as VECTOR tiles ([BasemapTileProvider])
   /// — this is the host that's REACHABLE on the user's network (CARTO's raster
   /// CDN is not, so a raster switch left the map blank + stormed). Warmed at
   /// startup so the style is ready before the first map opens.
@@ -155,33 +149,34 @@ class TileCache {
       'https://tiles.openfreemap.org/styles/positron';
 
   // --- Vector basemap disk cache ---------------------------------------------
-  // vector_map_tiles keeps its own on-disk tile cache, separate from the raster
-  // [_DiskTileStore] above. By default it lives in a temp subfolder we don't
-  // control; we point it at an app-owned folder instead (the package documents
-  // exactly this for apps that want to manage the cached data) so the offline
-  // package (#29) can write prefetched tiles where the layer will find them,
-  // measure them, and delete them again.
+  // The vector basemap keeps the downloaded `.pbf` tiles and the pictures drawn
+  // from them in an app-owned folder, separate from the raster [_DiskTileStore]
+  // above. The offline package (#29) writes its tiles into the same folder.
 
-  /// Folder backing the vector basemap's tile cache. Files are named
-  /// `{z}_{x}_{y}_{source}.pbf` — see [prefetchVectorTiles].
-  static Future<Directory> vectorCacheFolder() => resolveVectorCacheDir();
+  static Future<Directory>? _vectorFolder;
 
-  /// Cap for the vector cache. Raised over the 50 MB default because it now has
-  /// to hold *both* casual browsing and any prefetched offline corridors; at
-  /// 50 MB a couple of packages would evict each other and the "heruntergeladen"
-  /// badge would start lying. Eviction is still LRU by last access, so this is a
-  /// ceiling, not a reservation.
+  /// Folder of the vector basemap's tiles, created on first use. Source tiles
+  /// are named by [vectorTileFileName].
+  static Future<Directory> vectorCacheFolder() =>
+      _vectorFolder ??= _openVectorFolder().onError((Object e, _) {
+        _vectorFolder = null;
+        throw e;
+      });
+
+  static Future<Directory> _openVectorFolder() async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory('${base.path}/vector_tiles');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// Cap for the vector cache: it holds *both* casual browsing and any
+  /// prefetched offline corridors. If it were smaller, a couple of packages
+  /// would evict each other and the "heruntergeladen" badge would start lying.
+  /// Eviction is LRU by last access, so this is a ceiling, not a reservation.
   static const int _vectorCacheMaxBytes = 100 * 1024 * 1024;
 
-  /// Rebuild the file name vector_map_tiles' own storage cache uses for a tile.
-  ///
-  /// COUPLING, deliberate and contained: this mirrors the key built by
-  /// `VectorTileLoadingCache._toKey`, which is package-internal. It is safe here
-  /// only because `vector_map_tiles` is pinned to an EXACT version in
-  /// pubspec.yaml (not a caret range), so the format cannot drift under us
-  /// without a deliberate bump — and `offline_package_service` re-checks the
-  /// files on disk anyway, so a format change would degrade a package to
-  /// "unvollständig" rather than silently claim offline availability.
+  /// The file name of a source tile, as [TilePart.fileName] reads it back.
   static String vectorTileFileName(int z, int x, int y, String source) =>
       '${z}_${x}_${y}_$source.pbf';
 
@@ -190,8 +185,11 @@ class TileCache {
   static const String _fallbackTileUrl =
       'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
 
-  static Future<Style>? _styleFuture;
-  static Style? _style;
+  static Future<BasemapStyle>? _styleFuture;
+
+  /// One provider for all maps and the whole life of the app: it owns the
+  /// worker isolates, and a map that opens again finds its tiles ready.
+  static BasemapTileProvider? _basemap;
 
   /// Start loading the vector style NOW (fire-and-forget) at app startup, so the
   /// first map already has it ready instead of paying the ~1-6 s fetch then.
@@ -212,7 +210,7 @@ class TileCache {
     }
   }
 
-  static Future<Style> _loadStyle() {
+  static Future<BasemapStyle> _loadStyle() {
     // A FAILED attempt must not be memoised: the first map often opens with no
     // network, and caching that failure for the process lifetime would keep the
     // app on the raster fallback (and refuse to persist a style for offline use)
@@ -226,41 +224,58 @@ class TileCache {
     );
   }
 
-  /// Network first, disk second. The disk copy is what makes the basemap work
-  /// on a train: [StyleReader] fetches the style/source/sprite bundle over HTTP
-  /// on every cold start and caches none of it, so without this the map would be
-  /// blank offline no matter how many tiles were cached.
-  static Future<Style> _readStyle() async {
+  /// A stored style older than this is fetched again, for the next start.
+  static const _styleRefreshAfter = Duration(days: 3);
+
+  /// Disk first, network second. The four style requests take 1 to 6 seconds
+  /// on a phone, and every first map after a start used to wait for them. The
+  /// style changes a few times a year, so the stored one is good to draw with;
+  /// a stale one is refreshed in the background. The disk copy is also what
+  /// makes the basemap work on a train without signal.
+  static Future<BasemapStyle> _readStyle() async {
     final sw = Stopwatch()..start();
+    BasemapStyle style;
     try {
-      final s = await BasemapStyleCache.fetchAndPersist(
+      style = await BasemapStyleCache.fromDisk();
+      final age = await BasemapStyleCache.age;
+      if (age == null || age > _styleRefreshAfter) {
+        unawaited(
+          BasemapStyleCache.fetchAndPersist(
+            _styleUri,
+            _tileHttp,
+          ).then((_) {}, onError: (_) {}),
+        );
+      }
+    } catch (_) {
+      style = await BasemapStyleCache.fetchAndPersist(
         _styleUri,
         _tileHttp,
       ).timeout(const Duration(seconds: 15));
-      _style = s;
-      AppLog.log(
-        'vector basemap style loaded in ${sw.elapsedMilliseconds}ms',
-        tag: 'map',
-      );
-      return s;
-    } catch (e) {
-      AppLog.log(
-        'vector basemap style fetch failed after ${sw.elapsedMilliseconds}ms '
-        '($e) → trying disk cache',
-        tag: 'map',
-      );
-      try {
-        final s = await BasemapStyleCache.fromDisk();
-        _style = s;
-        return s;
-      } catch (e2) {
-        AppLog.log(
-          'no cached basemap style ($e2) → raster fallback',
-          tag: 'map',
-        );
-        rethrow;
-      }
     }
+    AppLog.log(
+      'vector basemap style ready in ${sw.elapsedMilliseconds}ms',
+      tag: 'map',
+    );
+    _basemap = BasemapTileProvider(
+      style: style,
+      cacheFolder: vectorCacheFolder,
+      client: _tileHttp,
+      blocked: () => tilesBlocked,
+      onNetworkError: noteTileFailure,
+    );
+    // Clean up once per start, when the first map has long been drawn.
+    Timer(const Duration(seconds: 20), () async {
+      try {
+        await trimTileFolder(
+          (await vectorCacheFolder()).path,
+          maxBytes: _vectorCacheMaxBytes,
+          maxAge: _validDuration,
+        );
+      } catch (e) {
+        AppLog.log('vector tile cleanup failed ($e)', tag: 'map');
+      }
+    });
+    return style;
   }
 
   /// Download vector basemap tiles into the layer's own on-disk cache, so a
@@ -272,11 +287,9 @@ class TileCache {
   /// Tiles already cached are counted as stored WITHOUT re-downloading, which is
   /// what makes re-running a download cheap.
   ///
-  /// Fetches go through the shared connection-capped [_tileHttp] rather than
-  /// [VectorTileProvider.provide] — the latter builds a fresh `RetryClient` per
-  /// tile, i.e. exactly the unbounded/retrying pattern this class exists to
-  /// prevent. Requests are issued one at a time: a prefetch is a background
-  /// courtesy and must never contend with what the rider is actually looking at.
+  /// Fetches go through the shared connection-capped [_tileHttp], one at a
+  /// time: a prefetch is a background courtesy and must never contend with what
+  /// the rider is actually looking at.
   static Future<({List<String> files, int bytes, bool capped})>
   prefetchVectorTiles(
     List<TileRef> tiles, {
@@ -331,7 +344,7 @@ class TileCache {
           // and there is nothing to store.
           if (res.statusCode == 204 || res.statusCode == 404) continue;
           if (res.statusCode != 200 || res.bodyBytes.isEmpty) continue;
-          await file.writeAsBytes(res.bodyBytes);
+          await writeFileAtomically(file.path, res.bodyBytes);
           files.add(name);
           bytes += res.bodyBytes.length;
         } catch (_) {
@@ -364,31 +377,23 @@ class TileCache {
   /// a second tile host, which would double the load / storm if unreachable).
   /// Only if the vector style PERMANENTLY fails do we drop to the CARTO raster.
   static Widget outdoorLayer() {
-    final ready = _style;
-    if (ready != null) return _vectorLayer(ready);
-    return FutureBuilder<Style>(
+    if (_basemap != null) return _vectorLayer();
+    return FutureBuilder<BasemapStyle>(
       future: _loadStyle(),
       builder: (context, snap) {
-        if (snap.data != null) return _vectorLayer(snap.data!);
+        if (snap.hasData) return _vectorLayer();
         if (snap.hasError) return _rasterFallback();
         return const SizedBox.shrink();
       },
     );
   }
 
-  static Widget _vectorLayer(Style style) => VectorTileLayer(
-    theme: style.theme,
-    sprites: style.sprites,
-    tileProviders: style.providers,
-    fileCacheTtl: const Duration(days: 30),
-    // App-owned folder + a raised ceiling, so prefetched offline corridors
-    // (#29) survive alongside ordinary browsing and stay deletable.
-    cacheFolder: vectorCacheDir,
-    fileCacheMaximumSizeInBytes: _vectorCacheMaxBytes,
-    maximumZoom: 20,
-    // Raster, not vector: measured 2026-11-13 (tool/map_bench) the vector
-    // mode doubled the raster time and used more RAM.
-    layerMode: VectorTileLayerMode.raster,
+  static Widget _vectorLayer() => TileLayer(
+    tileProvider: _basemap!,
+    maxZoom: 20,
+    maxNativeZoom: 20,
+    evictErrorTileStrategy: EvictErrorTileStrategy.notVisible,
+    errorTileCallback: (_, error, _) => AppLog.tileError(error.toString()),
   );
 
   static TileLayer _rasterFallback() => TileLayer(
@@ -491,37 +496,39 @@ class _DiskTileImage extends ImageProvider<_DiskTileImage> {
   }
 
   Future<ui.Codec> _loadBytes(ImageDecoderCallback decode) async {
-    final bytes = await _fetch();
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    return decode(buffer);
-  }
-
-  Future<Uint8List> _fetch() async {
-    // 1) fresh disk hit
+    // 1) fresh disk hit, read straight into engine memory
     if (persist) {
-      final cached = _DiskTileStore.readFresh(url, validDuration);
-      if (cached != null) return cached;
+      final file = await _DiskTileStore.fresh(url, validDuration);
+      if (file != null) {
+        try {
+          return await decode(await ui.ImmutableBuffer.fromFilePath(file.path));
+        } catch (_) {
+          // Unreadable: fetch it again.
+        }
+      }
     }
     // 2) network
     try {
       final resp = await client.get(Uri.parse(url), headers: headers);
       if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
-        if (persist) _DiskTileStore.write(url, resp.bodyBytes);
-        return resp.bodyBytes;
-      }
-      // 3) serve a stale copy rather than fail, if we have one
-      if (persist) {
-        final stale = _DiskTileStore.readAny(url);
-        if (stale != null) return stale;
+        final codec = await decode(
+          await ui.ImmutableBuffer.fromUint8List(resp.bodyBytes),
+        );
+        if (persist) unawaited(_DiskTileStore.write(url, resp.bodyBytes));
+        return codec;
       }
       throw NetworkImageLoadException(
         statusCode: resp.statusCode,
         uri: Uri.parse(url),
       );
     } catch (_) {
-      if (persist) {
-        final stale = _DiskTileStore.readAny(url);
-        if (stale != null) return stale;
+      // 3) serve a stale copy rather than fail, if we have one
+      final stale = persist ? _DiskTileStore.any(url) : null;
+      if (stale == null) rethrow;
+      try {
+        return await decode(await ui.ImmutableBuffer.fromFilePath(stale.path));
+      } catch (_) {
+        /* no stale copy either */
       }
       rethrow;
     }
@@ -535,102 +542,75 @@ class _DiskTileImage extends ImageProvider<_DiskTileImage> {
 }
 
 /// Pure-Dart filesystem tile store with count-based LRU eviction. One file per
-/// tile (name = SHA-1 of the URL); the file mtime is the LRU timestamp,
-/// bumped on every cache hit. All I/O is synchronous — tiles are tiny (~30 KB)
-/// and this runs off the platform channel, so a sync read/write is cheaper
-/// than the async plumbing it would otherwise need. Eviction runs opportunis-
-/// tically every [_trimEvery] writes (and once at startup).
+/// tile (name = SHA-1 of the URL); the file mtime is the LRU timestamp, bumped
+/// on a cache hit. Nothing here blocks the UI isolate: a screenful of tiles is
+/// 30 files, and five synchronous file calls for each of them showed as a
+/// dropped frame. Eviction runs in its own isolate, once at startup and every
+/// [_trimEvery] writes.
 class _DiskTileStore {
   _DiskTileStore._();
 
   static Directory? _dir;
   static int _maxTiles = 1500;
   static int _writesSinceTrim = 0;
-  static const _trimEvery = 64;
+  static const _trimEvery = 256;
 
-  static bool get _ready => _dir != null;
+  /// A hit moves the LRU timestamp only when it is older than this. One write
+  /// per tile per day is enough to tell used tiles from unused ones.
+  static const _touchAfter = Duration(days: 1);
 
   static Future<void> init({required int maxTiles}) async {
     _maxTiles = maxTiles;
     final base = await getApplicationCacheDirectory();
     final dir = Directory('${base.path}/map_tiles');
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     _dir = dir;
-    unawaited(Future(_trim)); // startup sweep, off the init critical path
+    unawaited(_trim());
   }
 
-  static File? _fileFor(String url) {
+  static File? any(String url) {
     final dir = _dir;
     if (dir == null) return null;
     final name = sha1.convert(utf8.encode(url)).toString();
     return File('${dir.path}/$name');
   }
 
-  /// Bytes if a cached tile exists and is younger than [maxAge]; else null.
-  /// Touches the file mtime on a hit so it survives LRU eviction longest.
-  static Uint8List? readFresh(String url, Duration maxAge) {
-    if (!_ready) return null;
-    final f = _fileFor(url);
-    if (f == null || !f.existsSync()) return null;
+  /// The stored tile when there is one younger than [maxAge], else null.
+  static Future<File?> fresh(String url, Duration maxAge) async {
+    final file = any(url);
+    if (file == null) return null;
     try {
-      if (DateTime.now().difference(f.lastModifiedSync()) > maxAge) return null;
-      final bytes = f.readAsBytesSync();
-      try {
-        f.setLastModifiedSync(DateTime.now()); // LRU touch
-      } catch (_) {
-        /* best-effort */
+      final stat = await file.stat();
+      if (stat.type != FileSystemEntityType.file) return null;
+      final age = DateTime.now().difference(stat.modified);
+      if (age > maxAge) return null;
+      if (age > _touchAfter) {
+        unawaited(
+          file.setLastModified(DateTime.now()).then((_) {}, onError: (_) {}),
+        );
       }
-      return bytes;
+      return file;
     } catch (_) {
       return null;
     }
   }
 
-  /// Bytes if any cached tile exists (ignoring age) — for serving stale on a
-  /// network failure. Does NOT touch mtime.
-  static Uint8List? readAny(String url) {
-    if (!_ready) return null;
-    final f = _fileFor(url);
-    if (f == null || !f.existsSync()) return null;
-    try {
-      return f.readAsBytesSync();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static void write(String url, Uint8List bytes) {
-    if (!_ready) return;
-    final f = _fileFor(url);
-    if (f == null) return;
-    try {
-      f.writeAsBytesSync(bytes);
-    } catch (_) {
-      return;
-    }
+  static Future<void> write(String url, Uint8List bytes) async {
+    final file = any(url);
+    if (file == null) return;
+    await writeFileAtomically(file.path, bytes);
     if (++_writesSinceTrim >= _trimEvery) {
       _writesSinceTrim = 0;
-      unawaited(Future(_trim));
+      unawaited(_trim());
     }
   }
 
   /// Delete the oldest files (by mtime) until at most [_maxTiles] remain.
-  static void _trim() {
-    final dir = _dir;
-    if (dir == null) return;
+  static Future<void> _trim() async {
+    final path = _dir?.path;
+    if (path == null) return;
     try {
-      final files = dir.listSync().whereType<File>().toList();
-      if (files.length <= _maxTiles) return;
-      files.sort(
-        (a, b) => a.statSync().modified.compareTo(b.statSync().modified),
-      );
-      for (final f in files.take(files.length - _maxTiles)) {
-        try {
-          f.deleteSync();
-        } catch (_) {
-          /* raced with another delete; ignore */
-        }
-      }
+      await trimToNewestFiles(path, _maxTiles);
     } catch (_) {
       /* best-effort housekeeping */
     }

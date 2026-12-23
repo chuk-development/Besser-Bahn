@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -12,6 +11,7 @@ import '../../../core/osm_rail.dart';
 import '../../../core/platform_train.dart' as pt;
 import '../../../core/train_dimensions.dart';
 import '../../../core/train_geometry.dart';
+import '../../../core/train_position.dart';
 import '../../../services/osm_platform_service.dart';
 import '../../../models/coach_sequence.dart';
 import '../../../models/station_map.dart';
@@ -223,6 +223,146 @@ class _TrainMapState extends ConsumerState<TrainMap> {
     // Pure lazy: NOTHING is fetched at open. A stop's platform map loads only
     // when the rider zooms it into view (see _onCamera), so opening the route
     // map fires zero scrapes and never competes with the initial tile load.
+    _prepareRoute();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrainMap old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.trip, widget.trip) ||
+        old.boardingId != widget.boardingId ||
+        old.alightingId != widget.alightingId) {
+      _prepareRoute();
+    }
+  }
+
+  // --- static layers --------------------------------------------------------
+  //
+  // Everything below is worked out when its data changes, not when the map
+  // rebuilds. A new list or a new Polygon would also make flutter_map project
+  // and simplify the whole route again.
+
+  /// The located stops of the rider's segment.
+  List<Stopover> _stops = const [];
+  List<LatLng> _stopPoints = const [];
+
+  /// The track of the rider's segment, in travel order.
+  List<LatLng> _route = const [];
+  RoutePath? _path;
+  TrainPositions? _positions;
+  List<Marker> _stopMarkers = const [];
+
+  void _prepareRoute() {
+    final trip = widget.trip;
+    final seg = _segmentRange;
+    final segStops = trip.stopovers.sublist(seg.lo, seg.hi + 1);
+    _stops = segStops.where((s) => s.stop.hasLocation).toList();
+    _stopPoints = [
+      for (final s in _stops) LatLng(s.stop.latitude!, s.stop.longitude!),
+    ];
+    _route = _segmentTrack(trip.polyline, _stopPoints);
+    final path = _path = RoutePath.build(_route);
+    _positions = path == null
+        ? null
+        : TrainPositions(path, segStops, firstIndex: seg.lo);
+    _stopMarkers = [
+      for (var i = 0; i < _stops.length; i++)
+        Marker(
+          point: _stopPoints[i],
+          width: 12,
+          height: 12,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _stops[i].isPast ? Colors.grey : Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.dbRed, width: 2),
+            ),
+          ),
+        ),
+    ];
+    _prepareParked();
+  }
+
+  /// Clip the full train-run polyline to just the rider's segment (between the
+  /// boarding and alighting stops) so the map doesn't draw track the rider
+  /// never rides. Straight lines between the stops until the track is loaded.
+  static List<LatLng> _segmentTrack(
+    List<Map<String, double>>? polyline,
+    List<LatLng> stops,
+  ) {
+    if (polyline == null || polyline.isEmpty) return stops;
+    final full = [for (final p in polyline) LatLng(p['lat']!, p['lng']!)];
+    final path = RoutePath.build(full);
+    if (path == null || stops.length < 2) return full;
+    final a = path.locate(stops.first);
+    final b = path.locate(stops.last);
+    final clipped = path.slice(math.min(a, b), math.max(a, b));
+    if (clipped.length < 2) return full;
+    return a <= b ? clipped : clipped.reversed.toList();
+  }
+
+  List<Polygon> _parkedPolygons = const [];
+  List<_LabelledCar> _parkedCars = const [];
+
+  /// Centre of each ESTIMATED stop's train, for the "ca." (Position geschätzt)
+  /// badge — so the rider clearly sees where we're sure vs. just guessing.
+  List<LatLng> _estimatedCenters = const [];
+
+  /// Flatten every stop's parked-train cars into one polygon layer. They're
+  /// to scale, so they only become visible (more than a speck) once the rider
+  /// zooms into a stop — intended.
+  void _prepareParked() {
+    final seg = _segmentRange;
+    final polygons = <Polygon>[];
+    final labelled = <_LabelledCar>[];
+    final estimated = <LatLng>[];
+    for (final MapEntry(key: index, value: stop) in _parked.entries) {
+      if (index < seg.lo || index > seg.hi) continue;
+      final cars = stop.cars.where((c) => c.outline.length >= 3).toList();
+      if (cars.isEmpty) continue;
+      if (!stop.exact) {
+        // Mean of all outlines → one badge anchor for the whole train.
+        estimated.add(_centroid([for (final c in cars) ...c.outline]));
+      }
+      for (final car in cars) {
+        final coach = car.coach;
+        // A coach-less generic body (no Wagenreihung) uses the neutral loco
+        // colour; real coaches keep their class colour.
+        final base = coach != null ? coachColor(coach) : AppColors.locomotive;
+        if (coach != null && coach.wagonNumber > 0) {
+          labelled.add((
+            noseA: car.outline.first,
+            noseB: car.outline[car.outline.length ~/ 2],
+            marker: _wagonNumber(
+              _centroid(car.outline),
+              coach.wagonNumber,
+              base,
+            ),
+          ));
+        }
+        var fill = car.boarding ? base : base.withValues(alpha: 0.45);
+        // ESTIMATED placement (DB gave no position here): draw it clearly
+        // unsure — more transparent, dashed white-ish border — so it never
+        // reads as a precise "the train stands exactly here".
+        if (!stop.exact) fill = fill.withValues(alpha: 0.28);
+        polygons.add(
+          Polygon(
+            points: car.outline,
+            color: fill,
+            borderColor: stop.exact
+                ? Colors.white.withValues(alpha: 0.9)
+                : const Color(0xFFCC8800).withValues(alpha: 0.95),
+            borderStrokeWidth: stop.exact ? 1.2 : 1.4,
+            pattern: stop.exact
+                ? const StrokePattern.solid()
+                : StrokePattern.dashed(segments: const [6, 4]),
+          ),
+        );
+      }
+    }
+    _parkedPolygons = polygons;
+    _parkedCars = labelled;
+    _estimatedCenters = estimated;
   }
 
   @override
@@ -441,7 +581,7 @@ class _TrainMapState extends ConsumerState<TrainMap> {
     }
     if (cars.isNotEmpty) {
       _parked[i] = _ParkedStop(cars, exact: exact);
-      if (mounted) setState(() {});
+      setState(_prepareParked);
     }
     // If this stop is the one the rider just zoomed to, now that its map is in
     // cache we can switch the floor plan + show its labels.
@@ -536,93 +676,7 @@ class _TrainMapState extends ConsumerState<TrainMap> {
 
   @override
   Widget build(BuildContext context) {
-    final trip = widget.trip;
-    // Show only the rider's segment: the stopovers from boarding to alighting
-    // (the whole run on a standalone lookup). The train continues past the
-    // rider's exit, but the map should stop where the rider does.
-    final seg = _segmentRange;
-    final segStops = trip.stopovers.sublist(seg.lo, seg.hi + 1);
-    final stops = segStops.where((s) => s.stop.hasLocation).toList();
-    if (stops.isEmpty) return const SizedBox.shrink();
-
-    final points = stops
-        .map((s) => LatLng(s.stop.latitude!, s.stop.longitude!))
-        .toList();
-    // Clip the full train-run polyline to just the rider's segment (between the
-    // boarding and alighting stops) so the map doesn't draw track the rider
-    // never rides.
-    List<LatLng> routePoints;
-    if (trip.polyline != null && trip.polyline!.isNotEmpty) {
-      final full = trip.polyline!
-          .map((p) => LatLng(p['lat']!, p['lng']!))
-          .toList();
-      final path = RoutePath.build(full);
-      if (path != null && points.length >= 2) {
-        final a = path.locate(points.first);
-        final b = path.locate(points.last);
-        final clipped = path.slice(math.min(a, b), math.max(a, b));
-        routePoints = clipped.length >= 2 ? clipped : full;
-      } else {
-        routePoints = full;
-      }
-    } else {
-      routePoints = points;
-    }
-
-    // Flatten every stop's parked-train cars into one polygon layer. They're
-    // to scale, so they only become visible (more than a speck) once the rider
-    // zooms into a stop — intended.
-    final parkedPolygons = <Polygon>[];
-    final parkedCars =
-        <({List<LatLng> outline, Coach? coach, bool boarding})>[];
-    // Centre of each ESTIMATED stop's train, for the "ca." (Position geschätzt)
-    // badge — so the rider clearly sees where we're sure vs. just guessing.
-    final estimatedCenters = <LatLng>[];
-    for (final entry in _parked.entries) {
-      if (entry.key < seg.lo || entry.key > seg.hi) continue;
-      final stop = entry.value;
-      final cars = stop.cars.where((c) => c.outline.length >= 3).toList();
-      if (cars.isEmpty) continue;
-      if (!stop.exact) {
-        // Mean of all car centroids → one badge anchor for the whole train.
-        var lat = 0.0, lon = 0.0, n = 0;
-        for (final c in cars) {
-          for (final p in c.outline) {
-            lat += p.latitude;
-            lon += p.longitude;
-            n++;
-          }
-        }
-        if (n > 0) estimatedCenters.add(LatLng(lat / n, lon / n));
-      }
-      for (final car in cars) {
-        parkedCars.add(car);
-        // A coach-less generic body (no Wagenreihung) uses the neutral loco
-        // colour; real coaches keep their class colour.
-        final base = car.coach != null
-            ? coachColor(car.coach!)
-            : AppColors.locomotive;
-        var fill = car.boarding ? base : base.withValues(alpha: 0.45);
-        // ESTIMATED placement (DB gave no position here): draw it clearly
-        // unsure — more transparent, dashed white-ish border — so it never
-        // reads as a precise "the train stands exactly here".
-        if (!stop.exact) fill = fill.withValues(alpha: 0.28);
-        parkedPolygons.add(
-          Polygon(
-            points: car.outline,
-            color: fill,
-            borderColor: stop.exact
-                ? Colors.white.withValues(alpha: 0.9)
-                : const Color(0xFFCC8800).withValues(alpha: 0.95),
-            borderStrokeWidth: stop.exact ? 1.2 : 1.4,
-            pattern: stop.exact
-                ? const StrokePattern.solid()
-                : StrokePattern.dashed(segments: const [6, 4]),
-          ),
-        );
-      }
-    }
-
+    if (_stops.isEmpty) return const SizedBox.shrink();
     return AppMap(
       interactive: widget.interactive,
       // A long-distance run (Kiel→München ~600 km) only fits at ~zoom 6, but
@@ -639,69 +693,89 @@ class _TrainMapState extends ConsumerState<TrainMap> {
       indoorLevel: _indoorLevel ?? 'GROUND_FLOOR',
       dbAttribution: true,
       initialCameraFit: CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints(points),
+        bounds: LatLngBounds.fromPoints(_stopPoints),
         padding: const EdgeInsets.all(40),
       ),
       children: [
         PolylineLayer(
           polylines: [
             Polyline(
-              points: routePoints,
+              points: _route,
               color: AppColors.dbRed.withAlpha(200),
               strokeWidth: 4,
             ),
           ],
         ),
-        MarkerLayer(
-          markers: [
-            for (final stop in stops)
-              Marker(
-                point: LatLng(stop.stop.latitude!, stop.stop.longitude!),
-                width: 12,
-                height: 12,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: stop.isPast ? Colors.grey : Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.dbRed, width: 2),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        MarkerLayer(markers: _stopMarkers),
         // Static parked trains, one polygon per Wagen on every stop's platform.
         // Drawn under the live train so the moving train wins where they meet.
         // These are STATIC (don't move), so we let flutter_map simplify them
         // (default tolerance) — fewer points reprojected per pan/zoom frame than
         // tolerance:0, which we only need for the gliding live train.
-        if (parkedPolygons.isNotEmpty) PolygonLayer(polygons: parkedPolygons),
+        if (_parkedPolygons.isNotEmpty) PolygonLayer(polygons: _parkedPolygons),
         // Wagon-number labels, only once a car is large enough on screen — i.e.
         // when the rider has zoomed into a stop (gated by metres/pixel, like the
         // live train), so they don't clutter the overview.
-        if (parkedCars.isNotEmpty) _ParkedNumbers(cars: parkedCars),
+        if (_parkedCars.isNotEmpty) _ParkedNumbers(cars: _parkedCars),
         // "ca." badge over any train placed WITHOUT an exact DB position, shown
         // once zoomed into the platform — the rider sees it's an estimate.
-        if (estimatedCenters.isNotEmpty)
-          _EstimatedBadges(centers: estimatedCenters),
+        if (_estimatedCenters.isNotEmpty)
+          _EstimatedBadges(centers: _estimatedCenters),
         // Gleis ("Gleis 5") + sector (A–E) labels for the focused stop, shown
         // only when zoomed in. Static geometry, computed once on focus change.
         if (_focusSectors.isNotEmpty || _focusGleise.isNotEmpty)
           _StopLabels(sectors: _focusSectors, gleise: _focusGleise),
         // The live train: a top-down body that hugs the rails and slides
-        // continuously (its own throttled ticker) instead of jumping. While it
-        // dwells at a stop that already has a parked train standing on its
-        // platform, it hides — the parked train IS the train there, so the two
-        // don't stack/flicker on the same spot.
-        _LiveTrain(
-          trip: trip,
-          route: routePoints,
-          coachSequence: widget.coachSequence,
-          parkedStops: _parked.keys.toSet(),
-        ),
+        // continuously instead of jumping. While it dwells at a stop that
+        // already has a parked train standing on its platform, it hides — the
+        // parked train IS the train there, so the two don't stack/flicker on
+        // the same spot. Its own repaint boundary: when it moves, the map under
+        // it is not painted again.
+        if (_path != null)
+          RepaintBoundary(
+            child: _LiveTrain(
+              path: _path!,
+              positions: _positions!,
+              product: widget.trip.line.product,
+              coachSequence: widget.coachSequence,
+              parkedStops: _parked.keys.toSet(),
+            ),
+          ),
       ],
     );
   }
 }
+
+/// A parked car's number, and the two ends of the car to tell its size on
+/// screen.
+typedef _LabelledCar = ({LatLng noseA, LatLng noseB, Marker marker});
+
+LatLng _centroid(List<LatLng> ring) {
+  var lat = 0.0, lon = 0.0;
+  for (final p in ring) {
+    lat += p.latitude;
+    lon += p.longitude;
+  }
+  return LatLng(lat / ring.length, lon / ring.length);
+}
+
+/// A wagon number centred on a car, in the colour that reads on its class.
+Marker _wagonNumber(LatLng at, int number, Color carColor) => Marker(
+  point: at,
+  width: 22,
+  height: 16,
+  child: Center(
+    child: Text(
+      '$number',
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        color: AppColors.onClass(carColor),
+        shadows: const [Shadow(color: Colors.black26, blurRadius: 1)],
+      ),
+    ),
+  ),
+);
 
 /// Wagon-number labels for the parked trains, drawn inside the map so it can
 /// read the live camera: a number sits at each car's centre only once that car
@@ -709,66 +783,27 @@ class _TrainMapState extends ConsumerState<TrainMap> {
 /// stay hidden over the route overview. Rebuilds on camera change via
 /// flutter_map's own listenable — no ticker, this is static geometry.
 class _ParkedNumbers extends StatelessWidget {
-  final List<({List<LatLng> outline, Coach? coach, bool boarding})> cars;
+  final List<_LabelledCar> cars;
   const _ParkedNumbers({required this.cars});
 
   @override
   Widget build(BuildContext context) {
     final cam = MapCamera.of(context);
-    final markers = <Marker>[];
-    for (final car in cars) {
-      final coach = car.coach;
-      // A coach-less generic body has no wagon number to show.
-      if (coach == null || coach.wagonNumber <= 0 || car.outline.length < 3) {
-        continue;
-      }
-      // O(1) per car: the body is a thin sleeve, so its on-screen length is the
-      // distance between the two NOSE ends — the first ring vertex and the one
-      // at the half-way point. Project only those two (not the whole ring, and
-      // NOT an O(n²) all-pairs scan) — this runs every camera frame across all
-      // stops, so it has to stay cheap. Show the number once that span is big
-      // enough that the rider has zoomed into the platform.
-      final ring = car.outline;
-      final a = cam.latLngToScreenOffset(ring.first);
-      final b = cam.latLngToScreenOffset(ring[ring.length ~/ 2]);
-      if ((a - b).distance < 22) continue;
-      markers.add(
-        _numberMarker(
-          _centroid(car.outline),
-          coach.wagonNumber,
-          coachColor(coach),
-        ),
-      );
-    }
+    // A 26 m car is far shorter than 22 px below this zoom; nothing to look at.
+    if (cam.zoom < 15.5) return const SizedBox.shrink();
+    final markers = [
+      for (final car in cars)
+        // Show the number once the car is long enough on screen that the rider
+        // has zoomed into the platform.
+        if ((cam.latLngToScreenOffset(car.noseA) -
+                    cam.latLngToScreenOffset(car.noseB))
+                .distance >=
+            22)
+          car.marker,
+    ];
     if (markers.isEmpty) return const SizedBox.shrink();
     return MarkerLayer(markers: markers);
   }
-
-  static LatLng _centroid(List<LatLng> ring) {
-    var lat = 0.0, lon = 0.0;
-    for (final p in ring) {
-      lat += p.latitude;
-      lon += p.longitude;
-    }
-    return LatLng(lat / ring.length, lon / ring.length);
-  }
-
-  static Marker _numberMarker(LatLng at, int number, Color carColor) => Marker(
-    point: at,
-    width: 22,
-    height: 16,
-    child: Center(
-      child: Text(
-        '$number',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: AppColors.onClass(carColor),
-          shadows: const [Shadow(color: Colors.black26, blurRadius: 1)],
-        ),
-      ),
-    ),
-  );
 }
 
 /// A small "ca." chip centred on a train that was placed WITHOUT an exact DB
@@ -893,33 +928,31 @@ class _StopLabels extends StatelessWidget {
 
 /// The moving train, drawn as a to-scale top-down body on the route polyline.
 ///
-/// It carries its own frame ticker and recomputes the head position from the
-/// wall clock, so the train glides smoothly along the track and rounds curves —
-/// rather than hopping every few seconds. When zoomed out far enough that the
-/// real body would be sub-pixel, it's floored to a small on-screen size so it
-/// stays a visible train; once the real length exceeds that floor (zoomed in)
-/// it is exactly to scale.
+/// It recomputes the head position from the wall clock, so the train glides
+/// smoothly along the track and rounds curves — rather than hopping every few
+/// seconds. When zoomed out far enough that the real body would be sub-pixel,
+/// it's floored to a small on-screen size so it stays a visible train; once the
+/// real length exceeds that floor (zoomed in) it is exactly to scale.
 ///
-/// Performance: the route polyline is projected to metres + cumulative
-/// arc-lengths ONCE into a [RoutePath] (rebuilt only when the route changes),
-/// so the per-tick `locate`/`slice`/`pointAt` are cheap cached lookups instead
-/// of re-projecting the whole (possibly thousands-of-points) line 60×/s. And
-/// the ticker only triggers a rebuild when the head has actually moved more
-/// than ~0.3 px on screen since the last frame — a train crawls, so this stays
-/// perfectly smooth while leaving the CPU idle between meaningful moves.
+/// Performance: no ticker. A running ticker makes the engine produce 60 frames
+/// a second for as long as the map is open, also when nothing moves. After each
+/// draw one timer is set for the moment the train will have moved half a pixel:
+/// every frame at platform zoom, every few seconds on the whole-route view.
 class _LiveTrain extends StatefulWidget {
-  final Trip trip;
-  final List<LatLng> route;
+  final RoutePath path;
+  final TrainPositions positions;
+  final String product;
   final CoachSequence? coachSequence;
 
-  /// Stop indices (into [trip].stopovers) that have a parked train drawn on
+  /// Stop indices (into the trip's stopovers) that have a parked train drawn on
   /// their platform. The live train hides while dwelling at one of these, so it
   /// doesn't stack on top of the identical parked train.
   final Set<int> parkedStops;
 
   const _LiveTrain({
-    required this.trip,
-    required this.route,
+    required this.path,
+    required this.positions,
+    required this.product,
     this.coachSequence,
     this.parkedStops = const {},
   });
@@ -928,213 +961,180 @@ class _LiveTrain extends StatefulWidget {
   State<_LiveTrain> createState() => _LiveTrainState();
 }
 
-class _LiveTrainState extends State<_LiveTrain>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+class _LiveTrainState extends State<_LiveTrain> {
+  Timer? _next;
 
-  /// The route projected + arc-length-indexed once; rebuilt only on route change.
-  RoutePath? _path;
-
-  /// Head position + ground metres/pixel at the last rebuild — to decide whether
-  /// the next tick has moved enough on screen to be worth another rebuild.
-  LatLng? _lastHead;
-  double _lastMpp = 1;
-
-  static const _distance = Distance();
-
-  @override
-  void initState() {
-    super.initState();
-    _path = RoutePath.build(widget.route);
-    _ticker = createTicker(_onTick)..start();
-  }
+  /// The layers of the last draw, and what they were drawn for. While the map
+  /// is panned, neither the train nor its scale changes, and the same widget
+  /// spares flutter_map projecting the same cars again.
+  Widget? _drawn;
+  double _drawnArc = 0;
+  double _drawnMpp = 0;
 
   @override
   void didUpdateWidget(covariant _LiveTrain old) {
     super.didUpdateWidget(old);
-    // Reproject only when the polyline identity/length actually changes (it
-    // snaps from straight-line to real geometry once, then stays put).
-    if (!identical(old.route, widget.route) ||
-        old.route.length != widget.route.length) {
-      _path = RoutePath.build(widget.route);
-      _lastHead = null; // force a rebuild against the new geometry
+    if (!identical(old.path, widget.path) ||
+        !identical(old.coachSequence, widget.coachSequence)) {
+      _drawn = null;
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _next?.cancel();
     super.dispose();
   }
 
-  /// Throttle rebuilds: only when the head moved > ~0.3 px on screen since the
-  /// last frame (or there's no previous frame yet). A moving train covers a
-  /// fraction of a pixel per frame, so without this we'd rebuild 60×/s for a
-  /// sub-pixel change and peg the CPU on long routes.
-  void _onTick(Duration _) {
-    final head = _head();
-    if (head == null) {
-      if (_lastHead != null) setState(() => _lastHead = null);
-      return;
-    }
-    final prev = _lastHead;
-    if (prev == null) {
-      setState(() {});
-      return;
-    }
-    // metres moved → pixels via the last frame's metres/pixel.
-    final movedM = _distance(prev, head);
-    if (movedM / (_lastMpp <= 0 ? 1 : _lastMpp) > 0.3) setState(() {});
-  }
-
-  /// Where the train's head is right now: the live-interpolated position while
-  /// running, else the platform it's dwelling at, else nothing.
-  ///
-  /// While dwelling at a stop that already has a parked train on its platform,
-  /// this returns null: the parked train shows the train there, so the live
-  /// body steps aside instead of stacking on the exact same spot (which would
-  /// double-draw / flicker as the throttle toggles it).
-  LatLng? _head() {
-    final pos = widget.trip.estimatedPosition;
-    if (pos != null) return LatLng(pos.latitude, pos.longitude);
-    // Dwelling at a stop (arrived, not yet departed) → sit on that platform.
-    final now = DateTime.now();
-    Stopover? at;
-    var atIndex = -1;
-    final stops = widget.trip.stopovers;
-    for (var i = 0; i < stops.length; i++) {
-      final s = stops[i];
-      final arr = s.arrival ?? s.departure;
-      if (arr != null && !arr.isAfter(now)) {
-        final dep = s.departure ?? s.arrival;
-        if (dep == null || dep.isAfter(now)) {
-          at = s;
-          atIndex = i;
-        }
-      }
-    }
-    if (at != null &&
-        !widget.parkedStops.contains(atIndex) &&
-        at.stop.hasLocation) {
-      return LatLng(at.stop.latitude!, at.stop.longitude!);
-    }
-    return null;
+  void _redrawIn(Duration wait) {
+    _next?.cancel();
+    _next = Timer(wait, () {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final head = _head();
-    final path = _path;
-    if (head == null || path == null) {
+    final cam = MapCamera.of(context);
+    final now = DateTime.now();
+    final train = widget.positions.at(now);
+    // No timer behind another page; the page coming back rebuilds this.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (!visible) _next?.cancel();
+
+    if (train == null) {
+      final start = widget.positions.startsAfter(now);
+      if (visible && start != null) _redrawIn(start.difference(now));
       return const SizedBox.shrink();
     }
+    final head = widget.path.pointAt(train.arc);
+    final mpp = _metersPerPixel(cam.zoom, head.latitude);
+    if (visible) _redrawIn(train.untilMoved(mpp / 2, now: now));
 
+    if (widget.parkedStops.contains(train.standingAt)) {
+      return const SizedBox.shrink();
+    }
+    final drawn = _drawn;
+    if (drawn != null &&
+        (train.arc - _drawnArc).abs() < mpp / 4 &&
+        (mpp / _drawnMpp - 1).abs() < 0.001) {
+      return drawn;
+    }
+    _drawnArc = train.arc;
+    _drawnMpp = mpp;
+    return _drawn = _draw(train.arc, mpp);
+  }
+
+  Widget _draw(double headArc, double mpp) {
+    final path = widget.path;
     // Real-world size: exact from the Wagenreihung if we have it, else a
     // realistic figure for the product category.
-    final dims = TrainDimensions.forProduct(widget.trip.line.product);
+    final dims = TrainDimensions.forProduct(widget.product);
     var lenM = dims.totalLengthM;
     var halfWM = dims.halfWidthM;
     final cs = widget.coachSequence;
-    final cars =
-        cs?.allCoaches
-            .where(
-              (c) =>
-                  c.platformPosition != null && c.platformPosition!.length > 0,
-            )
-            .toList() ??
-        const [];
+    final cars = [
+      for (final c in cs?.allCoaches ?? const <Coach>[])
+        if ((c.platformPosition?.length ?? 0) > 0) c,
+    ];
     final highSpeed = cs != null && isHighSpeedCoach(cs);
-    if (cs != null) {
-      if (cars.isNotEmpty) {
-        final s = cars.map((c) => c.platformPosition!.start).reduce(math.min);
-        final e = cars.map((c) => c.platformPosition!.end).reduce(math.max);
-        if (e - s > 10) lenM = e - s;
-      }
-      halfWM = (highSpeed ? 2.95 : 2.85) / 2;
+    var start = 0.0, span = 0.0;
+    if (cars.isNotEmpty) {
+      start = cars.map((c) => c.platformPosition!.start).reduce(math.min);
+      final end = cars.map((c) => c.platformPosition!.end).reduce(math.max);
+      span = end - start;
+      if (span > 10) lenM = span;
     }
+    if (cs != null) halfWM = (highSpeed ? 2.95 : 2.85) / 2;
     // The route train is the SAME train as on the platform: class colours, car
     // divisions, real length, and rounded snouts at BOTH ends.
     final noseM = highSpeed ? 5.0 : 2.5;
 
     // Floor the on-screen size so the train never shrinks to an invisible
     // speck; above the floor it's exactly to scale.
-    final mpp = _metersPerPixel(MapCamera.of(context), head);
-    // Remember this frame's head + scale so the ticker can throttle the next one.
-    _lastHead = head;
-    _lastMpp = mpp;
     final effLen = math.max(lenM, 30 * mpp);
     final effHalfW = math.max(halfWM, 4 * mpp);
     final effNose = math.min(effLen * 0.42, math.max(noseM, effLen * 0.22));
 
     // Carve the body out of the (precomputed) route path: tail (min arc) → head
     // (front, direction of travel), so it bends with every curve between.
-    final headArc = path.locate(head);
     final tailArc = headArc - effLen;
-    final spine = path.slice(tailArc, headArc);
-    if (spine.length < 2) return const SizedBox.shrink();
-
     final polygons = <Polygon>[];
-
-    if (cars.isEmpty) {
-      // No Wagenreihung → one neutral body, rounded both ends.
+    void addBody(
+      double from,
+      double to,
+      Color fill,
+      Color border, {
+      required bool noseStart,
+      required bool noseEnd,
+    }) {
+      final spine = path.slice(from, to);
+      if (spine.length < 2) return;
       final outline = TrainGeometry.body(
         spine,
         halfWidthM: effHalfW,
-        noseStart: true,
-        noseEnd: true,
+        noseStart: noseStart,
+        noseEnd: noseEnd,
         noseLenM: effNose,
       );
-      if (outline.length >= 3) {
-        polygons.add(_carPolygon(outline, AppColors.locomotive, Colors.white));
-      }
+      if (outline.length < 3) return;
+      polygons.add(
+        Polygon(
+          points: outline,
+          color: fill,
+          borderColor: border,
+          borderStrokeWidth: 1.2,
+        ),
+      );
+    }
+
+    if (cars.isEmpty) {
+      // No Wagenreihung → one neutral body, rounded both ends.
+      addBody(
+        tailArc,
+        headArc,
+        AppColors.locomotive,
+        Colors.white,
+        noseStart: true,
+        noseEnd: true,
+      );
     } else {
       // One polygon per Wagen, class-coloured, so the cars/compartments read as
       // divisions — exactly like the platform train.
-      final start = cars.map((c) => c.platformPosition!.start).reduce(math.min);
-      final end = cars.map((c) => c.platformPosition!.end).reduce(math.max);
-      final span = (end - start).abs();
       for (var i = 0; i < cars.length; i++) {
         final pos = cars[i].platformPosition!;
         final f0 = span > 0 ? (pos.start - start) / span : 0.0;
         final f1 = span > 0 ? (pos.end - start) / span : 1.0;
-        final seg = path.slice(tailArc + f0 * effLen, tailArc + f1 * effLen);
-        if (seg.length < 2) continue;
-        final outline = TrainGeometry.body(
-          seg,
-          halfWidthM: effHalfW,
+        addBody(
+          tailArc + f0 * effLen,
+          tailArc + f1 * effLen,
+          coachColor(cars[i]),
+          Colors.white.withValues(alpha: 0.9),
           noseStart: i == 0,
           noseEnd: i == cars.length - 1,
-          noseLenM: effNose,
         );
-        if (outline.length >= 3) {
-          polygons.add(
-            _carPolygon(
-              outline,
-              coachColor(cars[i]),
-              Colors.white.withValues(alpha: 0.9),
-            ),
-          );
-        }
       }
     }
     if (polygons.isEmpty) return const SizedBox.shrink();
 
     // Wagon-number labels, once each car is large enough on screen to fit.
     final carPx = (effLen / math.max(cars.length, 1)) / mpp;
-    final showNumbers = cars.isNotEmpty && carPx > 16;
-    final numberMarkers = <Marker>[];
-    if (showNumbers) {
-      final start = cars.map((c) => c.platformPosition!.start).reduce(math.min);
-      final end = cars.map((c) => c.platformPosition!.end).reduce(math.max);
-      final span = (end - start).abs();
-      for (final c in cars) {
-        if (c.wagonNumber <= 0) continue;
-        final pos = c.platformPosition!;
-        final fc = span > 0 ? (pos.center - start) / span : 0.5;
-        final at = path.pointAt(tailArc + fc * effLen);
-        numberMarkers.add(_numberMarker(at, c.wagonNumber, coachColor(c)));
-      }
-    }
+    final numbers = [
+      if (carPx > 16)
+        for (final c in cars)
+          if (c.wagonNumber > 0)
+            _wagonNumber(
+              path.pointAt(
+                tailArc +
+                    (span > 0
+                            ? (c.platformPosition!.center - start) / span
+                            : 0.5) *
+                        effLen,
+              ),
+              c.wagonNumber,
+              coachColor(c),
+            ),
+    ];
 
     return Stack(
       fit: StackFit.expand,
@@ -1143,44 +1143,14 @@ class _LiveTrainState extends State<_LiveTrain>
         // a ~½px grid, making a slowly-moving train twitch between quantised
         // spots instead of gliding.
         PolygonLayer(polygons: polygons, simplificationTolerance: 0),
-        if (numberMarkers.isNotEmpty) MarkerLayer(markers: numberMarkers),
+        if (numbers.isNotEmpty) MarkerLayer(markers: numbers),
       ],
     );
   }
 
-  Polygon _carPolygon(List<LatLng> outline, Color fill, Color border) =>
-      Polygon(
-        points: outline,
-        color: fill,
-        borderColor: border,
-        borderStrokeWidth: 1.2,
-      );
-
-  /// A wagon number centred on a car, in the colour that reads on its class.
-  static Marker _numberMarker(LatLng at, int number, Color carColor) => Marker(
-    point: at,
-    width: 22,
-    height: 16,
-    child: Center(
-      child: Text(
-        '$number',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: AppColors.onClass(carColor),
-          shadows: const [Shadow(color: Colors.black26, blurRadius: 1)],
-        ),
-      ),
-    ),
-  );
-
-  /// Ground metres per screen pixel near [at] — for flooring the on-screen size.
-  double _metersPerPixel(MapCamera cam, LatLng at) {
-    final east = LatLng(at.latitude, at.longitude + 0.002);
-    final pa = cam.latLngToScreenOffset(at);
-    final pb = cam.latLngToScreenOffset(east);
-    final px = (pb - pa).distance;
-    if (px <= 0) return 1;
-    return const Distance()(at, east) / px;
-  }
+  /// Ground metres per logical pixel at [zoom] (web mercator, 256 px tiles).
+  static double _metersPerPixel(double zoom, double latitude) =>
+      156543.03392804097 *
+      math.cos(latitude * math.pi / 180) /
+      math.pow(2, zoom);
 }
