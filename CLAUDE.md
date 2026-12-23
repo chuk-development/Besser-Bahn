@@ -100,7 +100,9 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   `v2/program-infos`), `benefits-service` (`v1/digital-vouchers`,
   `v1/status-benefits?partner=Deutsche Bahn`, `v1/swap-offers`, `POST
   v1/swap-offers/{id}/redemptions`). Die digitale Karte ist ein Aztec-Code
-  `BB0001661749;<accountNumber>` (wie `ScanAndCollectPointsViewModel`).
+  `BB0001661749;<pvNumber ?? accountNumber>`, 5 Layer, 33 % (#134). Die
+  Original-App setzt davor noch eine UTF-8-Kennung (ECI), das kann unser
+  Encoder nicht: gescannter Text gleich, Muster nicht Punkt für Punkt.
   Prämienwelt angemeldet öffnen: `POST accounts.bahn.de/auth/realms/db/
   self-impersonation/create-session-link` mit `{"redirectUri": …}` →
   `sessionLink`. Der Shop selbst (`rewards-service/v1`: `category-tree`,
@@ -119,11 +121,24 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   `upload-keystore.jks` hineinkopieren, dann Schritte aus `BUILDING.md`.
   Zertifikat prüfen: `apksigner verify --print-certs` → `6b5c49…`.
   GitHub-Release: Tag = Version, Assets `BesserBahn-<v>-<abi>.apk`.
-- **Karten-Performance messen:** `flutter-app/tool/map_bench` (README dort).
-  Emulator mit `-gpu host`, sonst SwiftShader und wertlose Raster-Zeiten. Die
-  bahnhof.de-Etagenkarte darf unter Zoom 14 nie Kacheln laden (`_IndoorLayer`
-  in `app_map.dart`); sonst lädt flutter_map z14-Kacheln für den ganzen
-  Ausschnitt (ICE-Streckenkarte: 1,4 GB RAM, Absturz, App lahm nach Zurück).
+- **Karten-Performance messen:** `flutter-app/tool/map_scenario.dart` (fährt
+  Strecken- und Bahnhofskarte selbst ab, misst UI-Zeit, Hänger, RAM, fehlende
+  Kacheln; Ablauf und Zahlen in `tool/map_bench/README.md`). Auf dem
+  pve-Emulator nur UI-Zeiten vergleichen, die GPU ist dort Software.
+- **Karte seit 2026-12-23 ohne `vector_map_tiles`:** `core/basemap_tiles.dart`
+  macht aus `.pbf` selbst Bilder (Worker-Isolates, 1 Schritt pro Frame, PNG
+  auf Platte, `ImageCache`). Regeln, die nicht wieder verloren gehen dürfen:
+  Karte startet schon im ersten Bild an der richtigen Stelle (`AppMap._fitted`;
+  `initialCameraFit` von flutter_map zeigt erst Zoom 17 in Deutschlands Mitte
+  und fror damit bei langen ICE-Strecken minutenlang ein), kein Ticker für den
+  Live-Zug (Timer nach Tempo), Quelldaten eine Zoomstufe höher (4 Kacheln pro
+  Download, sonst ~8 MB pro ICE-Karte). Etagenkarte nie unter Zoom 14 laden
+  (`_IndoorLayer`).
+- **OpenFreeMap-Kachel-URL enthält das Build-Datum** (`planet/20261220_…/`),
+  alte Builds werden gelöscht. Der Stil kommt zuerst von Platte, darum holt
+  `refreshSources()` bei 404 oder nach einem Tag die neue Adresse.
+- **flutter_map 8.3.0** lud beim Doppeltipp-Ziehen-Zoom keine Kacheln (weiße
+  Karte), darum mindestens 8.3.2.
 - **Störungen unterwegs (2026-11-13):** Der Live-Tracker
   (`live_trip_provider.dart`) sucht bei „Halt entfällt“ oder verpasstem
   Anschluss selbst den Ersatz (`_offerReplacement`, `pickReplacement`) und
@@ -228,4 +243,18 @@ caches (`.playwright-mcp/`), signing keys. They're gitignored — keep them out.
   schreibt nichts.
 - **Overpass:** overpass-api.de antwortet auf Browser-UA mit 406; für
   Handproben einen Spiegel nehmen, keinen eigenen UA setzen.
-
+- **Live-Update läuft ohne Dart weiter (#138):** Android friert die App kurz
+  nach dem Verlassen ein. `LiveUpdateService._steps` rechnet darum alle
+  späteren Schritte der Reise voraus, `LiveUpdateSchedule.kt` zeigt sie per
+  Alarm. Neue Texte im Chip also immer in `_content(journey, trip, at)` bauen,
+  nie nur für „jetzt“. Weggewischt gilt pro Reise auch nach App-Neustart.
+- **Native Ressourcen nie nur per Name aus Dart ansprechen (#139):** der
+  Release-Build wirft Drawables weg, die kein Kotlin-Code über `R.drawable`
+  nennt. In 2.10.0 fehlten so die Zug-Icons, Ersatz war die Chat-Blase.
+- **Gespeicherte Reisen bleiben 1 Jahr / 150 Stück** unter „Vergangene Reisen“
+  (#135, vorher 7 Tage); Regel in `keepRecentJourneys`.
+- **Native Tests:** `cd flutter-app/android && ./gradlew
+  :live_update:testDebugUnitTest` braucht JDK 21 (Robolectric, SDK 36/37).
+- **Bauen auf pve (CT 122 `bau`):** Toolchain nicht in dessen `/tmp` legen, das
+  ist RAM. Am 2026-12-23 brachten 18 GB dort plus Gradle den ganzen Host auf
+  Load 660.

@@ -18,7 +18,9 @@ dependencies:
   http: ^1.6.0
   url_launcher: ^6.3.2
   share_plus: ^13.1.0            # system share sheet for "Reise teilen" links
-  flutter_map: ^8.3.0
+  # 8.3.2 loads tiles while zooming with double tap and drag; 8.3.0 left the map
+  # white there. 8.4 changes the default background and the attribution widgets.
+  flutter_map: '>=8.3.2 <8.4.0'
   latlong2: ^0.9.1
   live_update:
     path: packages/live_update

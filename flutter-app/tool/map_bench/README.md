@@ -1,5 +1,22 @@
 # map_bench
 
+Two tools. **`../map_scenario.dart`** is the one to start with: an app that opens
+the route map and a station map, drives them with synthetic touches and logs one
+`MAPBENCH {json}` line per phase. Same moves every time, no DB request, no
+gestures by hand. `map_bench` (below) looks into any running profile build.
+
+```sh
+flutter build apk --profile --target-platform android-x64 -t tool/map_scenario.dart
+adb install -r build/app/outputs/flutter-apk/app-profile.apk
+adb shell am start -n dev.chuk.betterbahn/.MainActivity
+adb logcat -s flutter:I | grep -E 'MAPBENCH|MAPSTATE'
+```
+
+The first run after an install has a cold tile cache, the second a warm one.
+`tilesReadyMs: -1` means that tiles were still missing after 12 s; `MAPSTATE`
+then names them. `started=null` there means flutter_map never asked for the tile.
+
+
 Frame and memory benchmark for the app's maps. It connects to a running
 **profile** build over the Dart VM service, records for N seconds while the map
 is driven (by hand or by `agent-device` gestures), and prints frame times

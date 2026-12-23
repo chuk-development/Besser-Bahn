@@ -44,7 +44,8 @@ class BasemapTileProvider extends TileProvider {
     required this.client,
     required this.blocked,
     required this.onNetworkError,
-  });
+    required this.freshSources,
+  }) : _sources = style.sources;
 
   final BasemapStyle style;
   final Future<Directory> Function() cacheFolder;
@@ -53,6 +54,12 @@ class BasemapTileProvider extends TileProvider {
   /// True while the tile host is unreachable: then nothing is requested.
   final bool Function() blocked;
   final void Function() onNetworkError;
+
+  /// Asks the tile host where its tiles are now, see [refreshSources].
+  final Future<Map<String, BasemapSourceTiles>> Function() freshSources;
+
+  Map<String, BasemapSourceTiles> _sources;
+  Future<bool>? _refresh;
 
   /// Pixels per logical pixel in a rendered tile.
   static const _scale = 2.0;
@@ -112,6 +119,15 @@ class BasemapTileProvider extends TileProvider {
   }
 
   bool _wanted(BasemapTileKey key) => _demand.containsKey(key);
+
+  /// Queue state, for `tool/map_scenario.dart`.
+  String get debugState =>
+      'running $_running, waiting ${_waiting.length}, '
+      'wanted ${_demand.length}, downloads ${_downloads.keys.toList()}, '
+      'unsaved ${_unsaved.length}';
+
+  /// Ends the worker isolates. For a provider that is replaced by another.
+  void close() => _workers.close();
 
   // --- queue ----------------------------------------------------------------
 
@@ -207,11 +223,31 @@ class BasemapTileProvider extends TileProvider {
 
   // --- data -----------------------------------------------------------------
 
+  /// Takes over the current tile addresses. True when they changed.
+  ///
+  /// OpenFreeMap puts the date of the map build into the address and deletes
+  /// old builds, while our style comes from disk. Runs once per provider: in
+  /// the background when the stored style is old, or on the first tile that is
+  /// not there.
+  Future<bool> refreshSources() => _refresh ??= () async {
+    try {
+      final fresh = await freshSources();
+      final changed = _sources.keys.any(
+        (k) => fresh[k] != null && fresh[k]!.template != _sources[k]!.template,
+      );
+      _sources = {for (final k in _sources.keys) k: fresh[k] ?? _sources[k]!};
+      return changed;
+    } catch (_) {
+      _refresh = null; // offline: ask again next time
+      return false;
+    }
+  }();
+
   Future<vt.Tileset?> _tileset(BasemapTileKey key, String folder) async {
     final parts = [
-      for (final e in style.sources.entries)
+      for (final e in _sources.entries)
         if (key.z >= e.value.minZoom)
-          TilePart.of(key.z, key.x, key.y, e.key, e.value.maxZoom),
+          TilePart.of(key.z, key.x, key.y, e.key, e.value),
     ];
     var bytes = const <String, Uint8List>{};
     for (var attempt = 0; ; attempt++) {
@@ -239,23 +275,38 @@ class BasemapTileProvider extends TileProvider {
       ).whenComplete(() => unawaited(_downloads.remove(part.fileName)));
 
   Future<Uint8List?> _fetch(TilePart part, String folder) async {
-    if (blocked()) throw const _TileHostDown();
-    final uri = style.sources[part.source]!.url(part.z, part.x, part.y);
-    final http.Response response;
-    try {
-      response = await client.get(uri).timeout(const Duration(seconds: 20));
-    } catch (_) {
-      onNetworkError();
-      rethrow;
+    var response = await _get(part);
+    if (response.statusCode == 404 && await refreshSources()) {
+      response = await _get(part);
     }
     if (response.statusCode == 204 || response.statusCode == 404) return null;
-    if (response.statusCode != 200) {
-      onNetworkError();
-      throw HttpException('tile HTTP ${response.statusCode}', uri: uri);
-    }
     final body = response.bodyBytes;
     unawaited(writeFileAtomically('$folder/${part.fileName}', body));
     return body;
+  }
+
+  /// One tile request. A dropped connection is normal on a train, and
+  /// flutter_map leaves a hole where a tile failed until the rider moves the
+  /// map away, so it is tried again twice.
+  Future<http.Response> _get(TilePart part) async {
+    for (var attempt = 1; ; attempt++) {
+      if (blocked()) throw const _TileHostDown();
+      try {
+        final response = await client
+            .get(_sources[part.source]!.url(part.z, part.x, part.y))
+            .timeout(const Duration(seconds: 12));
+        if (const [200, 204, 404].contains(response.statusCode)) {
+          return response;
+        }
+        throw HttpException(
+          'Failed to load the tile: HTTP ${response.statusCode}',
+        );
+      } catch (_) {
+        onNetworkError();
+        if (attempt == 3) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+      }
+    }
   }
 
   Future<ui.Image?> _decodeAtlas() async {
@@ -418,7 +469,7 @@ typedef _Job = ({BasemapTileKey key, _TileCompleter completer});
 class _TileHostDown implements Exception {
   const _TileHostDown();
   @override
-  String toString() => 'tile host unreachable, paused';
+  String toString() => 'Failed to load the tile: host unreachable, paused';
 }
 
 /// What a rendered tile is stored under, in memory and on disk.
@@ -477,16 +528,24 @@ class _TileCompleter extends ImageStreamCompleter {
 
 // --- worker isolates ---------------------------------------------------------
 
-/// The part of a source tile that one map tile shows. Up to the source's last
-/// zoom that is the whole tile; above it, a square cut out of its ancestor.
+/// The part of a source tile that one map tile shows.
+///
+/// The tile host cuts its tiles for 512 px, flutter_map asks in 256 px steps.
+/// So a map tile takes its data one zoom level above its own, and four map
+/// tiles share one download. With a source tile per map tile, opening the map
+/// of a long ICE run cost about 8 MB, a quarter MB per tile.
 @immutable
 class TilePart {
   final String source;
   final int z, x, y;
 
-  /// The ancestor's edge is [parts] map tiles long; this is column [column],
+  /// The source tile's edge is [parts] map tiles long; this is column [column],
   /// row [row] of them.
   final int parts, column, row;
+
+  /// The same place at the map tile's own zoom level. Used when only that one
+  /// is on disk: offline packages hold their tiles by the zoom they are for.
+  final TilePart? exact;
 
   const TilePart._(
     this.source,
@@ -495,21 +554,34 @@ class TilePart {
     this.y,
     this.parts,
     this.column,
-    this.row,
-  );
+    this.row, [
+    this.exact,
+  ]);
 
-  factory TilePart.of(int z, int x, int y, String source, int maxZoom) {
-    final up = math.max(0, z - maxZoom);
-    final parts = 1 << up;
-    return TilePart._(
-      source,
-      z - up,
-      x >> up,
-      y >> up,
-      parts,
-      x % parts,
-      y % parts,
-    );
+  factory TilePart.of(
+    int z,
+    int x,
+    int y,
+    String source,
+    BasemapSourceTiles tiles,
+  ) {
+    TilePart at(int up, [TilePart? exact]) {
+      final parts = 1 << up;
+      return TilePart._(
+        source,
+        z - up,
+        x >> up,
+        y >> up,
+        parts,
+        x % parts,
+        y % parts,
+        exact,
+      );
+    }
+
+    final least = math.max(0, z - tiles.maxZoom);
+    final shared = math.max(least, z - 1 >= tiles.minZoom ? 1 : 0);
+    return shared == least ? at(least) : at(shared, at(least));
   }
 
   /// The name `TileCache.vectorTileFileName` gives the file. The offline
@@ -532,6 +604,13 @@ class BasemapWorkers {
   static final int count = Platform.numberOfProcessors >= 6 ? 3 : 2;
   final _workers = List<Future<_Worker>?>.filled(count, null);
 
+  void close() {
+    for (final worker in _workers) {
+      worker?.then((w) => w.isolate.kill());
+    }
+    _workers.fillRange(0, count, null);
+  }
+
   Future<WorkerAnswer> prepare({
     required int zoom,
     required String folder,
@@ -546,34 +625,31 @@ class BasemapWorkers {
 }
 
 class _Worker {
+  final Isolate isolate;
   final SendPort _port;
-  final _pending = <int, Completer<WorkerAnswer>>{};
+  final Map<int, Completer<WorkerAnswer>> _pending;
   var _nextId = 0;
 
-  _Worker._(this._port);
+  _Worker._(this.isolate, this._port, this._pending);
 
   static Future<_Worker> spawn(BasemapStyle style) async {
-    final receive = ReceivePort('basemap');
-    await Isolate.spawn(_workerMain, (
-      receive.sendPort,
-      style.theme,
-      style.usedNames,
-    ), debugName: 'basemap');
-    final started = Completer<_Worker>();
-    receive.listen((message) {
-      if (message is SendPort) {
-        started.complete(_Worker._(message));
-        return;
-      }
-      final (id, answer, error) = message as (int, WorkerAnswer?, String?);
-      started.future.then((worker) {
-        final waiting = worker._pending.remove(id);
+    final pending = <int, Completer<WorkerAnswer>>{};
+    final port = Completer<SendPort>();
+    final receive = ReceivePort('basemap')
+      ..listen((message) {
+        if (message is SendPort) return port.complete(message);
+        final (id, answer, error) = message as (int, WorkerAnswer?, String?);
+        final waiting = pending.remove(id);
         answer != null
             ? waiting?.complete(answer)
             : waiting?.completeError(StateError(error ?? 'basemap worker'));
       });
-    });
-    return started.future;
+    final isolate = await Isolate.spawn(_workerMain, (
+      receive.sendPort,
+      style.theme,
+      style.usedNames,
+    ), debugName: 'basemap');
+    return _Worker._(isolate, await port.future, pending);
   }
 
   Future<WorkerAnswer> ask(_Request request) {
@@ -647,11 +723,17 @@ class BasemapTileParser {
     final missing = <TilePart>[];
     final tiles = <String, vt.Tile>{};
     for (final part in parts) {
-      final data = _data(part, zoom, folder, bytes[part.fileName]);
-      if (data == null) {
-        missing.add(part);
+      final exact = part.exact;
+      final shared = _data(part, zoom, folder, bytes[part.fileName]);
+      if (shared != null) {
+        tiles[part.source] = _cut(shared, part).toTile();
+      } else if (exact != null && _data(exact, zoom, folder, null) != null) {
+        tiles[part.source] = _cut(
+          _data(exact, zoom, folder, null)!,
+          exact,
+        ).toTile();
       } else {
-        tiles[part.source] = _cut(data, part).toTile();
+        missing.add(part);
       }
     }
     if (missing.isNotEmpty) return (tileset: null, missing: missing);

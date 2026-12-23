@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/l10n.dart';
 import 'app_log.dart';
 import 'basemap_style_cache.dart';
 import 'basemap_tiles.dart';
@@ -140,8 +141,8 @@ class TileCache {
     }
   }
 
-  /// OpenFreeMap "Positron" — clean light-grey Positron look, German local
-  /// labels, free/keyless. Served as VECTOR tiles ([BasemapTileProvider])
+  /// OpenFreeMap "Positron" — clean light-grey Positron look, labels in the
+  /// app's language, free/keyless. Served as VECTOR tiles ([BasemapTileProvider])
   /// — this is the host that's REACHABLE on the user's network (CARTO's raster
   /// CDN is not, so a raster switch left the map blank + stormed). Warmed at
   /// startup so the style is ready before the first map opens.
@@ -187,9 +188,12 @@ class TileCache {
 
   static Future<BasemapStyle>? _styleFuture;
 
-  /// One provider for all maps and the whole life of the app: it owns the
+  /// One provider for all maps until the app language changes: it owns the
   /// worker isolates, and a map that opens again finds its tiles ready.
   static BasemapTileProvider? _basemap;
+
+  @visibleForTesting
+  static BasemapTileProvider? get basemap => _basemap;
 
   /// Start loading the vector style NOW (fire-and-forget) at app startup, so the
   /// first map already has it ready instead of paying the ~1-6 s fetch then.
@@ -211,11 +215,17 @@ class TileCache {
   }
 
   static Future<BasemapStyle> _loadStyle() {
+    final current = _basemap;
+    if (current != null && current.style.language != L10n.code) {
+      current.close();
+      _basemap = null;
+      _styleFuture = null;
+    }
     // A FAILED attempt must not be memoised: the first map often opens with no
     // network, and caching that failure for the process lifetime would keep the
     // app on the raster fallback (and refuse to persist a style for offline use)
     // long after the connection came back.
-    return _styleFuture ??= _readStyle().then(
+    return _styleFuture ??= _readStyle(L10n.code).then(
       (s) => s,
       onError: (Object e, StackTrace st) {
         _styleFuture = null;
@@ -224,58 +234,63 @@ class TileCache {
     );
   }
 
-  /// A stored style older than this is fetched again, for the next start.
-  static const _styleRefreshAfter = Duration(days: 3);
+  /// A stored style older than this is fetched again while the map already
+  /// draws with it.
+  static const _styleRefreshAfter = Duration(days: 1);
 
   /// Disk first, network second. The four style requests take 1 to 6 seconds
   /// on a phone, and every first map after a start used to wait for them. The
-  /// style changes a few times a year, so the stored one is good to draw with;
-  /// a stale one is refreshed in the background. The disk copy is also what
-  /// makes the basemap work on a train without signal.
-  static Future<BasemapStyle> _readStyle() async {
+  /// look changes a few times a year, so the stored one is good to draw with;
+  /// only the tile addresses in it age, see
+  /// [BasemapTileProvider.refreshSources]. The disk copy is also what makes the
+  /// basemap work on a train without signal.
+  static Future<BasemapStyle> _readStyle(String language) async {
     final sw = Stopwatch()..start();
+    Future<BasemapStyle> fetch() => BasemapStyleCache.fetchAndPersist(
+      _styleUri,
+      _tileHttp,
+      language: language,
+    ).timeout(const Duration(seconds: 15));
+
     BasemapStyle style;
+    var stale = false;
     try {
-      style = await BasemapStyleCache.fromDisk();
+      style = await BasemapStyleCache.fromDisk(language: language);
       final age = await BasemapStyleCache.age;
-      if (age == null || age > _styleRefreshAfter) {
-        unawaited(
-          BasemapStyleCache.fetchAndPersist(
-            _styleUri,
-            _tileHttp,
-          ).then((_) {}, onError: (_) {}),
-        );
-      }
+      stale = age == null || age > _styleRefreshAfter;
     } catch (_) {
-      style = await BasemapStyleCache.fetchAndPersist(
-        _styleUri,
-        _tileHttp,
-      ).timeout(const Duration(seconds: 15));
+      style = await fetch();
     }
     AppLog.log(
       'vector basemap style ready in ${sw.elapsedMilliseconds}ms',
       tag: 'map',
     );
-    _basemap = BasemapTileProvider(
+    final basemap = _basemap = BasemapTileProvider(
       style: style,
       cacheFolder: vectorCacheFolder,
       client: _tileHttp,
       blocked: () => tilesBlocked,
       onNetworkError: noteTileFailure,
+      freshSources: () async => (await fetch()).sources,
     );
-    // Clean up once per start, when the first map has long been drawn.
-    Timer(const Duration(seconds: 20), () async {
-      try {
-        await trimTileFolder(
-          (await vectorCacheFolder()).path,
-          maxBytes: _vectorCacheMaxBytes,
-          maxAge: _validDuration,
-        );
-      } catch (e) {
-        AppLog.log('vector tile cleanup failed ($e)', tag: 'map');
-      }
-    });
+    if (stale) unawaited(basemap.refreshSources());
+    _cleanUp ??= Timer(const Duration(seconds: 20), _trimVectorCache);
     return style;
+  }
+
+  /// Once per start, when the first map has long been drawn.
+  static Timer? _cleanUp;
+
+  static Future<void> _trimVectorCache() async {
+    try {
+      await trimTileFolder(
+        (await vectorCacheFolder()).path,
+        maxBytes: _vectorCacheMaxBytes,
+        maxAge: _validDuration,
+      );
+    } catch (e) {
+      AppLog.log('vector tile cleanup failed ($e)', tag: 'map');
+    }
   }
 
   /// Download vector basemap tiles into the layer's own on-disk cache, so a
@@ -377,7 +392,7 @@ class TileCache {
   /// a second tile host, which would double the load / storm if unreachable).
   /// Only if the vector style PERMANENTLY fails do we drop to the CARTO raster.
   static Widget outdoorLayer() {
-    if (_basemap != null) return _vectorLayer();
+    if (_basemap?.style.language == L10n.code) return _vectorLayer();
     return FutureBuilder<BasemapStyle>(
       future: _loadStyle(),
       builder: (context, snap) {

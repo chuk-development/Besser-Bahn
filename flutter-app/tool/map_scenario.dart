@@ -183,6 +183,29 @@ Future<Map<String, Object>> _tilesReady({int timeoutMs = 12000}) async {
     }
     await _wait(20);
   }
+  final missing = <String>[];
+  void visit(Element e) {
+    final widget = e.widget;
+    if (widget is RawImage && widget.image == null) {
+      var where = '?';
+      e.visitAncestorElements((a) {
+        if (a.widget.runtimeType.toString() == 'Tile') {
+          final image = (a.widget as dynamic).tileImage as TileImage;
+          where =
+              '${image.coordinates} error=${image.loadError} '
+              'started=${image.loadStarted} ${image.imageProvider.runtimeType}';
+          return false;
+        }
+        return true;
+      });
+      missing.add(where);
+    }
+    e.visitChildren(visit);
+  }
+
+  (_nav.currentContext! as Element).visitChildren(visit);
+  // ignore: avoid_print, invalid_use_of_visible_for_testing_member
+  print('MAPSTATE ${TileCache.basemap?.debugState} missing $missing');
   return {'tilesReadyMs': -1, 'tiles': count};
 }
 
@@ -309,7 +332,7 @@ Future<void> _run() async {
     for (var i = 0; i < 10; i++) {
       await _drag(c, Offset(i.isEven ? 130 : -130, i % 3 == 0 ? 200 : -150));
     }
-    return null;
+    return _tilesReady();
   });
   await _phase('route.zoom', () async {
     for (var i = 0; i < 5; i++) {
@@ -321,7 +344,7 @@ Future<void> _run() async {
     for (var i = 0; i < 5; i++) {
       await _pinch(c, 170, 40);
     }
-    return null;
+    return _tilesReady();
   });
   await _phase('route.close', () async {
     _nav.currentState!.pop();

@@ -226,38 +226,46 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
     }
   }
 
-  void _recenter(StationMap map) {
+  /// What the map should show for [map]: the Gleise and sections of the trip it
+  /// was opened from, else the station. A null `fit` means `center` at `zoom`.
+  ({CameraFit? fit, LatLng center, double zoom}) _view(StationMap map) {
     final s = ref.read(_provider);
     final hl = s.highlightPoi;
-    final section = s.highlightSectionLine;
     // Transfer: frame both the Ausstieg and Einstieg Gleise together.
-    final sec = s.secondaryHighlightPoi;
-    if (hl != null && sec != null) {
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints([hl.latLng, sec.latLng]),
-          padding: const EdgeInsets.all(72),
-          maxZoom: 18.5,
-        ),
-      );
-      return;
-    }
     // Boarding section known → frame the whole section range on the platform.
-    if (section.isNotEmpty) {
-      final pts = [...section.map((e) => e.pos), if (hl != null) hl.latLng];
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints(pts),
-          padding: const EdgeInsets.all(64),
+    final sec = s.secondaryHighlightPoi;
+    final transfer = hl != null && sec != null;
+    final points = [
+      if (transfer)
+        sec.latLng
+      else
+        for (final e in s.highlightSectionLine) e.pos,
+    ];
+    if (points.isNotEmpty) {
+      return (
+        fit: CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints([...points, ?hl?.latLng]),
+          padding: EdgeInsets.all(transfer ? 72 : 64),
           maxZoom: 18.5,
         ),
+        center: map.center,
+        zoom: 17.5,
       );
-    } else if (hl != null) {
-      // Prefer the highlighted boarding Gleis (journey context) over the centre.
-      _mapController.move(hl.latLng, 18.5);
-    } else {
-      _mapController.move(map.center, 17.5);
     }
+    // Prefer the highlighted boarding Gleis (journey context) over the centre.
+    return (
+      fit: null,
+      center: hl?.latLng ?? map.center,
+      zoom: hl != null ? 18.5 : 17.5,
+    );
+  }
+
+  void _recenter(StationMap map) {
+    final view = _view(map);
+    final fit = view.fit;
+    fit != null
+        ? _mapController.fitCamera(fit)
+        : _mapController.move(view.center, view.zoom);
   }
 
   @override
@@ -534,13 +542,17 @@ class _StationMapScreenState extends ConsumerState<StationMapScreen> {
     // point of the glass), but the controls anchored to the bottom edge would
     // sit under it forever — lift them by the bar's footprint.
     final navInset = AppNavBar.insetOf(context);
+    // Only read when the map first appears: it opens right where it belongs
+    // instead of loading the station centre first and then moving.
+    final start = _view(map);
 
     return Stack(
       children: [
         AppMap(
           controller: _mapController,
-          initialCenter: map.center,
-          initialZoom: 17.5,
+          initialCenter: start.center,
+          initialZoom: start.zoom,
+          initialCameraFit: start.fit,
           minZoom: 13,
           maxZoom: 20,
           // Indoor floor plan for the selected floor (building outline, platform

@@ -41,23 +41,24 @@ class BasemapStyleCache {
   /// Throws on any network failure — the caller falls back to [fromDisk].
   static Future<BasemapStyle> fetchAndPersist(
     String styleUri,
-    http.Client client,
-  ) async {
+    http.Client client, {
+    required String language,
+  }) async {
     final bundle = await _fetchBundle(styleUri, client);
     // Persist first; a style we can't rebuild offline is only half the point.
     await _persist(bundle);
-    return _build(bundle);
+    return _build(bundle, language);
   }
 
   /// Rebuild the style from the last persisted bundle. Throws when nothing
   /// usable is on disk.
-  static Future<BasemapStyle> fromDisk() async {
+  static Future<BasemapStyle> fromDisk({required String language}) async {
     final bundle = await _readDisk();
     if (bundle == null) {
       throw StateError('no persisted basemap style');
     }
     AppLog.log('basemap style rebuilt from disk cache', tag: 'map');
-    return _build(bundle);
+    return _build(bundle, language);
   }
 
   /// How old the stored bundle is; null when there is none.
@@ -277,12 +278,14 @@ class BasemapStyleCache {
 
   // --- building -------------------------------------------------------------
 
-  static BasemapStyle _build(_Bundle bundle) {
+  static BasemapStyle _build(_Bundle bundle, String language) {
+    final styleJson = localized(bundle.styleJson, language);
     final spriteJson = bundle.spriteJson;
     final spriteImage = bundle.spriteImage;
     final hasSprites = spriteJson != null && spriteImage != null;
     return BasemapStyle(
-      theme: ThemeReader().read(bundle.styleJson),
+      theme: ThemeReader().read(styleJson),
+      language: language,
       sources: {
         for (final e in bundle.sources.entries)
           e.key: BasemapSourceTiles(
@@ -293,8 +296,29 @@ class BasemapStyleCache {
       },
       sprites: hasSprites ? SpriteIndexReader().read(spriteJson) : null,
       spriteImage: hasSprites ? spriteImage : null,
-      usedNames: namesUsedByStyle(bundle.styleJson['layers']),
+      usedNames: namesUsedByStyle(styleJson['layers']),
     );
+  }
+
+  /// The style with its labels in [language].
+  ///
+  /// Positron labels a place with `name_en` and falls back to its local name,
+  /// so a German rider read "Munich" and "Lower Saxony". The tiles carry the
+  /// same field for every language.
+  @visibleForTesting
+  static Map<String, dynamic> localized(
+    Map<String, dynamic> styleJson,
+    String language,
+  ) {
+    Object? visit(Object? node) => switch (node) {
+      'name_en' => 'name_$language',
+      final List<dynamic> list => [for (final e in list) visit(e)],
+      final Map<dynamic, dynamic> map => {
+        for (final e in map.entries) e.key as String: visit(e.value),
+      },
+      _ => node,
+    };
+    return {...styleJson, 'layers': visit(styleJson['layers'])};
   }
 
   /// Every string in the style's layers, plus the names inside `{…}` tokens.
@@ -327,6 +351,9 @@ class BasemapStyleCache {
 class BasemapStyle {
   final Theme theme;
 
+  /// Language of the labels.
+  final String language;
+
   /// The vector sources the theme's layers read, by source id.
   final Map<String, BasemapSourceTiles> sources;
   final SpriteIndex? sprites;
@@ -336,14 +363,15 @@ class BasemapStyle {
   /// [BasemapStyleCache.namesUsedByStyle].
   final Set<String> usedNames;
 
-  /// Names the rendered tiles. A new style version gets new names, so an old
-  /// picture is never shown for it.
+  /// Names the rendered tiles. A new style version or language gets new names,
+  /// so an old picture is never shown for it.
   final String cacheKey;
 
   final _themeByZoom = <int, Theme>{};
 
   BasemapStyle({
     required this.theme,
+    required this.language,
     required Map<String, BasemapSourceTiles> sources,
     required this.sprites,
     required this.spriteImage,
@@ -352,7 +380,7 @@ class BasemapStyle {
          for (final e in sources.entries)
            if (theme.tileSources.contains(e.key)) e.key: e.value,
        },
-       cacheKey = '${theme.id}-v${theme.version}'.replaceAll(
+       cacheKey = '${theme.id}-v${theme.version}-$language'.replaceAll(
          RegExp('[^a-zA-Z0-9.-]'),
          '-',
        );

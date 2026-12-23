@@ -130,8 +130,8 @@ class AppLog {
   }
 
   /// True for the noisy map-tile / tile-network errors we collapse (raster tile
-  /// fetch misses plus the raw socket/host-lookup failures vector_map_tiles
-  /// throws when a tile host is unreachable). Kept narrow so real errors still
+  /// fetch misses plus the raw socket/host-lookup failures when a tile host is
+  /// unreachable). Kept narrow so real errors still
   /// surface.
   static bool _isTileNoise(String s) =>
       s.contains(
@@ -160,26 +160,17 @@ class AppLog {
       (prev ?? FlutterError.presentError)(details);
     };
 
-    // vector_map_tiles fetches its tiles in async gaps and lets network errors
-    // (Connection failed / Failed host lookup / Network unreachable) escape as
-    // UNHANDLED zone errors — they bypass FlutterError.onError AND debugPrint,
-    // so the Dart VM dumps each one with a full stack trace (the remaining
-    // wall). Catch them here, collapse to one counted line, and mark handled.
-    // Anything that isn't tile/network noise is passed through untouched.
+    // A network error that escapes a tile request (connection failed, host lookup
+    // failed) bypasses FlutterError.onError AND debugPrint, so the Dart VM dumps
+    // each one with a full stack trace. Catch them here, collapse to one counted
+    // line, and mark handled. Anything that isn't tile/network noise is passed
+    // through untouched.
     final prevPlatform = PlatformDispatcher.instance.onError;
     PlatformDispatcher.instance.onError = (error, stack) {
       final s = error.toString();
       if (_isTileNoise(s)) {
         tileError(s);
         return true; // handled — don't dump the stack
-      }
-      // vector_map_tiles cancels in-flight tile-render jobs when tiles scroll
-      // out of view — benign, but surfaces as an unhandled 'Cancelled' with a
-      // long executor stack. Swallow quietly (NOT counted as a tile failure).
-      if (s == 'Cancelled' &&
-          (stack.toString().contains('vector_map_tiles') ||
-              stack.toString().contains('executor_lib'))) {
-        return true;
       }
       return prevPlatform?.call(error, stack) ?? false;
     };
